@@ -690,9 +690,12 @@
       "colStorePrice": "Store price (before %)",
       "colCustomerPrice": "Customer price (after %)",
       "contractPercent": "Contract percentage",
-      "contractStoreSubtotal": "Subtotal at store prices",
       "contractAmount": "Contract total for the order",
-      "contractAmountHint": "Customer price minus store price, before discounts."
+      "contractAmountHint": "Customer price minus store price, before discounts.",
+      "invoicePayStore": "Owed to the merchant (paid by the driver)",
+      "invoicePayStoreHint": "At the merchant's full prices, paid by the driver at pickup. Coupons and the wallet are on Taswouk.",
+      "invoiceCustomerDue": "Due from the customer (collected by the driver)",
+      "invoiceCustomerDueHint": "The order total after discounts and the wallet."
     },
     "status": {
       "pending": "Pending",

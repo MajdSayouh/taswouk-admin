@@ -690,9 +690,12 @@
       "colStorePrice": "سعر المتجر (قبل النسبة)",
       "colCustomerPrice": "سعر الزبون (بعد النسبة)",
       "contractPercent": "نسبة العقد",
-      "contractStoreSubtotal": "المجموع بأسعار المتجر",
       "contractAmount": "مجمل النسبة للطلب",
-      "contractAmountHint": "الفرق بين سعر الزبون وسعر المتجر، قبل الخصومات."
+      "contractAmountHint": "الفرق بين سعر الزبون وسعر المتجر، قبل الخصومات.",
+      "invoicePayStore": "المستحق للتاجر (يدفعه المندوب)",
+      "invoicePayStoreHint": "بأسعار التاجر كاملة، يدفعه مندوب التوصيل عند استلام الطلب. الكوبونات والمحفظة على تسوق.",
+      "invoiceCustomerDue": "المطلوب من الزبون (يقبضه المندوب)",
+      "invoiceCustomerDueHint": "قيمة الطلب بعد الخصم والمحفظة."
     },
     "status": {
       "pending": "قيد الانتظار",

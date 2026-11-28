@@ -637,8 +637,32 @@ export function OrderDetailModal({
                     </Tag>
                   )}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('orders.detail.contractStoreSubtotal')}>
-                  {contract.storeSubtotal.toFixed(2)} SYP
+                <Descriptions.Item label={t('orders.detail.invoicePayStore')} span={2}>
+                  {contract.stores.length > 1 ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      {contract.stores.map((store) => (
+                        <Tag key={store.key} color="blue" className="!m-0">
+                          {store.name || t('shared.emDash')}:{' '}
+                          {(store.storeTotal ?? 0).toFixed(2)} SYP
+                        </Tag>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-blue-700">
+                      {contract.storeSubtotal.toFixed(2)} SYP
+                    </span>
+                  )}
+                  <span className="block text-xs text-slate-500">
+                    {t('orders.detail.invoicePayStoreHint')}
+                  </span>
+                </Descriptions.Item>
+                <Descriptions.Item label={t('orders.detail.invoiceCustomerDue')}>
+                  <span className="font-semibold text-emerald-700">
+                    {detail.total.toFixed(2)} SYP
+                  </span>
+                  <span className="block text-xs text-slate-500">
+                    {t('orders.detail.invoiceCustomerDueHint')}
+                  </span>
                 </Descriptions.Item>
                 <Descriptions.Item label={t('orders.detail.contractAmount')}>
                   <span className="font-semibold text-amber-700">

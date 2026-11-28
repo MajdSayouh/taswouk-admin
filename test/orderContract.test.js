@@ -32,7 +32,7 @@ test('each line carries its store price beside the customer price', () => {
 
 test('the breakdown names each store percent and the order total', () => {
   const contract = contractBreakdown(normalizeOrderDetail(adminCart))
-  assert.deepEqual(contract.stores, [{ key: '7', name: 'متجر أ', percent: 10 }])
+  assert.deepEqual(contract.stores, [{ key: '7', name: 'متجر أ', percent: 10, storeTotal: 3500 }])
   assert.equal(contract.storeSubtotal, 3500)
   assert.equal(contract.amount, 350)
 })
@@ -42,15 +42,15 @@ test('a multi-store cart lists one percent per store and skips a legacy mall par
     normalizeOrderDetail({
       ...adminCart,
       stores: [
-        { order_id: 7, store_name: 'متجر أ', status: 'pending', total: 1, contract_percent: 10 },
-        { order_id: 8, store_name: 'متجر ب', status: 'pending', total: 1, contract_percent: 0 },
+        { order_id: 7, store_name: 'متجر أ', status: 'pending', total: 1, contract_percent: 10, store_subtotal: 1000 },
+        { order_id: 8, store_name: 'متجر ب', status: 'pending', total: 1, contract_percent: 0, store_subtotal: 400 },
         { order_id: 9, order_type: 'mall', moll_name: 'مول', status: 'pending', total: 1 },
       ],
     }),
   )
   assert.deepEqual(
-    contract.stores.map((s) => [s.name, s.percent]),
-    [['متجر أ', 10], ['متجر ب', 0]],
+    contract.stores.map((s) => [s.name, s.percent, s.storeTotal]),
+    [['متجر أ', 10, 1000], ['متجر ب', 0, 400]],
   )
 })
 
@@ -58,7 +58,7 @@ test('a single split row reads its percent off the order', () => {
   const contract = contractBreakdown(
     normalizeOrderDetail({ ...adminCart, stores: undefined, contract_percent: 5 }),
   )
-  assert.deepEqual(contract.stores, [{ key: '7', name: 'متجر أ', percent: 5 }])
+  assert.deepEqual(contract.stores, [{ key: '7', name: 'متجر أ', percent: 5, storeTotal: 3500 }])
 })
 
 test('nothing shows when the backend sent no contract figures (non-admin viewers)', () => {
