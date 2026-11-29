@@ -1303,7 +1303,20 @@
     },
     "create": {
       "title": "New seller",
-      "hint": "Admin-only: creates a seller account. The seller can sign in with email and password. Create a store for this seller from the Stores section (seller ID is required for admin store creation).",
+      "hint": "Admin-only: creates a seller account that signs in with email and password. Pick the seller's store type; after creating, you go straight to that store's create page.",
+      "storeKind": "Seller's store type",
+      "storeKindHint": "After the seller is created you're taken to the create page for this type, with the seller preselected.",
+      "storeKindErr": "Pick the seller's store type first.",
+      "storeKinds": {
+        "local": "Local store",
+        "restaurant": "Restaurant",
+        "pharmacy": "Pharmacy"
+      },
+      "storeKindDesc": {
+        "local": "Stores page",
+        "restaurant": "Restaurants page",
+        "pharmacy": "Pharmacies page"
+      },
       "email": "Email",
       "phone": "Phone",
       "phoneDesc": "Optional; 10 digits when provided",
@@ -1315,7 +1328,7 @@
       "createStore": "Create store for this seller",
       "submit": "Create seller",
       "submitting": "Creating…",
-      "successTitle": "Seller created (ID: {{id}}). You can create a store for this seller next.",
+      "successTitle": "Seller created (ID: {{id}}). Now finish creating their store.",
       "phoneErr": "Phone must be exactly 10 digits when provided (per API).",
       "failed": "Failed to create seller"
     },

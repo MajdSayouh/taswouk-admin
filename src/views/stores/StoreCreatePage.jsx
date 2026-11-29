@@ -145,6 +145,18 @@ export function StoreCreatePage({ section: sectionType = null }) {
     }
   }, [searchParams])
 
+  // `?store_type=` preselects the type (the seller create page sends a local
+  // store here as `syrian`). Ignored on a section page, whose type is fixed, and
+  // for any type this page does not offer.
+  const presetType = sectionMode ? null : searchParams.get('store_type')
+  useEffect(() => {
+    if (presetType && STORE_TYPE_OPTIONS.includes(presetType) && !ownSectionTypes.includes(presetType)) {
+      setForm((prev) => ({ ...prev, storeType: presetType }))
+    }
+    // ownSectionTypes is rebuilt every render; it only changes with isAdmin.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetType, isAdmin])
+
   function handleChange(ev) {
     const { name, value } = ev.target
     if (name === 'exchangeRate') setLastUsdExchangeRate(value)
