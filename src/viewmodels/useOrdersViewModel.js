@@ -6,17 +6,25 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchOrdersList } from '../query/fetchers/ordersList.js'
 import { queryKeys } from '../query/queryKeys.js'
 
+// The driver confirms delivery in the delivery app, and admins get no push for
+// it, so the open list polls to pick up the new status and delivery time.
+export const ORDERS_POLL_MS = 30_000
+
 export function useOrdersViewModel() {
   const query = useQuery({
     queryKey: queryKeys.orders.all(),
     queryFn: fetchOrdersList,
+    refetchInterval: ORDERS_POLL_MS,
+    refetchIntervalInBackground: false,
   })
 
   const orders = useMemo(() => query.data ?? [], [query.data])
 
   return {
     orders,
-    loading: query.isFetching,
+    // A background refresh must not cover the rows while someone works on them;
+    // spin only when there is nothing valid on screen.
+    loading: query.isFetching && (!query.data || query.isError),
     error: query.error?.message ?? null,
     fetchOrders: query.refetch,
   }
