@@ -1085,6 +1085,8 @@
     "fields": {
       "storeType": "Store type",
       "storeTypeAdminHint": "Only administrators can change the type after creation.",
+      "servicePhone": "Order service phone",
+      "servicePhoneDesc": "The restaurant's number for orders, separate from the owner's. Optional; not shown to customers.",
       "scheduleTitle": "Working hours and preparation",
       "scheduleHint": "Leave both times empty to stay open all day. Overnight schedules such as 22:00–02:00 are supported.",
       "startWorkingAt": "Opens at",

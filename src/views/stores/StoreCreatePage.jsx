@@ -49,6 +49,7 @@ function emptyForm(lockedType = null) {
     name: '',
     description: '',
     phone: '',
+    servicePhone: '',
     address: '',
     currency: 'syp',
     exchangeRate: '1',
@@ -108,6 +109,7 @@ export function StoreCreatePage({ section: sectionType = null }) {
   ).filter((value) => !ownSectionTypes.includes(value))
   const storeType = section.storeType ?? form.storeType
   const isMall = storeType === 'mall'
+  const isRestaurant = storeType === 'restaurant'
 
   const isSeller = useMemo(() => (user ? isSellerRole(user.role) : false), [user])
   const {
@@ -254,6 +256,7 @@ export function StoreCreatePage({ section: sectionType = null }) {
       end_working_at: normalizeTime(form.endWorkingAt),
       preparation_time: preparationTime,
       currency: form.currency.toUpperCase(),
+      ...(isRestaurant ? { service_phone: form.servicePhone.trim() || null } : {}),
       // Left out for every other type rather than sent empty: the backend
       // keeps them on any store, but only a mall acts on them.
       ...(isMall
@@ -404,6 +407,17 @@ export function StoreCreatePage({ section: sectionType = null }) {
             value={form.phone}
             onChange={handleChange}
           />
+          {isRestaurant ? (
+            <Input
+              label={t('stores.fields.servicePhone')}
+              name="servicePhone"
+              type="tel"
+              maxLength={20}
+              value={form.servicePhone}
+              onChange={handleChange}
+              description={t('stores.fields.servicePhoneDesc')}
+            />
+          ) : null}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1.5">
               {t('stores.create.address')}

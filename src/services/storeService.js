@@ -88,6 +88,7 @@ export async function getStore(storeId) {
  *   name: string
  *   description?: string | null
  *   phone?: string | null
+ *   service_phone?: string | null
  *   address?: string | null
  *   latitude?: number | null
  *   longitude?: number | null
@@ -111,6 +112,7 @@ export async function adminCreateStore(payload) {
     name: payload.name,
     description: payload.description,
     phone: payload.phone,
+    service_phone: payload.service_phone,
     address: payload.address,
     governorate: payload.governorate,
     latitude: payload.latitude,
@@ -138,6 +140,7 @@ export async function adminCreateStore(payload) {
  *   name: string
  *   description?: string | null
  *   phone?: string | null
+ *   service_phone?: string | null
  *   address?: string | null
  *   latitude?: number | null
  *   longitude?: number | null
@@ -172,6 +175,7 @@ export async function sellerCreateStore(payload) {
  * @param {{
  *   name?: string | null
  *   phone?: string | null
+ *   service_phone?: string | null
  *   address?: string | null
  *   description?: string | null
  *   latitude?: number | null

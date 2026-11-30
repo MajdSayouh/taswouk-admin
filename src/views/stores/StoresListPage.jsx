@@ -216,6 +216,7 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
           row.ownerId,
           row.ownerEmail,
           row.phone,
+          row.servicePhone,
           row.address,
           row.description,
           row.startWorkingAt,

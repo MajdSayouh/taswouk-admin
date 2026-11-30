@@ -5,6 +5,7 @@
  * @property {string} name
  * @property {string} [ownerEmail] — `seller_email` from API
  * @property {string} [phone]
+ * @property {string} [servicePhone] — order service number (restaurants), not the owner's `phone`
  * @property {string} [address]
  * @property {string} [description]
  * @property {string | null} logoUrl
@@ -35,6 +36,7 @@ export function mapStoreFromApi(raw) {
       name: '—',
       ownerEmail: '',
       phone: '',
+      servicePhone: '',
       address: '',
       description: '',
       logoUrl: null,
@@ -59,6 +61,7 @@ export function mapStoreFromApi(raw) {
     name: raw.name ?? '—',
     ownerEmail: sem ?? '',
     phone: raw.phone ?? '',
+    servicePhone: raw.service_phone ?? '',
     address: raw.address ?? '',
     description: raw.description ?? '',
     logoUrl: raw.logo ?? null,

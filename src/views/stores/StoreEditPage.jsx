@@ -78,6 +78,7 @@ export function StoreEditPage({ section: sectionType = null }) {
   const [form, setForm] = useState({
     name: '',
     phone: '',
+    servicePhone: '',
     address: '',
     description: '',
     currency: 'syp',
@@ -107,6 +108,7 @@ export function StoreEditPage({ section: sectionType = null }) {
       ? [...STORE_TYPE_OPTIONS, 'mall']
       : STORE_TYPE_OPTIONS
   const isMall = form.storeType === 'mall'
+  const isRestaurant = form.storeType === 'restaurant'
 
   useEffect(() => {
     if (!raw) return
@@ -121,6 +123,7 @@ export function StoreEditPage({ section: sectionType = null }) {
     setForm({
       name: raw?.name ?? '',
       phone: raw?.phone ?? '',
+      servicePhone: raw?.service_phone ?? '',
       address: raw?.address ?? '',
       description: raw?.description ?? '',
       currency: nextCurrency,
@@ -243,6 +246,8 @@ export function StoreEditPage({ section: sectionType = null }) {
       fields: {
         name: form.name.trim() || null,
         phone: form.phone.trim() || null,
+        // "" clears it; left out for other types, which keeps what is stored.
+        ...(isRestaurant ? { service_phone: form.servicePhone.trim() } : {}),
         address: form.address.trim() || null,
         // The picker is a governorate picker, but on edit the backend only
         // fills an *empty* governorate from `address` -- so changing Homs to
@@ -366,6 +371,17 @@ export function StoreEditPage({ section: sectionType = null }) {
             className="md:col-span-2"
           />
           <Input label={t('stores.edit.phone')} name="phone" value={form.phone} onChange={handleChange} />
+          {isRestaurant ? (
+            <Input
+              label={t('stores.fields.servicePhone')}
+              name="servicePhone"
+              type="tel"
+              maxLength={20}
+              value={form.servicePhone}
+              onChange={handleChange}
+              description={t('stores.fields.servicePhoneDesc')}
+            />
+          ) : null}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1.5">
               {t('stores.edit.addressGov')}
