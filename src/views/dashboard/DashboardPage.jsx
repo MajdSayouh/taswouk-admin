@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useDashboardViewModel } from '../../viewmodels/useDashboardViewModel'
 import { Card } from '../../components/ui/Card'
 import { PageLoader } from '../../components/ui/PageLoader.jsx'
+import { TopStoresCard } from '../../components/dashboard/TopStoresCard.jsx'
 import { Alert, Skeleton } from 'antd'
 import { getFulfillmentProgressPercent } from '../../utils/orderFulfillment.js'
 
@@ -210,6 +211,8 @@ export function DashboardPage() {
           <PageLoader />
         )}
       </Card>
+
+      {isAdmin ? <TopStoresCard formatMoney={formatMoney} /> : null}
 
       <div className="mt-8">
         <h2 className="text-sm font-semibold text-slate-800 mb-3">{t('dashboard.sectionActivity')}</h2>

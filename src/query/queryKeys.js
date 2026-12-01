@@ -24,6 +24,7 @@ export const queryKeys = {
     all: () => ['orders'],
     detail: (id, orderType) => ['orders', 'detail', String(id ?? ''), String(orderType ?? '')],
     supplierSources: (id) => ['orders', 'supplierSources', String(id ?? '')],
+    topStores: (params) => ['orders', 'topStores', params ?? {}],
   },
   finance: {
     entries: () => ['finance', 'entries'],
