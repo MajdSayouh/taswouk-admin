@@ -3,6 +3,7 @@
  * @see https://test.taswouk.com/api/docs
  */
 import { apiClient } from './apiClient.js'
+import { fetchAllSellers } from '../utils/sellersList.js'
 
 /** Override only if staging uses a different path (default matches OpenAPI). */
 export function getCreateSellerPath() {
@@ -41,29 +42,20 @@ export function getListSellersPath() {
 }
 
 /**
- * GET sellers for admin dropdowns.
+ * GET every seller (all pages) for the admin list and dropdowns.
  * Tries configured path first, then falls back to common user listing route with role filter.
  *
  * @returns {Promise<unknown[]>}
  */
 export async function listSellers(options = {}) {
+  const getPage = (path, baseParams) => (params) =>
+    apiClient.get(path, { params: { ...baseParams, ...params }, signal: options.signal })
   try {
-    const { data } = await apiClient.get(getListSellersPath(), { signal: options.signal })
-    if (Array.isArray(data)) return data
-    if (Array.isArray(data?.results)) return data.results
-    if (Array.isArray(data?.items)) return data.items
-    return []
+    return await fetchAllSellers(getPage(getListSellersPath()))
   } catch (err) {
     const status = err?.status ?? err?.response?.status
     if (status && status !== 404) throw err
-    const { data } = await apiClient.get('/api/accounts/admin/users', {
-      params: { role: 'SELLER' },
-      signal: options.signal,
-    })
-    if (Array.isArray(data)) return data
-    if (Array.isArray(data?.results)) return data.results
-    if (Array.isArray(data?.items)) return data.items
-    return []
+    return fetchAllSellers(getPage('/api/accounts/admin/users', { role: 'SELLER' }))
   }
 }
 

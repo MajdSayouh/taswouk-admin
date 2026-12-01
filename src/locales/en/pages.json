@@ -682,6 +682,23 @@
     "cancelConfirmDesc": "The customer will be notified on the app. This is only allowed before the order moves to Preparing. Order: {{order}}",
     "cancelSuccess": "Order cancelled. The customer app should receive a notification.",
     "cancelError": "Could not cancel the order.",
+    "deliveryStatus": {
+      "out_for_delivery": {
+        "action": "Out for delivery",
+        "confirmTitle": "Move order {{order}} to out for delivery?",
+        "confirmDesc": "The customer will be notified. Assign the driver first: this screen cannot assign one afterwards.",
+        "success": "The order is out for delivery."
+      },
+      "delivered": {
+        "action": "Delivered",
+        "confirmTitle": "Confirm order {{order}} was delivered?",
+        "confirmDesc": "The delivery time is recorded, the customer gets their points and is notified. This cannot be undone.",
+        "success": "Order delivery confirmed."
+      },
+      "needsDriver": "Assign a driver first so the order moves to Preparing.",
+      "partial": "Not every part of the order moved. Open the details to see each store's status.",
+      "error": "Could not change the order status."
+    },
     "assignNotAllowedStatus": "Driver assignment isn’t available at this stage (e.g. out for delivery or finished).",
     "mockBadge": "Demo",
     "externalBadge": "External",
@@ -759,10 +776,10 @@
     },
     "colCoupon": "Coupon",
     "colDeliveredAt": "Delivered at",
-    "deliveredConfirmedByDriver": "Driver confirmed delivery in the delivery app",
+    "deliveredConfirmedByDriver": "When delivery was confirmed",
     "deliveryDuration": "{{duration}} after ordering",
     "partsDelivered": "{{delivered}} of {{total}} delivered",
-    "awaitingDeliveryConfirm": "Awaiting driver confirmation",
+    "awaitingDeliveryConfirm": "Awaiting delivery confirmation",
     "durationDays": "{{count}}d",
     "durationHours": "{{count}}h",
     "durationMinutes": "{{count}}m"

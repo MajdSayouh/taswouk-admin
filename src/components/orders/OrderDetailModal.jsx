@@ -25,6 +25,7 @@ import { ProductTableThumbnail } from '../products/ProductTableThumbnail.jsx'
 import { OrderTrackingMap } from '../maps/OrderTrackingMap.jsx'
 import { AssignmentRouteMap } from '../maps/AssignmentRouteMap.jsx'
 import { OrderFulfillmentStepper } from './OrderFulfillmentStepper.jsx'
+import { OrderDeliveryStatusButton } from './OrderDeliveryStatusButton.jsx'
 import { ExternalOrderTag } from './ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from './ExternalOrderProductCell.jsx'
 import { ExternalInvoicePanel } from './ExternalInvoicePanel.jsx'
@@ -728,7 +729,10 @@ export function OrderDetailModal({
           ) : null}
 
           <div>
-            <h4 className="text-sm font-semibold text-slate-800 mb-2">{t('orders.detail.fulfillment')}</h4>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <h4 className="text-sm font-semibold text-slate-800">{t('orders.detail.fulfillment')}</h4>
+              <OrderDeliveryStatusButton order={detail} />
+            </div>
             <OrderFulfillmentStepper status={detail.status} />
           </div>
 

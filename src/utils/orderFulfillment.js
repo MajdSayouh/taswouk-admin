@@ -50,6 +50,31 @@ export function canAdminCancelOrder(status) {
   return i <= ADMIN_CANCEL_MAX_PIPELINE_INDEX
 }
 
+/** The delivery step an admin may take next. Mirrors the backend's allowed transitions. */
+const NEXT_DELIVERY_STATUS = {
+  preparing: 'out_for_delivery',
+  out_for_delivery: 'delivered',
+}
+
+/**
+ * @param {string} status
+ * @returns {'out_for_delivery' | 'delivered' | null} null when there is no delivery step to take
+ */
+export function nextDeliveryStatus(status) {
+  const s = String(status || '').toLowerCase()
+  return Object.hasOwn(NEXT_DELIVERY_STATUS, s) ? NEXT_DELIVERY_STATUS[s] : null
+}
+
+/**
+ * Whether the order a status change answered with is really in that status. A split cart
+ * answers with its least advanced part, so this is false while any live part lags behind.
+ * @param {unknown} order
+ * @param {string} status
+ */
+export function orderReachedStatus(order, status) {
+  return String(order?.status ?? '').toLowerCase() === status
+}
+
 /**
  * Ant Steps item status per step index for the given order status.
  * @param {string} orderStatus
