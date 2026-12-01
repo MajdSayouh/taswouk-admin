@@ -630,6 +630,23 @@
     "cancelConfirmDesc": "سيتم إشعار العميل في التطبيق. الإلغاء متاح فقط قبل مرحلة التحضير. الطلب: {{order}}",
     "cancelSuccess": "تم إلغاء الطلب. يفترض أن يصل إشعار للعميل في التطبيق.",
     "cancelError": "تعذر إلغاء الطلب.",
+    "deliveryStatus": {
+      "out_for_delivery": {
+        "action": "جاري التوصيل",
+        "confirmTitle": "نقل الطلب {{order}} إلى «جاري التوصيل»؟",
+        "confirmDesc": "سيُشعَر العميل. تأكد من تعيين السائق أولاً، فلا يمكن تعيينه من هذه الشاشة بعد ذلك.",
+        "success": "أصبح الطلب «جاري التوصيل»."
+      },
+      "delivered": {
+        "action": "تم التسليم",
+        "confirmTitle": "تأكيد تسليم الطلب {{order}}؟",
+        "confirmDesc": "سيُسجَّل وقت التسليم وتُضاف نقاط العميل ويُشعَر. لا يمكن التراجع عن هذه الخطوة.",
+        "success": "تم تأكيد تسليم الطلب."
+      },
+      "needsDriver": "عيّن سائقاً للطلب أولاً لينتقل إلى «قيد التحضير».",
+      "partial": "لم تنتقل كل أجزاء الطلب. افتح التفاصيل لمعرفة حالة كل متجر.",
+      "error": "تعذر تغيير حالة الطلب."
+    },
     "assignNotAllowedStatus": "لا يمكن تعيين السائق في هذه المرحلة (مثلاً في الطريق أو مكتمل).",
     "mockBadge": "تجريبي",
     "externalBadge": "خارجي",
@@ -707,10 +724,10 @@
     },
     "colCoupon": "كوبون",
     "colDeliveredAt": "وقت التسليم",
-    "deliveredConfirmedByDriver": "أكّد السائق التسليم من تطبيق التوصيل",
+    "deliveredConfirmedByDriver": "وقت تأكيد تسليم الطلب",
     "deliveryDuration": "خلال {{duration}} من الطلب",
     "partsDelivered": "سُلِّم {{delivered}} من {{total}}",
-    "awaitingDeliveryConfirm": "بانتظار تأكيد السائق",
+    "awaitingDeliveryConfirm": "بانتظار تأكيد التسليم",
     "durationDays": "{{count}} ي",
     "durationHours": "{{count}} س",
     "durationMinutes": "{{count}} د"

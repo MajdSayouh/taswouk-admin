@@ -14,6 +14,7 @@ import { ColumnTextFilterDropdown } from '../../components/tables/ColumnTextFilt
 import { matchesStatusMultiFilter, rowMatchesSearch } from '../../utils/tableFilters.js'
 import { OrderFulfillmentStepper } from '../../components/orders/OrderFulfillmentStepper.jsx'
 import { OrderDetailModal } from '../../components/orders/OrderDetailModal.jsx'
+import { OrderDeliveryStatusButton } from '../../components/orders/OrderDeliveryStatusButton.jsx'
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from '../../components/orders/ExternalOrderProductCell.jsx'
 import { DeliveryTimeCell } from '../../components/orders/DeliveryTimeCell.jsx'
@@ -691,6 +692,7 @@ export function OrdersListPage() {
                   </AntButton>
                 </Popconfirm>
               ) : null}
+              <OrderDeliveryStatusButton order={record} block />
               {showDriverReadOnly && drvDisplay ? (
                 <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/90 px-3 py-2">
                   <p className="text-sm font-semibold text-slate-900 leading-snug">{drvDisplay.name}</p>
