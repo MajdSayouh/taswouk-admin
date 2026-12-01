@@ -723,6 +723,7 @@
       "cancelled": "ملغى"
     },
     "colCoupon": "كوبون",
+    "cancellationReason": "سبب إلغاء الزبون",
     "colDeliveredAt": "وقت التسليم",
     "deliveredConfirmedByDriver": "وقت تأكيد تسليم الطلب",
     "deliveryDuration": "خلال {{duration}} من الطلب",

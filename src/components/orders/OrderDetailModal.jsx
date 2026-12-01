@@ -18,6 +18,7 @@ import { deliveryUserDisplayName } from '../../viewmodels/useDriversViewModel.js
 import { queryKeys } from '../../query/queryKeys.js'
 import { useAuthStore, isAdminRole } from '../../store/authStore.js'
 import { normalizeOrderDetail, extractDriverLocation, coordsFromLatLng } from '../../utils/orderDetail.js'
+import { cancellationReasons } from '../../utils/cancellationReason.js'
 import { contractBreakdown } from '../../utils/orderContract.js'
 import { buildOrderItemProductUrl } from '../../utils/publicSiteLinks.js'
 import { normalizeSupplierSources } from '../../utils/supplierSources.js'
@@ -157,6 +158,8 @@ export function OrderDetailModal({
   // «نسبة العقد»: the backend sends it to the admin only; null hides every contract column/row.
   const contract = useMemo(() => contractBreakdown(detail), [detail])
   const showContract = contract != null
+  // Why the customer cancelled — also the backend's to send to the admin only.
+  const cancelReasons = useMemo(() => cancellationReasons(detail), [detail])
 
   // Only store lines carry `order_id`, so a mall order (whose id may collide with an
   // unrelated store order) never asks.
@@ -506,6 +509,21 @@ export function OrderDetailModal({
         <Alert type="error" showIcon message={t('orders.detail.loadError')} />
       ) : (
         <div className="space-y-5">
+          {cancelReasons.length > 0 ? (
+            <Alert
+              type="error"
+              showIcon
+              title={t('orders.cancellationReason')}
+              description={cancelReasons.map(({ reason, sellers }) => (
+                <div key={reason} className="whitespace-pre-wrap break-words" dir="auto">
+                  {sellers.length > 0 ? (
+                    <span className="font-medium">{sellers.join('، ')}: </span>
+                  ) : null}
+                  {reason}
+                </div>
+              ))}
+            />
+          ) : null}
           <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
             <Descriptions.Item label={t('orders.detail.store')}>
               <span className="inline-flex items-center gap-2 flex-wrap">
