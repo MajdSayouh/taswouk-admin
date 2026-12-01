@@ -1,6 +1,7 @@
 /**
  * Normalize order detail payloads (GET /api/orders/{id} and list rows).
  */
+import { normalizeCancellationReason } from './cancellationReason.js'
 import { isExternalOrderRaw } from './externalOrder.js'
 
 function firstNonEmpty(...candidates) {
@@ -224,6 +225,7 @@ export function normalizeOrderDetail(raw) {
     items,
     createdAt: String(r.created_at ?? r.createdAt ?? ''),
     deliveredAt: r.delivered_at ?? r.deliveredAt ?? null,
+    cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     isMock: Boolean(r.isMock),
     isExternal: isExternalOrderRaw(r),
     // A cart split across sellers arrives as one order with everyone's lines in
@@ -249,6 +251,7 @@ export function normalizeOrderDetail(raw) {
       feeMode: part.fee_mode ?? null,
       merchantFee: optionalNumber(part.merchant_fee),
       deliveredAt: part.delivered_at ?? part.deliveredAt ?? null,
+      cancellationReason: normalizeCancellationReason(part.cancellation_reason),
     })),
     // A single row (`?split=true`) carries its percent on the order itself.
     contractPercent: optionalNumber(r.contract_percent),
