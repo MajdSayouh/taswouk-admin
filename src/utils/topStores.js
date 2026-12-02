@@ -96,6 +96,7 @@ export function mapTopStore(raw) {
     ownerName: raw?.owner_name ?? '',
     ownerPhone: raw?.owner_phone ?? '',
     contractPercent: optionalNumber(raw?.contract_percent),
+    feeMode: raw?.fee_mode === 'merchant' ? 'merchant' : 'customer',
     rate: optionalNumber(raw?.rate),
     productsCount: optionalNumber(raw?.products_count),
     joinedAt: raw?.joined_at ?? null,

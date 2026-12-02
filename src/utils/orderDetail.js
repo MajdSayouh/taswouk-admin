@@ -142,8 +142,8 @@ export function normalizeOrderDetail(raw) {
       variantSku: row.variant_sku != null ? String(row.variant_sku) : null,
       variantAttributes: attrLabel,
       productPrice: Number(row.product_price ?? row.price ?? 0),
-      // Admin only: the unit price at the store's own prices, before the contract percent
-      // («نسبة العقد»). `productPrice` is then the customer's price after it. Null for anyone else.
+      // Admin only: the unit price at the store's own prices, before a subscription fee the
+      // customer pays («رسم الاشتراك»). `productPrice` is the customer's price. Null for anyone else.
       storePrice: optionalNumber(row.store_price),
       quantity: Number(row.quantity ?? 0),
       lineTotal: Number(row.line_total ?? row.lineTotal ?? 0),
@@ -210,10 +210,12 @@ export function normalizeOrderDetail(raw) {
       r.progressive_tier_applied != null ? Number(r.progressive_tier_applied) : null,
     progressiveDiscountApplied: Number(r.progressive_discount_applied ?? 0),
     total: Number(r.total ?? r.amount ?? 0),
-    // Admin only («نسبة العقد»): the basket at store prices and the percent's total, before
-    // discounts. Null when the backend did not send them (non-admin viewers, legacy mall rows).
+    // Admin only («رسم الاشتراك»): the basket at store prices, the fee deducted from merchants and
+    // Taswouk's take from the fee, before discounts. Null when the backend did not send them
+    // (non-admin viewers, legacy mall rows).
     storeSubtotal: optionalNumber(r.store_subtotal),
     contractAmount: optionalNumber(r.contract_amount),
+    merchantFee: optionalNumber(r.merchant_fee),
     addressText: String(r.address_text ?? r.address ?? '—'),
     destination: coordsFromLatLng(r),
     deliveryUserId:
@@ -244,9 +246,12 @@ export function normalizeOrderDetail(raw) {
       contractPercent: optionalNumber(part.contract_percent),
       contractAmount: optionalNumber(part.contract_amount),
       storeSubtotal: optionalNumber(part.store_subtotal),
+      feeMode: part.fee_mode ?? null,
+      merchantFee: optionalNumber(part.merchant_fee),
       deliveredAt: part.delivered_at ?? part.deliveredAt ?? null,
     })),
     // A single row (`?split=true`) carries its percent on the order itself.
     contractPercent: optionalNumber(r.contract_percent),
+    feeMode: r.fee_mode ?? null,
   }
 }

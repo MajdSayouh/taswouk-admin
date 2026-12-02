@@ -32,8 +32,11 @@ test('each line carries its store price beside the customer price', () => {
 
 test('the breakdown names each store percent and the order total', () => {
   const contract = contractBreakdown(normalizeOrderDetail(adminCart))
-  assert.deepEqual(contract.stores, [{ key: '7', name: 'متجر أ', percent: 10, storeTotal: 3500 }])
+  assert.deepEqual(contract.stores, [
+    { key: '7', name: 'متجر أ', percent: 10, feeMode: 'customer', merchantFee: 0, storeTotal: 3500 },
+  ])
   assert.equal(contract.storeSubtotal, 3500)
+  assert.equal(contract.storeDue, 3500)
   assert.equal(contract.amount, 350)
 })
 
@@ -58,7 +61,9 @@ test('a single split row reads its percent off the order', () => {
   const contract = contractBreakdown(
     normalizeOrderDetail({ ...adminCart, stores: undefined, contract_percent: 5 }),
   )
-  assert.deepEqual(contract.stores, [{ key: '7', name: 'متجر أ', percent: 5, storeTotal: 3500 }])
+  assert.deepEqual(contract.stores, [
+    { key: '7', name: 'متجر أ', percent: 5, feeMode: 'customer', merchantFee: 0, storeTotal: 3500 },
+  ])
 })
 
 test('nothing shows when the backend sent no contract figures (non-admin viewers)', () => {
@@ -70,4 +75,30 @@ test('nothing shows when the backend sent no contract figures (non-admin viewers
   assert.equal(detail.items[0].storePrice, null)
   assert.equal(contractBreakdown(detail), null)
   assert.equal(contractBreakdown(null), null)
+})
+
+test('a fee the merchant pays comes off what each merchant is owed', () => {
+  const contract = contractBreakdown(
+    normalizeOrderDetail({
+      ...adminCart,
+      subtotal: 3500,
+      total: 3500,
+      contract_amount: 350,
+      merchant_fee: 350,
+      items: adminCart.items.map((item) => ({ ...item, product_price: item.store_price })),
+      stores: [
+        {
+          order_id: 7, store_name: 'متجر أ', status: 'pending', total: 3500,
+          contract_percent: 10, fee_mode: 'merchant', store_subtotal: 3500, merchant_fee: 350,
+          contract_amount: 350,
+        },
+      ],
+    }),
+  )
+  assert.deepEqual(contract.stores, [
+    { key: '7', name: 'متجر أ', percent: 10, feeMode: 'merchant', merchantFee: 350, storeTotal: 3150 },
+  ])
+  assert.equal(contract.merchantFee, 350)
+  assert.equal(contract.storeDue, 3150)
+  assert.equal(contract.amount, 350)
 })

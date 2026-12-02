@@ -91,7 +91,11 @@ function StoreDetails({ store, formatMoney }) {
     ['servicePhone', store.servicePhone && phone(store.servicePhone)],
     ['governorate', store.governorate],
     [store.kind === 'external_shop' ? 'website' : 'address', store.address],
-    ['contractPercent', store.contractPercent != null && `${store.contractPercent}%`],
+    [
+      'contractPercent',
+      store.contractPercent != null &&
+        `${store.contractPercent}% · ${t(`stores.feeMode.${store.feeMode}Short`)}`,
+    ],
     ['productsCount', store.productsCount != null && store.productsCount.toLocaleString()],
     ['rate', store.rate != null && store.rate > 0 && store.rate.toFixed(1)],
     ['joinedAt', day(store.joinedAt)],

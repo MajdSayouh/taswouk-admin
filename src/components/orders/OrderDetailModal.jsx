@@ -155,7 +155,7 @@ export function OrderDetailModal({
 
   const detail = isMockPreview ? mockDetail : detailQuery.data
   const assignment = assignmentQuery.data
-  // «نسبة العقد»: the backend sends it to the admin only; null hides every contract column/row.
+  // «رسم الاشتراك»: the backend sends it to the admin only; null hides every fee column/row.
   const contract = useMemo(() => contractBreakdown(detail), [detail])
   const showContract = contract != null
 
@@ -631,20 +631,39 @@ export function OrderDetailModal({
             {showContract ? (
               <>
                 <Descriptions.Item label={t('orders.detail.contractPercent')} span={2}>
-                  {contract.stores.length > 1 ? (
-                    <span className="flex flex-wrap items-center gap-2">
-                      {contract.stores.map((store) => (
-                        <Tag key={store.key} color="gold" className="!m-0">
-                          {store.name || t('shared.emDash')}: {store.percent}%
-                        </Tag>
-                      ))}
-                    </span>
-                  ) : (
-                    <Tag color="gold" className="!m-0">
-                      {contract.stores[0]?.percent ?? 0}%
-                    </Tag>
-                  )}
+                  <span className="flex flex-wrap items-center gap-2">
+                    {contract.stores.map((store) => (
+                      <Tag
+                        key={store.key}
+                        color={store.feeMode === 'merchant' ? 'blue' : 'gold'}
+                        className="!m-0"
+                      >
+                        {contract.stores.length > 1 ? `${store.name || t('shared.emDash')}: ` : ''}
+                        {store.percent}% · {t(`stores.feeMode.${store.feeMode}Short`)}
+                      </Tag>
+                    ))}
+                  </span>
                 </Descriptions.Item>
+                {contract.merchantFee > 0 ? (
+                  <Descriptions.Item label={t('orders.detail.merchantFee')} span={2}>
+                    {contract.stores.length > 1 ? (
+                      <span className="flex flex-wrap items-center gap-2">
+                        {contract.stores
+                          .filter((store) => store.merchantFee > 0)
+                          .map((store) => (
+                            <Tag key={store.key} className="!m-0">
+                              {store.name || t('shared.emDash')}: {store.merchantFee.toFixed(2)} SYP
+                            </Tag>
+                          ))}
+                      </span>
+                    ) : (
+                      <span className="font-semibold">{contract.merchantFee.toFixed(2)} SYP</span>
+                    )}
+                    <span className="block text-xs text-slate-500">
+                      {t('orders.detail.merchantFeeHint')}
+                    </span>
+                  </Descriptions.Item>
+                ) : null}
                 <Descriptions.Item label={t('orders.detail.invoicePayStore')} span={2}>
                   {contract.stores.length > 1 ? (
                     <span className="flex flex-wrap items-center gap-2">
@@ -657,7 +676,7 @@ export function OrderDetailModal({
                     </span>
                   ) : (
                     <span className="font-semibold text-blue-700">
-                      {contract.storeSubtotal.toFixed(2)} SYP
+                      {contract.storeDue.toFixed(2)} SYP
                     </span>
                   )}
                   <span className="block text-xs text-slate-500">
