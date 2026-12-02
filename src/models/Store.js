@@ -1,3 +1,5 @@
+import { parseProductCount } from '../utils/storeProductCounts.js'
+
 /**
  * @typedef {Object} StoreRow
  * @property {string} id
@@ -19,6 +21,7 @@
  * @property {string | null} endWorkingAt
  * @property {number | null} preparationTime
  * @property {boolean} isOpenNow
+ * @property {number | null} allProductsCount — every product of the store (`all_products_count`), null if not sent
  * @property {string} [createdAt]
  */
 
@@ -50,6 +53,7 @@ export function mapStoreFromApi(raw) {
       endWorkingAt: null,
       preparationTime: null,
       isOpenNow: true,
+      allProductsCount: null,
       createdAt: '',
     }
   }
@@ -78,6 +82,7 @@ export function mapStoreFromApi(raw) {
         ? null
         : Number(raw.preparation_time),
     isOpenNow: raw.is_open_now !== false,
+    allProductsCount: parseProductCount(raw.all_products_count),
     createdAt: raw.created_at ?? '',
   }
 }

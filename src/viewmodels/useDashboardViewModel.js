@@ -5,6 +5,9 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import * as adminService from '../services/adminService.js'
+import * as storeService from '../services/storeService.js'
+import { mapStoreFromApi } from '../models/Store.js'
+import { productCountsByStoreType } from '../utils/storeProductCounts.js'
 import { fetchOrdersList } from '../query/fetchers/ordersList.js'
 import { fetchProductsList } from '../query/fetchers/productList.js'
 import { queryKeys } from '../query/queryKeys.js'
@@ -220,6 +223,21 @@ export function useDashboardViewModel() {
     enabled: isAdmin,
   })
 
+  // Same key and rows as the stores pages, so opening one of them after the
+  // dashboard (or the other way round) reuses the cached list.
+  const storesQuery = useQuery({
+    queryKey: queryKeys.stores.all(),
+    queryFn: async ({ signal }) => {
+      const list = await storeService.listStores({ signal })
+      return Array.isArray(list) ? list.map(mapStoreFromApi) : []
+    },
+    enabled: isAdmin,
+  })
+  const productsBySection = useMemo(
+    () => productCountsByStoreType(Array.isArray(storesQuery.data) ? storesQuery.data : []),
+    [storesQuery.data],
+  )
+
   const productsError = productsQuery.error?.message ?? null
   const ordersError = ordersQuery.error?.message ?? null
   const usersError = usersQuery.error?.message ?? null
@@ -268,6 +286,8 @@ export function useDashboardViewModel() {
     outcomeRevenue: orderAggregates.outcomeRevenue,
     usersByRole,
     totalUserAccounts,
+    productsBySection,
+    productsBySectionLoading: isAdmin && storesQuery.isLoading,
     isAdmin,
     ordersLoading: ordersQuery.isLoading,
     productsLoading: productsQuery.isLoading,
@@ -280,7 +300,10 @@ export function useDashboardViewModel() {
     refetch: () => {
       productsQuery.refetch()
       ordersQuery.refetch()
-      if (isAdmin) usersQuery.refetch()
+      if (isAdmin) {
+        usersQuery.refetch()
+        storesQuery.refetch()
+      }
     },
   }
 }
