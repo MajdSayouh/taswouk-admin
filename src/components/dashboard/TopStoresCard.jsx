@@ -12,21 +12,12 @@ import { getTopStores } from '../../services/topStoresService.js'
 import { parseInstant } from '../../utils/deliveryTime.js'
 import { resolvePublicMediaUrl } from '../../utils/mediaUrl.js'
 import {
+  ORDER_STATUS_COLORS,
   ORDER_STATUS_KEYS,
   TOP_STORES_PERIODS,
   topStoreEditPath,
   topStoresPeriodParams,
 } from '../../utils/topStores.js'
-
-/** Same colours as the status column of the orders list. */
-const STATUS_COLORS = {
-  pending: 'gold',
-  confirmed: 'blue',
-  preparing: 'geekblue',
-  out_for_delivery: 'cyan',
-  delivered: 'green',
-  cancelled: 'red',
-}
 
 const LIMITS = [5, 10, 20, 50]
 
@@ -58,7 +49,7 @@ function statusColumn(status, t) {
       const { count } = statusOf(store, status)
       if (count === 0) return <span className="text-slate-300 tabular-nums">0</span>
       return (
-        <Tag color={STATUS_COLORS[status]} className="!m-0 tabular-nums">
+        <Tag color={ORDER_STATUS_COLORS[status]} className="!m-0 tabular-nums">
           {count.toLocaleString()}
         </Tag>
       )
@@ -140,7 +131,7 @@ function StoreDetails({ store, formatMoney }) {
               title: field('status'),
               dataIndex: 'status',
               render: (s) => (
-                <Tag color={STATUS_COLORS[s]} className="!m-0">
+                <Tag color={ORDER_STATUS_COLORS[s]} className="!m-0">
                   {t(`orders.status.${s}`)}
                 </Tag>
               ),

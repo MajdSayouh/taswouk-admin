@@ -23,6 +23,7 @@ import {
 } from 'antd'
 import { PlusOutlined, PrinterOutlined } from '@ant-design/icons'
 import { Card } from '../../components/ui/Card'
+import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import { useDriversViewModel } from '../../viewmodels/useDriversViewModel.js'
 import {
   useAddOrdersToRun,
@@ -58,7 +59,7 @@ function useAct() {
 function CustomerCell({ row }) {
   return (
     <span>
-      {row.customer_name || '—'}
+      <CustomerLink id={row.customer_id} name={row.customer_name} />
       {row.customer_phone ? <span className="block text-xs text-slate-500">{row.customer_phone}</span> : null}
     </span>
   )

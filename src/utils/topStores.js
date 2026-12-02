@@ -12,6 +12,16 @@ export const ORDER_STATUS_KEYS = [
   'cancelled',
 ]
 
+/** Same colours as the status column of the orders list. */
+export const ORDER_STATUS_COLORS = {
+  pending: 'gold',
+  confirmed: 'blue',
+  preparing: 'geekblue',
+  out_for_delivery: 'cyan',
+  delivered: 'green',
+  cancelled: 'red',
+}
+
 /** Days back from today, today included; `null` = since the first order. */
 export const TOP_STORES_PERIODS = { all: null, today: 1, week: 7, month: 30 }
 

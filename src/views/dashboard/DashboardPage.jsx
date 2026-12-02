@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Card'
 import { PageLoader } from '../../components/ui/PageLoader.jsx'
 import { TopStoresCard } from '../../components/dashboard/TopStoresCard.jsx'
 import { ProductsBySectionCard } from '../../components/dashboard/ProductsBySectionCard.jsx'
+import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import { Alert, Skeleton } from 'antd'
 import { getFulfillmentProgressPercent } from '../../utils/orderFulfillment.js'
 
@@ -246,7 +247,9 @@ export function DashboardPage() {
                       >
                         <div className="min-w-0">
                           <p className="font-medium text-slate-900 truncate">{order.number}</p>
-                          <p className="text-xs text-slate-500 truncate">{order.customerName}</p>
+                          <p className="text-xs text-slate-500 truncate">
+                            <CustomerLink id={order.customerId} name={order.customerName} />
+                          </p>
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-sm font-semibold tabular-nums text-slate-900">

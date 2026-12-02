@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Modal, Space, Spin, Switch, Table, Tag, message } from 'antd'
 import { Card } from '../../components/ui/Card'
+import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import { Button } from '../../components/ui/Button'
 import { DashboardTableToolbar } from '../../components/tables/DashboardTableToolbar.jsx'
 import { ColumnTextFilterDropdown } from '../../components/tables/ColumnTextFilterDropdown.jsx'
@@ -51,9 +52,17 @@ function ProgressiveCouponStatsModal({ couponId, code, onClose, t }) {
 
   const columns = [
     {
+      title: t('orders.colCustomer'),
+      key: 'customer',
+      render: (_, row) => (
+        <CustomerLink id={row.userId} name={row.userName || row.userPhone} onClick={onClose} />
+      ),
+    },
+    {
       title: t('progressiveCoupons.stats.colPhone'),
       dataIndex: 'userPhone',
       key: 'userPhone',
+      render: (phone) => <span dir="ltr">{phone}</span>,
     },
     {
       title: t('progressiveCoupons.stats.colTier'),
@@ -101,7 +110,7 @@ function ProgressiveCouponStatsModal({ couponId, code, onClose, t }) {
       ) : (
         <Table
           size="small"
-          rowKey={(r) => r.userPhone}
+          rowKey={(r) => r.userId ?? r.userPhone}
           columns={columns}
           dataSource={rows}
           pagination={false}

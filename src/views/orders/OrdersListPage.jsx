@@ -17,6 +17,7 @@ import { OrderDetailModal } from '../../components/orders/OrderDetailModal.jsx'
 import { OrderDeliveryStatusButton } from '../../components/orders/OrderDeliveryStatusButton.jsx'
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from '../../components/orders/ExternalOrderProductCell.jsx'
+import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import { DeliveryTimeCell } from '../../components/orders/DeliveryTimeCell.jsx'
 import { deliveredAtSortValue } from '../../utils/deliveryTime.js'
 import { useOrderDriverAssignments } from '../../hooks/useOrderDriverAssignments.js'
@@ -556,7 +557,9 @@ export function OrdersListPage() {
             confirm={confirm}
           />
         ),
-        render: (value) => <span className="text-slate-700">{value}</span>,
+        render: (value, record) => (
+          <CustomerLink id={record.isMock ? null : record.customerId} name={value} />
+        ),
       },
       {
         title: t('orders.colTotal'),

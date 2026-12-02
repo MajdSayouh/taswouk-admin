@@ -156,8 +156,14 @@ const ADMIN_ONLY_NAV = /** @type {NavItemDef[]} */ ([
       {
         key: 'usersCustomers',
         to: '/users/customers',
-        match: 'exact',
+        match: 'prefix',
         labelKey: 'nav.usersCustomers',
+      },
+      {
+        key: 'usersActiveCustomers',
+        to: '/users/active-customers',
+        match: 'exact',
+        labelKey: 'nav.usersActiveCustomers',
       },
       {
         key: 'usersSellers',

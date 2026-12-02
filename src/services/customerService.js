@@ -1,0 +1,26 @@
+/** Admin only: one customer's details, orders and the stores they ordered from; the active ones. */
+import { apiClient } from './apiClient.js'
+import { mapCustomerProfile } from '../utils/customerProfile.js'
+import { mapActiveCustomers } from '../utils/activeCustomers.js'
+
+/**
+ * GET /api/customers/{customer_id}
+ * @param {string | number} customerId
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+export async function getCustomerProfile(customerId, options = {}) {
+  const { data } = await apiClient.get(`/api/customers/${encodeURIComponent(customerId)}`, {
+    signal: options.signal,
+  })
+  return mapCustomerProfile(data)
+}
+
+/**
+ * GET /api/customers/active — who bought at least once in the last `days` days.
+ * @param {ReturnType<typeof import('../utils/activeCustomers.js').activeCustomersParams>} params
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+export async function getActiveCustomers(params, options = {}) {
+  const { data } = await apiClient.get('/api/customers/active', { params, signal: options.signal })
+  return mapActiveCustomers(data)
+}
