@@ -2041,5 +2041,46 @@
     "awaitingEmpty": "No orders are awaiting a cost",
     "deliveredAt": "Delivered at",
     "enterCostAction": "Enter cost"
+  },
+  "contactChannels": {
+    "title": "“Contact us” numbers",
+    "intro": "The numbers behind the “Contact us” button in the customer app. Each active number is its own button, in the order set here. Changes reach the app within about 5 minutes.",
+    "add": "Add number",
+    "empty": "No numbers yet — the app keeps its built-in numbers until you add one.",
+    "createTitle": "Add contact number",
+    "editTitle": "Edit contact number",
+    "saved": "Saved",
+    "saveFailed": "Could not save",
+    "deleted": "Number deleted",
+    "deleteFailed": "Could not delete the number",
+    "deleteTitle": "Delete this contact number?",
+    "deleteDesc": "“{{label}}” ({{number}}) will disappear from the app.",
+    "loadError": "Could not load contact numbers",
+    "kind": {
+      "whatsapp": "WhatsApp",
+      "phone": "Call"
+    },
+    "col": {
+      "order": "Order",
+      "label": "Label",
+      "kind": "Type",
+      "number": "Number",
+      "active": "Shown in app"
+    },
+    "field": {
+      "kind": "Type",
+      "number": "Number",
+      "numberHint": "Type it as it should be shown: 0991234567 or +963991234567. It is turned into the international form when WhatsApp or the dialer opens.",
+      "numberRequired": "Enter the number",
+      "numberInvalid": "Invalid number: digits only, may start with +",
+      "labelAr": "Button text (Arabic)",
+      "labelArPlaceholder": "خدمة الزبائن",
+      "labelRequired": "Enter the text",
+      "labelEn": "Button text (English)",
+      "labelEnHint": "Optional; when empty the Arabic text is shown",
+      "sortOrder": "Order",
+      "sortOrderHint": "Smaller shows first",
+      "isActive": "Shown in app"
+    }
   }
 }

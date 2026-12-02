@@ -29,7 +29,8 @@
     "liveDrivers": "الخريطة الحية",
     "deliveryRuns": "جداول التسليم",
     "externalInvoices": "أسعار الطلبات العالمية",
-    "finance": "المالية"
+    "finance": "المالية",
+    "contactChannels": "أرقام التواصل"
   },
   "mobile": {
     "menu": "القائمة",
@@ -79,7 +80,8 @@
     "defaultApp": "إدارة جومران",
     "liveDrivers": "الخريطة الحية لعمال التوصيل",
     "deliveryRuns": "جداول تسليم الطلبات المحلية",
-    "externalInvoices": "أسعار طلبات المتاجر العالمية"
+    "externalInvoices": "أسعار طلبات المتاجر العالمية",
+    "contactChannels": "أرقام «تواصل معنا»"
   },
   "topbar": {
     "subtitle": "لوحة إدارة متجر جومران",

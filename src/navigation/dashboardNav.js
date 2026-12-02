@@ -20,6 +20,7 @@ import {
   ShopOutlined,
   ShoppingOutlined,
   SwapOutlined,
+  PhoneOutlined,
   TagOutlined,
   UserAddOutlined,
   UserOutlined,
@@ -137,6 +138,13 @@ const ADMIN_ONLY_NAV = /** @type {NavItemDef[]} */ ([
     match: 'exact',
     labelKey: 'nav.exchangeRate',
     Icon: SwapOutlined,
+  },
+  {
+    key: 'contactChannels',
+    to: '/contact-channels',
+    match: 'exact',
+    labelKey: 'nav.contactChannels',
+    Icon: PhoneOutlined,
   },
   {
     key: 'users',

@@ -66,6 +66,9 @@ export const queryKeys = {
     all: () => ['banners'],
     placements: () => ['banners', 'placements'],
   },
+  contactChannels: {
+    all: () => ['contactChannels'],
+  },
   pointsSettings: {
     all: () => ['pointsSettings'],
   },
