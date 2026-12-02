@@ -135,6 +135,9 @@ const BannersListPage = lazy(() =>
 const PointsSettingsPage = lazy(() =>
   import('../views/points/PointsSettingsPage.jsx').then((m) => ({ default: m.PointsSettingsPage })),
 )
+const ContactChannelsPage = lazy(() =>
+  import('../views/contact-channels/ContactChannelsPage.jsx').then((m) => ({ default: m.ContactChannelsPage })),
+)
 const ExchangeRateSettingsPage = lazy(() =>
   import('../views/exchange-rate/ExchangeRateSettingsPage.jsx').then((m) => ({
     default: m.ExchangeRateSettingsPage,
@@ -406,6 +409,14 @@ export function AppRouter() {
               element={
                 <LazyPage>
                   <PointsSettingsPage />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="contact-channels"
+              element={
+                <LazyPage>
+                  <ContactChannelsPage />
                 </LazyPage>
               }
             />
