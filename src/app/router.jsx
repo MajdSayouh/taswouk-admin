@@ -159,6 +159,12 @@ const ExternalInvoicesPage = lazy(() =>
 const UsersByRolePage = lazy(() =>
   import('../views/users/UsersByRolePage.jsx').then((m) => ({ default: m.UsersByRolePage })),
 )
+const ActiveCustomersPage = lazy(() =>
+  import('../views/users/ActiveCustomersPage.jsx').then((m) => ({ default: m.ActiveCustomersPage })),
+)
+const CustomerDetailPage = lazy(() =>
+  import('../views/users/CustomerDetailPage.jsx').then((m) => ({ default: m.CustomerDetailPage })),
+)
 const NotificationsIndexPage = lazy(() =>
   import('../views/notifications/NotificationsIndexPage.jsx').then((m) => ({
     default: m.NotificationsIndexPage,
@@ -459,6 +465,22 @@ export function AppRouter() {
                 element={
                   <LazyPage>
                     <UsersByRolePage role="CUSTOMER" />
+                  </LazyPage>
+                }
+              />
+              <Route
+                path="active-customers"
+                element={
+                  <LazyPage>
+                    <ActiveCustomersPage />
+                  </LazyPage>
+                }
+              />
+              <Route
+                path="customers/:id"
+                element={
+                  <LazyPage>
+                    <CustomerDetailPage />
                   </LazyPage>
                 }
               />

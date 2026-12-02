@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, Empty, Table } from 'antd'
 import { PaperClipOutlined } from '@ant-design/icons'
 import { Card } from '../../components/ui/Card'
+import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import {
   usePendingExternalInvoices,
   usePurchaseBatches,
@@ -37,7 +38,7 @@ export function ExternalInvoicesPage() {
       key: 'customer',
       render: (_, r) => (
         <span>
-          {r.customer_name || '—'}
+          <CustomerLink id={r.customer_id} name={r.customer_name} />
           {r.customer_phone ? <span className="block text-xs text-slate-500">{r.customer_phone}</span> : null}
         </span>
       ),

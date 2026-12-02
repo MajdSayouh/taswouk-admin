@@ -18,7 +18,7 @@ export function UsersByRolePage({ role }) {
     useUsersByRoleViewModel(role)
   const [search, setSearch] = useState('')
 
-  const baseColumns = useMemo(() => buildBaseColumns(t), [t])
+  const baseColumns = useMemo(() => buildBaseColumns(t, role), [t, role])
   const deliveryExtraColumns = useMemo(() => buildDeliveryExtraColumns(t), [t])
   const columns = useMemo(
     () => columnsForRole(role, baseColumns, deliveryExtraColumns),

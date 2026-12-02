@@ -26,6 +26,7 @@ import { OrderTrackingMap } from '../maps/OrderTrackingMap.jsx'
 import { AssignmentRouteMap } from '../maps/AssignmentRouteMap.jsx'
 import { OrderFulfillmentStepper } from './OrderFulfillmentStepper.jsx'
 import { OrderDeliveryStatusButton } from './OrderDeliveryStatusButton.jsx'
+import { CustomerLink } from '../customers/CustomerLink.jsx'
 import { ExternalOrderTag } from './ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from './ExternalOrderProductCell.jsx'
 import { ExternalInvoicePanel } from './ExternalInvoicePanel.jsx'
@@ -522,7 +523,13 @@ export function OrderDetailModal({
                 {detail.isExternal ? <ExternalOrderTag /> : null}
               </span>
             </Descriptions.Item>
-            <Descriptions.Item label={t('orders.detail.customer')}>{detail.customerName}</Descriptions.Item>
+            <Descriptions.Item label={t('orders.detail.customer')}>
+              <CustomerLink
+                id={isMockPreview ? null : detail.customerId}
+                name={detail.customerName}
+                onClick={onClose}
+              />
+            </Descriptions.Item>
             <Descriptions.Item label={t('orders.detail.customerPhone')}>
               {customerPhone ? (
                 <span className="select-text" dir="ltr">
