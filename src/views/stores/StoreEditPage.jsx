@@ -16,6 +16,7 @@ import { Textarea } from '../../components/ui/Textarea.jsx'
 import { LocationPickerMap } from '../../components/maps/LocationPickerMap.jsx'
 import { PriceSheetActions } from '../../components/prices/PriceSheetActions.jsx'
 import { DeleteStoreProductsCard } from '../../components/stores/DeleteStoreProductsCard.jsx'
+import { parseProductCount } from '../../utils/storeProductCounts.js'
 import { isAdminRole, useAuthStore } from '../../store/authStore.js'
 import {
   SYRIAN_GOVERNORATE_OPTIONS,
@@ -101,6 +102,7 @@ export function StoreEditPage({ section: sectionType = null }) {
   const [useSystemExchangeRate, setUseSystemExchangeRate] = useState(false)
 
   const raw = storeQuery.data
+  const productsCount = parseProductCount(raw?.all_products_count)
   const { features } = useFeatures()
   // A store that is already a mall shows its type rather than a blank.
   const typeOptions =
@@ -323,7 +325,20 @@ export function StoreEditPage({ section: sectionType = null }) {
     <div className="space-y-6">
       {error ? <Alert type="error" title={error} showIcon /> : null}
 
-      <Card title={t(`${section.i18n}.edit.title`, { id })}>
+      <Card
+        title={t(`${section.i18n}.edit.title`, { id })}
+        actions={
+          productsCount != null ? (
+            <Link
+              to={`/products?store_id=${encodeURIComponent(id)}`}
+              title={t('stores.edit.productsCountHint')}
+              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium tabular-nums text-slate-700 transition-colors hover:border-[#FF7D29] hover:text-[#FF7D29]"
+            >
+              {t('stores.edit.productsCount', { count: productsCount.toLocaleString() })}
+            </Link>
+          ) : null
+        }
+      >
         <form onSubmit={handleSubmit} className="grid gap-4 md:grid-cols-2">
           <div className="md:col-span-2 flex flex-wrap gap-6 rounded-lg border border-slate-200 bg-slate-50/80 px-4 py-3">
             <label className="inline-flex items-center gap-3 cursor-pointer select-none">

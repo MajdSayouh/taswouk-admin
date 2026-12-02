@@ -21,6 +21,7 @@ import { excludeStoreTypes, filterStoresByType } from '../../utils/storeFilters.
 import { resolvePublicMediaUrl } from '../../utils/mediaUrl.js'
 import { isAdminRole, useAuthStore } from '../../store/authStore.js'
 import { storeSection, typesWithOwnSection } from './storeSections.js'
+import { sumProductCounts } from '../../utils/storeProductCounts.js'
 
 const DEFAULT_PAGE_SIZE = 10
 
@@ -279,6 +280,9 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
   ])
 
   const displayTotal = displayData.length
+  // Products of the stores the filters leave on screen: with the type filter on
+  // «متجر سوري» it is every local store's products; on /malls, every market's.
+  const displayProductsTotal = useMemo(() => sumProductCounts(displayData), [displayData])
 
   useEffect(() => {
     setPage(1)
@@ -352,6 +356,26 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
           <p className="text-xs text-slate-500">#{row.id}</p>
         </div>
       ),
+    },
+    {
+      title: t('stores.list.colProducts'),
+      dataIndex: 'allProductsCount',
+      key: 'allProductsCount',
+      align: 'left',
+      width: 110,
+      sorter: (a, b) => (a.allProductsCount ?? -1) - (b.allProductsCount ?? -1),
+      render: (value, row) =>
+        value == null ? (
+          <span className="text-slate-400">{t('shared.emDash')}</span>
+        ) : (
+          <Link
+            to={`/products?store_id=${encodeURIComponent(row.id)}`}
+            title={t('stores.list.openProducts', { name: row.name })}
+            className="font-medium tabular-nums text-slate-800 hover:text-[#FF7D29]"
+          >
+            {value.toLocaleString()}
+          </Link>
+        ),
     },
     {
       title: t('stores.list.colSellerId'),
@@ -620,11 +644,24 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
           },
         )}
         actions={
-          mallMode ? null : (
-            <DashboardAddLinkButton to={`${section.path}/create`}>
-              {t(section.newKey)}
-            </DashboardAddLinkButton>
-          )
+          <>
+            {displayProductsTotal != null ? (
+              <span
+                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-600"
+                title={t('stores.list.productsTotalHint')}
+              >
+                {t('stores.list.productsTotal')}:{' '}
+                <span className="font-semibold tabular-nums text-slate-900">
+                  {displayProductsTotal.toLocaleString()}
+                </span>
+              </span>
+            ) : null}
+            {mallMode ? null : (
+              <DashboardAddLinkButton to={`${section.path}/create`}>
+                {t(section.newKey)}
+              </DashboardAddLinkButton>
+            )}
+          </>
         }
       >
         <Spin spinning={loading}>

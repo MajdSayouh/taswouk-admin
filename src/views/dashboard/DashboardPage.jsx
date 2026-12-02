@@ -5,6 +5,7 @@ import { useDashboardViewModel } from '../../viewmodels/useDashboardViewModel'
 import { Card } from '../../components/ui/Card'
 import { PageLoader } from '../../components/ui/PageLoader.jsx'
 import { TopStoresCard } from '../../components/dashboard/TopStoresCard.jsx'
+import { ProductsBySectionCard } from '../../components/dashboard/ProductsBySectionCard.jsx'
 import { Alert, Skeleton } from 'antd'
 import { getFulfillmentProgressPercent } from '../../utils/orderFulfillment.js'
 
@@ -39,6 +40,8 @@ export function DashboardPage() {
     outcomeRevenue,
     usersByRole,
     totalUserAccounts,
+    productsBySection,
+    productsBySectionLoading,
     isAdmin,
     ordersLoading,
     productsLoading,
@@ -211,6 +214,15 @@ export function DashboardPage() {
           <PageLoader />
         )}
       </Card>
+
+      {isAdmin ? (
+        <ProductsBySectionCard
+          total={productsError ? null : stats.activeProducts}
+          totalLoading={productsLoading}
+          bySection={productsBySection}
+          sectionsLoading={productsBySectionLoading}
+        />
+      ) : null}
 
       {isAdmin ? <TopStoresCard formatMoney={formatMoney} /> : null}
 

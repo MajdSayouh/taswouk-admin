@@ -126,6 +126,16 @@
       "productsCount": "Listed products",
       "rate": "Rating",
       "joinedAt": "Added on"
+    },
+    "productsBySection": {
+      "title": "Products by section",
+      "all": "All products",
+      "syrian": "Local stores",
+      "global": "Global stores",
+      "mall": "Markets",
+      "restaurant": "Restaurants",
+      "pharmacy": "Pharmacies",
+      "hint": "Includes hidden and unapproved products."
     }
   },
   "products": {
@@ -1069,7 +1079,10 @@
       "deleteDesc": "This action cannot be undone.",
       "deleted": "Store deleted",
       "deleteErr": "Could not delete store",
-      "colContract": "Contract %"
+      "colContract": "Contract %",
+      "colProducts": "Products",
+      "productsTotal": "Products",
+      "productsTotalHint": "Products of the stores shown now, hidden ones included. Follows the search and filters."
     },
     "create": {
       "adminHint": "Admin: creates a store for an existing seller. Choose the seller from the dropdown.",
@@ -1142,7 +1155,9 @@
       "saving": "Saving…",
       "exchangeRateErr": "Enter a valid exchange rate greater than 0.",
       "loadErr": "Failed to load store",
-      "backStores": "Back to stores"
+      "backStores": "Back to stores",
+      "productsCount": "Products: {{count}}",
+      "productsCountHint": "Every product of this store, hidden ones included. Click to view them."
     },
     "types": {
       "global": "Global store",
