@@ -24,6 +24,7 @@ import {
   TagOutlined,
   UserAddOutlined,
   UserOutlined,
+  UsergroupAddOutlined,
 } from '@ant-design/icons'
 import { isAdminRole } from '../store/authStore.js'
 
@@ -131,6 +132,13 @@ const ADMIN_ONLY_NAV = /** @type {NavItemDef[]} */ ([
     match: 'exact',
     labelKey: 'nav.points',
     Icon: GiftOutlined,
+  },
+  {
+    key: 'referrals',
+    to: '/referrals',
+    match: 'exact',
+    labelKey: 'nav.referrals',
+    Icon: UsergroupAddOutlined,
   },
   {
     key: 'exchangeRate',
