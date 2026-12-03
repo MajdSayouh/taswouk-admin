@@ -74,6 +74,11 @@ export const queryKeys = {
   pointsSettings: {
     all: () => ['pointsSettings'],
   },
+  referrals: {
+    all: () => ['referrals'],
+    settings: () => ['referrals', 'settings'],
+    list: (params) => ['referrals', 'list', params],
+  },
   exchangeRateSettings: {
     all: () => ['exchangeRateSettings'],
   },
