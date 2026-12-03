@@ -151,6 +151,9 @@ const FinancePage = lazy(() =>
     default: m.FinancePage,
   })),
 )
+const OrderChangesPage = lazy(() =>
+  import('../views/order-changes/OrderChangesPage.jsx').then((m) => ({ default: m.OrderChangesPage })),
+)
 const DeliveryRunsPage = lazy(() =>
   import('../views/delivery-runs/DeliveryRunsPage.jsx').then((m) => ({ default: m.DeliveryRunsPage })),
 )
@@ -450,6 +453,14 @@ export function AppRouter() {
               element={
                 <LazyPage>
                   <FinancePage />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="order-changes"
+              element={
+                <LazyPage>
+                  <OrderChangesPage />
                 </LazyPage>
               }
             />

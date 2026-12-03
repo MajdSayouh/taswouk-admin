@@ -185,6 +185,10 @@ export function normalizeOrderDetail(raw) {
     number: String(r.number ?? r.order_number ?? (id ? `#${id}` : '—')),
     storeId: r.store_id ?? r.storeId ?? null,
     storeName,
+    // The store's section (`syrian`, `pharmacy`, `global`…) — local ones take change notes.
+    storeType: String(r.store_type ?? r.storeType ?? '')
+      .trim()
+      .toLowerCase(),
     mallId,
     mallName,
     orderType,
@@ -241,6 +245,9 @@ export function normalizeOrderDetail(raw) {
         .trim()
         .toLowerCase(),
       sellerName: String(part.store_name ?? part.moll_name ?? '').trim(),
+      storeType: String(part.store_type ?? part.storeType ?? '')
+        .trim()
+        .toLowerCase(),
       status: String(part.status ?? '')
         .trim()
         .toLowerCase(),
