@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseContractPercentInput } from '../src/views/stores/contractPercent.js'
+import {
+  feeExample,
+  normalizeFeeMode,
+  parseContractPercentInput,
+} from '../src/views/stores/contractPercent.js'
 import { mapStoreFromApi } from '../src/models/Store.js'
 
 test('an empty contract percent field means 0', () => {
@@ -27,4 +31,20 @@ test('the store model carries the contract percent, 0 when absent', () => {
   assert.equal(mapStoreFromApi({ id: 1, contract_percent: null }).contractPercent, 0)
   assert.equal(mapStoreFromApi({ id: 1 }).contractPercent, 0)
   assert.equal(mapStoreFromApi(null).contractPercent, 0)
+})
+
+test('the store model says who pays the fee, the customer when absent', () => {
+  assert.equal(mapStoreFromApi({ id: 1, fee_mode: 'merchant' }).feeMode, 'merchant')
+  assert.equal(mapStoreFromApi({ id: 1, fee_mode: 'customer' }).feeMode, 'customer')
+  assert.equal(mapStoreFromApi({ id: 1 }).feeMode, 'customer')
+  assert.equal(mapStoreFromApi(null).feeMode, 'customer')
+  assert.equal(normalizeFeeMode('merchant'), 'merchant')
+  assert.equal(normalizeFeeMode('anything'), 'customer')
+})
+
+test('the example prices one product for each party', () => {
+  assert.deepEqual(feeExample(1000, 10, 'customer'), { customer: 1100, merchant: 1000, taswouk: 100 })
+  assert.deepEqual(feeExample(1000, 10, 'merchant'), { customer: 1000, merchant: 900, taswouk: 100 })
+  assert.deepEqual(feeExample(1000, 0, 'merchant'), { customer: 1000, merchant: 1000, taswouk: 0 })
+  assert.deepEqual(feeExample(1000, 7.5, 'customer'), { customer: 1075, merchant: 1000, taswouk: 75 })
 })

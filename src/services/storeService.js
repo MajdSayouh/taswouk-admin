@@ -94,6 +94,7 @@ export async function getStore(storeId) {
  *   longitude?: number | null
  *   exchange_rate?: number | null
  *   contract_percent?: number | null
+ *   fee_mode?: 'customer' | 'merchant' | null
  *   currency?: 'USD' | 'SYP' | null
  *   store_type?: 'syrian' | 'global' | 'restaurant' | 'pharmacy' | 'mall' | null
  *   start_working_at?: string | null
@@ -120,6 +121,7 @@ export async function adminCreateStore(payload) {
     currency: payload.currency,
     exchange_rate: payload.exchange_rate,
     contract_percent: payload.contract_percent,
+    fee_mode: payload.fee_mode,
     store_type: payload.store_type,
     start_working_at: payload.start_working_at,
     end_working_at: payload.end_working_at,
@@ -214,15 +216,18 @@ export async function updateStoreExchangeRate(storeId, exchangeRate) {
 
 /**
  * PUT /api/stores/{store_id}/contract-percent — admin only.
- * «نسبة العقد»: added to every price the store's customers see
- * (customer price = store price + percent). 0 means none; at most 100.
- * Stored prices are not rewritten and placed orders keep the percent they were bought at.
+ * «رسم الاشتراك»: the percent, and who pays it — `customer` (added to every price the store's
+ * customers see) or `merchant` (deducted from what the merchant is owed on each order).
+ * 0 means none; at most 100. Stored prices are not rewritten, and placed orders keep the fee
+ * they were bought with.
  * @param {number | string} storeId
  * @param {number} contractPercent
+ * @param {'customer' | 'merchant'} [feeMode] — left out: unchanged
  */
-export async function updateStoreContractPercent(storeId, contractPercent) {
+export async function updateStoreContractPercent(storeId, contractPercent, feeMode) {
   const { data } = await apiClient.put(`/api/stores/${storeId}/contract-percent`, {
     contract_percent: contractPercent,
+    ...(feeMode ? { fee_mode: feeMode } : {}),
   })
   return data
 }

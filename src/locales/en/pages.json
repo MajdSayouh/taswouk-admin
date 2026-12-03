@@ -122,7 +122,7 @@
       "governorate": "Governorate",
       "address": "Address",
       "website": "Website",
-      "contractPercent": "Contract percent",
+      "contractPercent": "Subscription fee",
       "productsCount": "Listed products",
       "rate": "Rating",
       "joinedAt": "Added on"
@@ -766,13 +766,15 @@
       "removeStoreDesc": "Only this store's part is cancelled and its stock returned; the other stores in the order carry on.",
       "removeStoreSuccess": "Removed {{store}} from the order.",
       "removeStoreError": "Could not remove the store from the order.",
-      "colStorePrice": "Store price (before %)",
-      "colCustomerPrice": "Customer price (after %)",
-      "contractPercent": "Contract percentage",
-      "contractAmount": "Contract total for the order",
-      "contractAmountHint": "Customer price minus store price, before discounts.",
+      "colStorePrice": "Merchant price",
+      "colCustomerPrice": "Customer price",
+      "contractPercent": "Subscription fee",
+      "contractAmount": "Taswouk's fee revenue",
+      "contractAmountHint": "Added to the customer's price or deducted from the merchant, before discounts.",
+      "merchantFee": "Fee deducted from the merchant",
+      "merchantFeeHint": "The merchant sees it as its own line on the order; the customer does not pay it.",
       "invoicePayStore": "Owed to the merchant (paid by the driver)",
-      "invoicePayStoreHint": "At the merchant's full prices, paid by the driver at pickup. Coupons and the wallet are on Taswouk.",
+      "invoicePayStoreHint": "The merchant's full prices, less the fee when the merchant pays it; paid by the driver at pickup. Coupons and the wallet are on Taswouk.",
       "invoiceCustomerDue": "Due from the customer (collected by the driver)",
       "invoiceCustomerDueHint": "The order total after discounts and the wallet."
     },
@@ -1079,7 +1081,7 @@
       "deleteDesc": "This action cannot be undone.",
       "deleted": "Store deleted",
       "deleteErr": "Could not delete store",
-      "colContract": "Contract %",
+      "colContract": "Subscription fee",
       "colProducts": "Products",
       "productsTotal": "Products",
       "productsTotalHint": "Products of the stores shown now, hidden ones included. Follows the search and filters."
@@ -1184,16 +1186,29 @@
       "contactEmail": "Contact email",
       "priceMatch": "Price match",
       "priceMatchDesc": "The mall matches its competitors' prices.",
-      "contractTitle": "Contract percentage",
-      "contractPercent": "Contract percentage (%)",
-      "contractHint": "The percentage agreed with this store, added automatically to all its products: customer price = store price + percentage. 0 means none. The seller keeps seeing their own prices, and placed orders do not change.",
-      "contractExample": "Example: a product priced {{store}} by the store is shown to customers at {{customer}}."
+      "contractTitle": "Subscription fee",
+      "contractPercent": "Fee percentage (%)",
+      "contractHint": "The share Taswouk takes on all of this store's products for its subscription to the platform. 0 means none.",
+      "feeModeLabel": "Who pays the fee?",
+      "feeExampleTitle": "Example: a product the merchant prices at {{price}}",
+      "feeExampleCustomer": "Customer pays",
+      "feeExampleMerchant": "Merchant receives",
+      "feeExampleTaswouk": "Taswouk takes",
+      "feeNewOrdersOnly": "Changes apply to new orders only; placed orders keep the fee they were bought with."
+    },
+    "feeMode": {
+      "customer": "The customer",
+      "customerDesc": "Added to the customer's price. The merchant is paid their full price and never sees the fee in their app.",
+      "customerShort": "customer",
+      "merchant": "The merchant",
+      "merchantDesc": "Customers pay the merchant's own price; the fee is deducted from what the merchant is owed on each order, shown to them as its own line.",
+      "merchantShort": "merchant"
     },
     "validation": {
       "workingHoursPair": "Set both opening and closing times, or leave both empty.",
       "preparationTime": "Preparation time must be a whole number between 0 and 1440 minutes.",
       "minimumOrder": "Minimum order must be a whole number of 0 or more.",
-      "contractPercent": "The contract percentage must be a number between 0 and 100."
+      "contractPercent": "The fee percentage must be a number between 0 and 100."
     },
     "prices": {
       "title": "Price sheet (Excel)",

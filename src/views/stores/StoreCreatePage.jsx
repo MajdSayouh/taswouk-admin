@@ -63,8 +63,9 @@ function emptyForm(lockedType = null) {
     minimumOrder: '',
     contactEmail: '',
     priceMatch: false,
-    // «نسبة العقد» -- admin only, empty = 0.
+    // «رسم الاشتراك» -- admin only, empty = 0, paid by the customer unless chosen otherwise.
     contractPercent: '',
+    feeMode: 'customer',
     // Explicit — the admin/seller create endpoints don't set this on their own, and the store
     // otherwise stays invisible on the public site/app until someone remembers a separate
     // "toggle active" step after creation.
@@ -284,6 +285,7 @@ export function StoreCreatePage({ section: sectionType = null }) {
           longitude: lng != null && !Number.isNaN(lng) ? lng : null,
           exchange_rate: exchangeRate,
           contract_percent: contractPercent,
+          fee_mode: form.feeMode,
           ...restaurantFields,
           logo: logoFile || undefined,
           is_active: form.isActive,
@@ -485,7 +487,12 @@ export function StoreCreatePage({ section: sectionType = null }) {
             required={form.currency === 'usd'}
           />
           {isAdmin ? (
-            <StoreContractField value={form.contractPercent} onChange={handleChange} />
+            <StoreContractField
+              value={form.contractPercent}
+              feeMode={form.feeMode}
+              onChange={handleChange}
+              onFeeModeChange={(feeMode) => setForm((prev) => ({ ...prev, feeMode }))}
+            />
           ) : null}
 
           <div className="md:col-span-2 rounded-lg border border-slate-200 bg-slate-50/80 p-4">

@@ -574,12 +574,12 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
       dataIndex: 'contractPercent',
       key: 'contractPercent',
       align: 'left',
-      width: 110,
+      width: 140,
       sorter: (a, b) => (a.contractPercent ?? 0) - (b.contractPercent ?? 0),
-      render: (value) =>
+      render: (value, row) =>
         value ? (
-          <Tag color="gold" style={{ marginInlineEnd: 0 }}>
-            {`${value}%`}
+          <Tag color={row.feeMode === 'merchant' ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>
+            {`${value}% · ${t(`stores.feeMode.${row.feeMode}Short`)}`}
           </Tag>
         ) : (
           <span className="text-sm text-slate-400">0%</span>

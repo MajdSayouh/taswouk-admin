@@ -12,7 +12,9 @@ import { parseProductCount } from '../utils/storeProductCounts.js'
  * @property {string} [description]
  * @property {string | null} logoUrl
  * @property {number | null} exchangeRate
- * @property {number} contractPercent — «نسبة العقد» %, added to every customer price (0 = none)
+ * @property {number} contractPercent — «رسم الاشتراك» % (0 = none)
+ * @property {'customer' | 'merchant'} feeMode — who pays it: added to the customer's price, or
+ *   deducted from what the merchant is owed
  * @property {boolean} isActive
  * @property {boolean} isBrand
  * @property {string} storeType
@@ -45,6 +47,7 @@ export function mapStoreFromApi(raw) {
       logoUrl: null,
       exchangeRate: null,
       contractPercent: 0,
+      feeMode: 'customer',
       isActive: false,
       isBrand: false,
       storeType: 'global',
@@ -71,6 +74,7 @@ export function mapStoreFromApi(raw) {
     logoUrl: raw.logo ?? null,
     exchangeRate: parseExchangeRate(raw.exchange_rate ?? raw.exchangeRate),
     contractPercent: Number(raw.contract_percent ?? raw.contractPercent ?? 0) || 0,
+    feeMode: raw.fee_mode === 'merchant' ? 'merchant' : 'customer',
     isActive: Boolean(raw.is_active),
     isBrand: Boolean(raw.is_brand),
     storeType: raw.store_type ?? 'global',
