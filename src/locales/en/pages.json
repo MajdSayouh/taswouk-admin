@@ -796,6 +796,47 @@
     "durationHours": "{{count}}h",
     "durationMinutes": "{{count}}m"
   },
+  "orderChanges": {
+    "sectionTitle": "Order changes",
+    "sectionHint": "What changed after ordering and was not changed in the system: the customer added, cancelled or swapped something. The amount is for reference only: it changes no total, cost or settlement. A note cannot be edited or deleted once saved; correct a mistake with a later note.",
+    "text": "What changed",
+    "textPlaceholder": "e.g. the customer added a shampoo, cancelled the soap",
+    "textRequired": "Describe what changed in the order",
+    "amount": "Amount difference (optional)",
+    "amountHint": "Increase (+) or decrease (−) in SYP, for reference only.",
+    "amountPlaceholder": "Amount",
+    "signPlus": "+ Increase",
+    "signMinus": "− Decrease",
+    "add": "Add change",
+    "saved": "Change saved",
+    "saveError": "Could not save the change",
+    "empty": "No changes recorded on this order",
+    "loadError": "Could not load the order changes",
+    "retry": "Retry",
+    "pageTitle": "Syrian store order changes",
+    "pageIntro": "Every change written on local orders after they were placed, newest first, by the day it was written. Changes are written from the order details. The amount is for reference only and enters no figure; it is shown with the order in the accounting system.",
+    "presets": {
+      "today": "Today",
+      "last7": "Last 7 days",
+      "last30": "Last 30 days"
+    },
+    "allStores": "All stores",
+    "colDate": "Date",
+    "colOrder": "Order",
+    "colStore": "Store",
+    "colCustomer": "Customer",
+    "colText": "Change",
+    "colAmount": "Amount",
+    "colBy": "By",
+    "tableEmpty": "No changes in this period",
+    "total": "{{count}} changes",
+    "sections": {
+      "syrian": "Syrian store",
+      "pharmacy": "Pharmacy",
+      "restaurant": "Restaurant",
+      "mall": "Market"
+    }
+  },
   "notifications": {
     "nav": {
       "broadcast": "Send broadcast",

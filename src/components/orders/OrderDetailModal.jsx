@@ -30,6 +30,8 @@ import { CustomerLink } from '../customers/CustomerLink.jsx'
 import { ExternalOrderTag } from './ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from './ExternalOrderProductCell.jsx'
 import { ExternalInvoicePanel } from './ExternalInvoicePanel.jsx'
+import { OrderChangeNotesPanel } from './OrderChangeNotesPanel.jsx'
+import { localNoteParts } from '../../utils/orderChangeNotes.js'
 
 function buildMockDetailPayload(record) {
   return {
@@ -463,6 +465,12 @@ export function OrderDetailModal({
     [t, detail?.isExternal, detail?.orderType, detail?.mallId, removableItemKeys, removing, supplierSources, showContract],
   )
 
+  // «تغييرات الطلب» (owner, 2026-12-03): one log per local store row — admin only, as the API is.
+  const changeNoteParts = useMemo(
+    () => (isAdmin && !isMockPreview ? localNoteParts(detail) : []),
+    [isAdmin, isMockPreview, detail],
+  )
+
   const selectedItems = (detail?.items ?? []).filter(
     (item) => selectedItemKeys.includes(item.key) && removableItemKeys.has(item.key),
   )
@@ -813,6 +821,23 @@ export function OrderDetailModal({
               }
             />
           </div>
+
+          {changeNoteParts.length > 0 ? (
+            <div>
+              <h4 className="text-sm font-semibold text-slate-800 mb-1">{t('orderChanges.sectionTitle')}</h4>
+              <p className="text-xs text-slate-500 mb-2">{t('orderChanges.sectionHint')}</p>
+              <div className="space-y-4">
+                {changeNoteParts.map((part) => (
+                  <OrderChangeNotesPanel
+                    key={part.orderId}
+                    orderId={part.orderId}
+                    storeName={part.storeName}
+                    showStoreName={changeNoteParts.length > 1}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           {routeAssignmentId != null ? (
             <div>

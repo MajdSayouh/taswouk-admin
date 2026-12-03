@@ -28,6 +28,12 @@ export const queryKeys = {
     activeCustomers: (params) => ['orders', 'activeCustomers', params ?? {}],
     topStores: (params) => ['orders', 'topStores', params ?? {}],
   },
+  orderChangeNotes: {
+    root: ['orderChangeNotes'],
+    order: (orderId) => ['orderChangeNotes', 'order', String(orderId ?? '')],
+    list: (filters) => ['orderChangeNotes', 'list', filters ?? {}],
+    stores: () => ['orderChangeNotes', 'stores'],
+  },
   finance: {
     entries: () => ['finance', 'entries'],
     awaitingCost: (scope) => ['finance', 'awaitingCost', scope],

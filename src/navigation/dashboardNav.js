@@ -4,6 +4,7 @@ import {
   BellOutlined,
   BankOutlined,
   DashboardOutlined,
+  DiffOutlined,
   EnvironmentOutlined,
   FileDoneOutlined,
   FolderOutlined,
@@ -255,6 +256,15 @@ const DELIVERY_RUNS_ITEM = /** @type {NavItemDef} */ ({
   Icon: CarryOutOutlined,
 })
 
+/** Admin-only (the API is): «تغييرات طلبات المتاجر السورية», right after the orders (owner, 2026-12-03). */
+const ORDER_CHANGES_ITEM = /** @type {NavItemDef} */ ({
+  key: 'orderChanges',
+  to: '/order-changes',
+  match: 'exact',
+  labelKey: 'nav.orderChanges',
+  Icon: DiffOutlined,
+})
+
 const SELLERS_ITEM = /** @type {NavItemDef} */ ({
   key: 'sellers',
   to: '/sellers',
@@ -287,7 +297,11 @@ export function getDashboardNavItems(user, options = {}) {
     const adminNav = options.mallCutover
       ? ADMIN_ONLY_NAV.filter((item) => !LEGACY_MALL_NAV_KEYS.has(item.key))
       : ADMIN_ONLY_NAV
-    const mainNav = MAIN_NAV.flatMap((item) => (item.key === 'drivers' ? [item, LIVE_DRIVERS_ITEM, DELIVERY_RUNS_ITEM] : [item]))
+    const mainNav = MAIN_NAV.flatMap((item) => {
+      if (item.key === 'orders') return [item, ORDER_CHANGES_ITEM]
+      if (item.key === 'drivers') return [item, LIVE_DRIVERS_ITEM, DELIVERY_RUNS_ITEM]
+      return [item]
+    })
     return [...mainNav, ...adminNav, SELLERS_ITEM, PROFILE_ITEM]
   }
   return [...MAIN_NAV, PROFILE_ITEM]
