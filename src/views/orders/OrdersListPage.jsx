@@ -18,7 +18,9 @@ import { OrderDeliveryStatusButton } from '../../components/orders/OrderDelivery
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from '../../components/orders/ExternalOrderProductCell.jsx'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
+import { CancellationReasonText } from '../../components/orders/CancellationReasonText.jsx'
 import { DeliveryTimeCell } from '../../components/orders/DeliveryTimeCell.jsx'
+import { cancellationReasons } from '../../utils/cancellationReason.js'
 import { deliveredAtSortValue } from '../../utils/deliveryTime.js'
 import { useOrderDriverAssignments } from '../../hooks/useOrderDriverAssignments.js'
 import { getMockDriverById, MOCK_DRIVERS } from '../../mock/driversAndOrdersMock.js'
@@ -426,6 +428,7 @@ export function OrdersListPage() {
         o.mallName,
         o.orderSourceName,
         o.primaryProductName,
+        ...cancellationReasons(o).map(({ reason }) => reason),
       )) return false
       if (colOrder && !String(o.number ?? '').toLowerCase().includes(colOrder.toLowerCase())) {
         return false
@@ -754,7 +757,7 @@ export function OrdersListPage() {
             t={t}
           />
         ),
-        render: (status) => {
+        render: (status, record) => {
           const s = String(status || '').replace(/_/g, ' ')
           const key = String(status || '').toLowerCase()
           const label =
@@ -792,9 +795,12 @@ export function OrdersListPage() {
               )
             case 'cancelled':
               return (
-                <Tag color="red" style={{ marginInlineEnd: 0, borderRadius: 999 }}>
-                  {label}
-                </Tag>
+                <div>
+                  <Tag color="red" style={{ marginInlineEnd: 0, borderRadius: 999 }}>
+                    {label}
+                  </Tag>
+                  <CancellationReasonText order={record} />
+                </div>
               )
             default:
               return (

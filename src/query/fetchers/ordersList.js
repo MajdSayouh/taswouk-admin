@@ -1,5 +1,6 @@
 import * as orderService from '../../services/orderService.js'
 import { createOrder } from '../../models/Order.js'
+import { normalizeCancellationReason } from '../../utils/cancellationReason.js'
 import { isExternalOrderRaw, summarizePrimaryProductName } from '../../utils/externalOrder.js'
 
 export function normalizeOrderListItem(raw) {
@@ -66,6 +67,7 @@ export function normalizeOrderListItem(raw) {
     // «وقت التسليم»: stamped by the server when the driver confirms delivery.
     // Empty for a split cart until every live part is delivered.
     deliveredAt: r.delivered_at ?? r.deliveredAt ?? null,
+    cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     progressiveDiscountApplied: Number(r.progressive_discount_applied ?? 0),
     // A cart split across sellers is one row here and several orders behind it.
     // `id` above names only the row the cart is numbered after, so anything that
@@ -83,6 +85,7 @@ export function normalizeOrderListItem(raw) {
         .toLowerCase(),
       total: Number(part.total ?? 0),
       deliveredAt: part.delivered_at ?? part.deliveredAt ?? null,
+      cancellationReason: normalizeCancellationReason(part.cancellation_reason),
     })),
   }
 }
