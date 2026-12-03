@@ -138,6 +138,9 @@ const PointsSettingsPage = lazy(() =>
 const ReferralsPage = lazy(() =>
   import('../views/referrals/ReferralsPage.jsx').then((m) => ({ default: m.ReferralsPage })),
 )
+const MerchantsPage = lazy(() =>
+  import('../views/merchants/MerchantsPage.jsx').then((m) => ({ default: m.MerchantsPage })),
+)
 const ContactChannelsPage = lazy(() =>
   import('../views/contact-channels/ContactChannelsPage.jsx').then((m) => ({ default: m.ContactChannelsPage })),
 )
@@ -426,6 +429,14 @@ export function AppRouter() {
               element={
                 <LazyPage>
                   <ReferralsPage />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="merchants"
+              element={
+                <LazyPage>
+                  <MerchantsPage />
                 </LazyPage>
               }
             />

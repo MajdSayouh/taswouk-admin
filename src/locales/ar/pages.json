@@ -136,7 +136,9 @@
       "restaurant": "المطاعم",
       "pharmacy": "الصيدليات",
       "hint": "تشمل المنتجات المخفية وغير المعتمدة."
-    }
+    },
+    "merchantsButton": "التجار",
+    "merchantsButtonSub": "سجل كل التجار ومتابعتهم"
   },
   "products": {
     "list": {
@@ -2242,6 +2244,151 @@
       "sortOrder": "الترتيب",
       "sortOrderHint": "الأصغر يظهر أولاً",
       "isActive": "ظاهر في التطبيق"
+    }
+  },
+  "merchants": {
+    "title": "التجار",
+    "intro": "سجلّ كل التجار: المنضمّون إلى تسوّق والمحتملون، مع حالة كل تاجر ومتابعته ووثائقه. البيانات محفوظة في mj-demo (مصدر واحد) وتظهر هنا وهناك.",
+    "newMerchant": "تاجر جديد",
+    "all": "الكل",
+    "unset": "غير محدد",
+    "search": "بحث",
+    "searchPlaceholder": "اسم، محل، هاتف، مدينة، سجل تجاري…",
+    "clearFilters": "مسح التصفية",
+    "noChoices": "لا خيارات بعد",
+    "empty": "لا تجار بعد",
+    "emptyFiltered": "لا تجار يطابقون البحث أو التصفية",
+    "paginationTotal": "{{count}} تاجر",
+    "loadError": "تعذّر تحميل التجار",
+    "notConfiguredTitle": "الربط مع mj-demo غير مُعدّ بعد",
+    "notConfiguredBody": "ربط سجل التجار مع mj-demo غير مُعدّ بعد (MJ_MERCHANTS_URL و MJ_MERCHANTS_API_KEY).",
+    "notConfiguredHint": "على خادم تسوّق: MJ_MERCHANTS_URL (رابط ‎/api/merchants على mj-demo) و MJ_MERCHANTS_API_KEY بنفس قيمة MERCHANTS_API_KEY على mj-demo.",
+    "upstreamTitle": "تعذّر الوصول إلى سجل التجار في mj-demo",
+    "upstreamBody": "تعذّر الوصول إلى mj-demo الآن. حاول بعد قليل.",
+    "col": {
+      "place": "المدينة / المنطقة",
+      "lastContact": "آخر تواصل",
+      "commission": "العمولة"
+    },
+    "fields": {
+      "merchant_name": "اسم التاجر",
+      "shop_name": "اسم المحل",
+      "phone": "الهاتف",
+      "phone2": "هاتف آخر",
+      "phones": "الهاتف",
+      "city": "المدينة",
+      "area": "المنطقة",
+      "address": "العنوان",
+      "store_type": "نوع المتجر",
+      "category": "التصنيف",
+      "description": "الوصف",
+      "status": "الحالة",
+      "responsible": "المسؤول",
+      "last_contact_date": "تاريخ آخر تواصل",
+      "notes": "ملاحظات",
+      "commission_percent": "نسبة العمولة",
+      "payment_method": "طريقة الدفع",
+      "payment_details": "تفاصيل الدفع",
+      "commercial_register": "السجل التجاري",
+      "taswouk_store_id": "رقم المتجر على تسوّق",
+      "created_at": "أُضيف",
+      "updated_at": "آخر تعديل"
+    },
+    "status": {
+      "prospect": "محتمل",
+      "contacted": "تم التواصل",
+      "awaiting_docs": "بانتظار الوثائق",
+      "joined": "منضم",
+      "rejected": "رفض",
+      "paused": "متوقف"
+    },
+    "storeType": {
+      "local": "محلي",
+      "restaurant": "مطعم",
+      "pharmacy": "صيدلية",
+      "market": "ماركت"
+    },
+    "paymentMethod": {
+      "cash": "نقداً",
+      "bank": "تحويل بنكي",
+      "sham_cash": "شام كاش",
+      "transfer": "حوالة مالية",
+      "other": "أخرى"
+    },
+    "documentKind": {
+      "commercial_register": "سجل تجاري",
+      "id_card": "هوية",
+      "contract": "عقد",
+      "license": "رخصة",
+      "shop_photo": "صورة المحل",
+      "other": "أخرى"
+    },
+    "eventKind": {
+      "created": "إضافة",
+      "updated": "تعديل",
+      "status": "تغيير الحالة",
+      "contact": "تواصل",
+      "document": "وثيقة"
+    },
+    "via": {
+      "mj": "من mj",
+      "taswouk": "من تسوّق"
+    },
+    "form": {
+      "createTitle": "تاجر جديد",
+      "editTitle": "تعديل: {{name}}",
+      "groupBasics": "الأساسيات",
+      "groupActivity": "النشاط",
+      "groupFollowUp": "المتابعة",
+      "groupFinance": "المالية والوثائق",
+      "shopNameRequired": "أدخل اسم المحل",
+      "commissionRange": "النسبة بين 0 و 100",
+      "storeIdHint": "إن كان التاجر منضماً: رقم متجره على تسوّق (متجر واحد لكل تاجر).",
+      "storeIdInvalid": "رقم متجر غير صالح",
+      "created": "أُضيف التاجر",
+      "updated": "حُفظت التعديلات",
+      "saveFailed": "تعذّر الحفظ"
+    },
+    "duplicate": {
+      "title": "رقم الهاتف مسجّل لتاجر آخر",
+      "body": "هذا الرقم مسجّل مسبقاً لـ:",
+      "ok": "حفظ على أي حال"
+    },
+    "detail": {
+      "title": "التاجر",
+      "loadError": "تعذّر تحميل بيانات التاجر",
+      "onTaswouk": "على تسوّق: متجر #{{id}}",
+      "statusTitle": "تغيير الحالة",
+      "statusNote": "ملاحظة (اختياري)",
+      "saveStatus": "حفظ الحالة",
+      "statusSaved": "تغيّرت الحالة",
+      "contactTitle": "تسجيل تواصل",
+      "contactNote": "ماذا جرى في التواصل؟",
+      "contactNoteRequired": "اكتب ملاحظة التواصل",
+      "contactDate": "التاريخ",
+      "contactSave": "تسجيل التواصل",
+      "contactSaved": "سُجّل التواصل"
+    },
+    "documents": {
+      "sectionTitle": "الوثائق ({{count}})",
+      "empty": "لا وثائق بعد",
+      "kind": "نوع الوثيقة",
+      "kindRequired": "اختر نوع الوثيقة",
+      "title": "عنوان",
+      "pick": "اختيار ملف",
+      "upload": "رفع",
+      "uploaded": "رُفعت الوثيقة",
+      "uploadFailed": "تعذّر رفع الوثيقة",
+      "download": "تنزيل",
+      "downloadFailed": "تعذّر تنزيل الملف",
+      "fileRequired": "اختر ملفاً أولاً",
+      "tooLarge": "الملف أكبر من الحد ({{size}})",
+      "badExtension": "نوع الملف غير مسموح. المسموح: {{list}}",
+      "limits": "حتى {{size}} · {{list}}"
+    },
+    "history": {
+      "title": "السجل",
+      "empty": "لا أحداث بعد"
     }
   }
 }
