@@ -136,7 +136,9 @@
       "restaurant": "Restaurants",
       "pharmacy": "Pharmacies",
       "hint": "Includes hidden and unapproved products."
-    }
+    },
+    "merchantsButton": "Merchants",
+    "merchantsButtonSub": "Every merchant and their follow-up"
   },
   "products": {
     "list": {
@@ -2280,6 +2282,151 @@
       "sortOrder": "Order",
       "sortOrderHint": "Smaller shows first",
       "isActive": "Shown in app"
+    }
+  },
+  "merchants": {
+    "title": "Merchants",
+    "intro": "Every merchant: those on Taswouk and prospects, with each one's status, follow-up and documents. The data is kept in mj-demo (single source) and shows here and there.",
+    "newMerchant": "New merchant",
+    "all": "All",
+    "unset": "Not set",
+    "search": "Search",
+    "searchPlaceholder": "Name, shop, phone, city, register…",
+    "clearFilters": "Clear filters",
+    "noChoices": "No choices yet",
+    "empty": "No merchants yet",
+    "emptyFiltered": "No merchants match the search or filters",
+    "paginationTotal": "{{count}} merchants",
+    "loadError": "Could not load merchants",
+    "notConfiguredTitle": "The mj-demo link is not set up yet",
+    "notConfiguredBody": "The merchants registry link to mj-demo is not set up yet (MJ_MERCHANTS_URL and MJ_MERCHANTS_API_KEY).",
+    "notConfiguredHint": "On the Taswouk server: MJ_MERCHANTS_URL (mj-demo's /api/merchants URL) and MJ_MERCHANTS_API_KEY equal to MERCHANTS_API_KEY on mj-demo.",
+    "upstreamTitle": "Could not reach the merchants registry in mj-demo",
+    "upstreamBody": "mj-demo cannot be reached right now. Try again shortly.",
+    "col": {
+      "place": "City / area",
+      "lastContact": "Last contact",
+      "commission": "Commission"
+    },
+    "fields": {
+      "merchant_name": "Merchant name",
+      "shop_name": "Shop name",
+      "phone": "Phone",
+      "phone2": "Other phone",
+      "phones": "Phone",
+      "city": "City",
+      "area": "Area",
+      "address": "Address",
+      "store_type": "Store type",
+      "category": "Category",
+      "description": "Description",
+      "status": "Status",
+      "responsible": "Responsible",
+      "last_contact_date": "Last contact date",
+      "notes": "Notes",
+      "commission_percent": "Commission %",
+      "payment_method": "Payment method",
+      "payment_details": "Payment details",
+      "commercial_register": "Commercial register",
+      "taswouk_store_id": "Taswouk store ID",
+      "created_at": "Added",
+      "updated_at": "Last updated"
+    },
+    "status": {
+      "prospect": "Prospect",
+      "contacted": "Contacted",
+      "awaiting_docs": "Awaiting documents",
+      "joined": "Joined",
+      "rejected": "Rejected",
+      "paused": "Paused"
+    },
+    "storeType": {
+      "local": "Local",
+      "restaurant": "Restaurant",
+      "pharmacy": "Pharmacy",
+      "market": "Market"
+    },
+    "paymentMethod": {
+      "cash": "Cash",
+      "bank": "Bank transfer",
+      "sham_cash": "Sham Cash",
+      "transfer": "Money transfer",
+      "other": "Other"
+    },
+    "documentKind": {
+      "commercial_register": "Commercial register",
+      "id_card": "ID",
+      "contract": "Contract",
+      "license": "License",
+      "shop_photo": "Shop photo",
+      "other": "Other"
+    },
+    "eventKind": {
+      "created": "Added",
+      "updated": "Edited",
+      "status": "Status change",
+      "contact": "Contact",
+      "document": "Document"
+    },
+    "via": {
+      "mj": "via mj",
+      "taswouk": "via Taswouk"
+    },
+    "form": {
+      "createTitle": "New merchant",
+      "editTitle": "Edit: {{name}}",
+      "groupBasics": "Basics",
+      "groupActivity": "Activity",
+      "groupFollowUp": "Follow-up",
+      "groupFinance": "Finance and documents",
+      "shopNameRequired": "Enter the shop name",
+      "commissionRange": "Between 0 and 100",
+      "storeIdHint": "If the merchant has joined: their store ID on Taswouk (one merchant per store).",
+      "storeIdInvalid": "Invalid store ID",
+      "created": "Merchant added",
+      "updated": "Changes saved",
+      "saveFailed": "Could not save"
+    },
+    "duplicate": {
+      "title": "This phone belongs to another merchant",
+      "body": "This number is already registered for:",
+      "ok": "Save anyway"
+    },
+    "detail": {
+      "title": "Merchant",
+      "loadError": "Could not load the merchant",
+      "onTaswouk": "On Taswouk: store #{{id}}",
+      "statusTitle": "Change status",
+      "statusNote": "Note (optional)",
+      "saveStatus": "Save status",
+      "statusSaved": "Status changed",
+      "contactTitle": "Log a contact",
+      "contactNote": "What happened?",
+      "contactNoteRequired": "Write the contact note",
+      "contactDate": "Date",
+      "contactSave": "Log contact",
+      "contactSaved": "Contact logged"
+    },
+    "documents": {
+      "sectionTitle": "Documents ({{count}})",
+      "empty": "No documents yet",
+      "kind": "Document type",
+      "kindRequired": "Choose the document type",
+      "title": "Title",
+      "pick": "Choose file",
+      "upload": "Upload",
+      "uploaded": "Document uploaded",
+      "uploadFailed": "Could not upload the document",
+      "download": "Download",
+      "downloadFailed": "Could not download the file",
+      "fileRequired": "Choose a file first",
+      "tooLarge": "The file is over the limit ({{size}})",
+      "badExtension": "File type not allowed. Allowed: {{list}}",
+      "limits": "Up to {{size}} · {{list}}"
+    },
+    "history": {
+      "title": "History",
+      "empty": "No events yet"
     }
   }
 }

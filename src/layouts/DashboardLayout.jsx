@@ -54,6 +54,7 @@ export function DashboardLayout() {
     if (p.startsWith('/banners')) return t('titles.banners')
     if (p.startsWith('/points')) return t('titles.points')
     if (p.startsWith('/referrals')) return t('titles.referrals')
+    if (p.startsWith('/merchants')) return t('titles.merchants')
     if (p.startsWith('/contact-channels')) return t('titles.contactChannels')
     if (p.match(/^\/users\/customers\/[^/]+$/)) return t('titles.customerDetails')
     if (p.startsWith('/users')) return t('titles.adminUsers')

@@ -1,6 +1,8 @@
 // View layer: dashboard — KPIs from live orders/products + compact charts.
 import { lazy, Suspense, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { ContactsOutlined } from '@ant-design/icons'
 import { useDashboardViewModel } from '../../viewmodels/useDashboardViewModel'
 import { Card } from '../../components/ui/Card'
 import { PageLoader } from '../../components/ui/PageLoader.jsx'
@@ -73,6 +75,24 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {isAdmin ? (
+        <div className="flex flex-wrap gap-3">
+          {/* «التجار»: the merchants registry (admins only, like its page and API). */}
+          <Link
+            to="/merchants"
+            className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition-colors hover:border-[#FF7D29] hover:bg-orange-50"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-100 text-lg text-[#FF7D29]">
+              <ContactsOutlined />
+            </span>
+            <span className="flex flex-col">
+              <span className="text-sm font-semibold text-slate-900">{t('dashboard.merchantsButton')}</span>
+              <span className="text-xs text-slate-500">{t('dashboard.merchantsButtonSub')}</span>
+            </span>
+          </Link>
+        </div>
+      ) : null}
+
       {(productsError || ordersError || usersError) && (
         <div className="space-y-2">
           {productsError ? (

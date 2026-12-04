@@ -11,6 +11,7 @@ import {
   CarOutlined,
   CarryOutOutlined,
   CoffeeOutlined,
+  ContactsOutlined,
   GlobalOutlined,
   GiftOutlined,
   IdcardOutlined,
@@ -92,6 +93,13 @@ const MAIN_NAV = /** @type {NavItemDef[]} */ ([
 ])
 
 const ADMIN_ONLY_NAV = /** @type {NavItemDef[]} */ ([
+  {
+    key: 'merchants',
+    to: '/merchants',
+    match: 'exact',
+    labelKey: 'nav.merchants',
+    Icon: ContactsOutlined,
+  },
   {
     key: 'moderation',
     to: '/moderation',
