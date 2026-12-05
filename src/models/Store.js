@@ -1,3 +1,4 @@
+import { hasStoreLocation } from '../utils/storeLocation.js'
 import { parseProductCount } from '../utils/storeProductCounts.js'
 
 /**
@@ -23,6 +24,8 @@ import { parseProductCount } from '../utils/storeProductCounts.js'
  * @property {string | null} endWorkingAt
  * @property {number | null} preparationTime
  * @property {boolean} isOpenNow
+ * @property {boolean} hasLocation — both coordinates set; without them the store is missing from
+ *   «المتاجر القريبة» in the customer app
  * @property {number | null} allProductsCount — every product of the store (`all_products_count`), null if not sent
  * @property {string} [createdAt]
  */
@@ -56,6 +59,7 @@ export function mapStoreFromApi(raw) {
       endWorkingAt: null,
       preparationTime: null,
       isOpenNow: true,
+      hasLocation: false,
       allProductsCount: null,
       createdAt: '',
     }
@@ -86,6 +90,7 @@ export function mapStoreFromApi(raw) {
         ? null
         : Number(raw.preparation_time),
     isOpenNow: raw.is_open_now !== false,
+    hasLocation: hasStoreLocation(raw),
     allProductsCount: parseProductCount(raw.all_products_count),
     createdAt: raw.created_at ?? '',
   }
