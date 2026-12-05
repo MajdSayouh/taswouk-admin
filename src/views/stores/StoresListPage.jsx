@@ -18,6 +18,7 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { TruncatedTextCell } from '../../components/tables/TruncatedTextCell.jsx'
 import { excludeStoreTypes, filterStoresByType } from '../../utils/storeFilters.js'
+import { matchesLocationFilter, needsStoreLocation } from '../../utils/storeLocation.js'
 import { resolvePublicMediaUrl } from '../../utils/mediaUrl.js'
 import { isAdminRole, useAuthStore } from '../../store/authStore.js'
 import { storeSection, typesWithOwnSection } from './storeSections.js'
@@ -168,6 +169,8 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
   const [search, setSearch] = useState('')
   const [activeFilter, setActiveFilter] = useState(/** @type {'all' | 'yes' | 'no'} */ ('all'))
   const [brandFilter, setBrandFilter] = useState(/** @type {'all' | 'yes' | 'no'} */ ('all'))
+  // «بلا موقع» lists the stores the customer app's nearby screen cannot show.
+  const [locationFilter, setLocationFilter] = useState(/** @type {'all' | 'yes' | 'no'} */ ('all'))
   // Kept in the URL rather than in state, so a redirect from /malls lands filtered and
   // the filter survives a reload or a shared link.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -206,6 +209,7 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
     return scopedStores.filter((row) => {
       if (!matchesYesNoTriState(activeFilter, row.isActive)) return false
       if (!matchesYesNoTriState(brandFilter, row.isBrand)) return false
+      if (!matchesLocationFilter(locationFilter, row)) return false
       if (!sectionMode && typeFilter !== 'all' && (row.storeType || 'global') !== typeFilter) {
         return false
       }
@@ -268,6 +272,7 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
     search,
     activeFilter,
     brandFilter,
+    locationFilter,
     typeFilter,
     colStoreName,
     colOwnerId,
@@ -290,6 +295,7 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
     search,
     activeFilter,
     brandFilter,
+    locationFilter,
     typeFilter,
     colStoreName,
     colOwnerId,
@@ -353,7 +359,17 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
       render: (_, row) => (
         <div>
           <p className="font-medium text-slate-900">{row.name}</p>
-          <p className="text-xs text-slate-500">#{row.id}</p>
+          <p className="text-xs text-slate-500">
+            #{row.id}
+            {needsStoreLocation(row) ? (
+              <span
+                className="ms-2 rounded border border-amber-200 bg-amber-50 px-1.5 py-px text-[11px] text-amber-700"
+                title={t('stores.list.noLocationHint')}
+              >
+                {t('stores.list.noLocationTag')}
+              </span>
+            ) : null}
+          </p>
         </div>
       ),
     },
@@ -689,6 +705,17 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
                     { value: 'all', label: t('stores.list.brandAny') },
                     { value: 'yes', label: t('stores.list.brandYes') },
                     { value: 'no', label: t('stores.list.brandNo') },
+                  ]}
+                />
+                <Select
+                  value={locationFilter}
+                  onChange={setLocationFilter}
+                  className="min-w-[130px]"
+                  title={t('stores.list.noLocationHint')}
+                  options={[
+                    { value: 'all', label: t('stores.list.locationAny') },
+                    { value: 'yes', label: t('stores.list.locationYes') },
+                    { value: 'no', label: t('stores.list.locationNo') },
                   ]}
                 />
                 {!sectionMode && !mallMode ? (
