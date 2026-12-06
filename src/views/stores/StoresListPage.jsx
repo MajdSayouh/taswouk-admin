@@ -22,6 +22,7 @@ import { matchesLocationFilter, needsStoreLocation } from '../../utils/storeLoca
 import { resolvePublicMediaUrl } from '../../utils/mediaUrl.js'
 import { isAdminRole, useAuthStore } from '../../store/authStore.js'
 import { storeSection, typesWithOwnSection } from './storeSections.js'
+import { formatPreparationRange } from './preparationRange.js'
 import { sumProductCounts } from '../../utils/storeProductCounts.js'
 
 const DEFAULT_PAGE_SIZE = 10
@@ -524,10 +525,8 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
                   key: 'preparationTime',
                   align: 'left',
                   width: 120,
-                  render: (value) =>
-                    value == null
-                      ? t('shared.emDash')
-                      : t('restaurants.list.minutes', { count: value }),
+                  render: (value, row) =>
+                    formatPreparationRange(value, row.preparationTimeMax, t),
                 },
               ]
             : []),

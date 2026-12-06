@@ -27,6 +27,7 @@ import { StoreMallFields } from './StoreMallFields.jsx'
 import { StoreContractField } from './StoreContractField.jsx'
 import { normalizeFeeMode, parseContractPercentInput } from './contractPercent.js'
 import { storeSection } from './storeSections.js'
+import { parsePreparationRange } from './preparationRange.js'
 
 const STORE_CURRENCY_OPTIONS = [
   { value: 'usd', i18nKey: 'stores.currency.usd' },
@@ -90,6 +91,7 @@ export function StoreEditPage({ section: sectionType = null }) {
     startWorkingAt: '',
     endWorkingAt: '',
     preparationTime: '',
+    preparationTimeMax: '',
     minimumOrder: '',
     contactEmail: '',
     priceMatch: false,
@@ -138,6 +140,8 @@ export function StoreEditPage({ section: sectionType = null }) {
       endWorkingAt: toTimeInput(raw?.end_working_at),
       preparationTime:
         raw?.preparation_time == null ? '' : String(raw.preparation_time),
+      preparationTimeMax:
+        raw?.preparation_time_max == null ? '' : String(raw.preparation_time_max),
       minimumOrder: raw?.minimum_order == null ? '' : String(raw.minimum_order),
       contactEmail: raw?.contact_email ?? '',
       priceMatch: Boolean(raw?.price_match),
@@ -228,12 +232,9 @@ export function StoreEditPage({ section: sectionType = null }) {
       setSubmitError(t('stores.validation.workingHoursPair'))
       return
     }
-    const preparationTime = form.preparationTime === '' ? null : Number(form.preparationTime)
-    if (
-      preparationTime != null &&
-      (!Number.isInteger(preparationTime) || preparationTime < 0 || preparationTime > 1440)
-    ) {
-      setSubmitError(t('stores.validation.preparationTime'))
+    const preparation = parsePreparationRange(form.preparationTime, form.preparationTimeMax)
+    if (preparation.error) {
+      setSubmitError(t(preparation.error))
       return
     }
     // Empty means 0 here, not "leave alone": `minimum_order` is NOT NULL on
@@ -271,7 +272,8 @@ export function StoreEditPage({ section: sectionType = null }) {
         longitude: lngNum != null && !Number.isNaN(lngNum) ? lngNum : null,
         start_working_at: normalizeTime(form.startWorkingAt),
         end_working_at: normalizeTime(form.endWorkingAt),
-        preparation_time: preparationTime,
+        preparation_time: preparation.min,
+        preparation_time_max: preparation.max,
         // Only while the type is mall; otherwise left out, which the backend
         // reads as "leave alone" (`None` = not sent for these three).
         ...(isMall
@@ -511,7 +513,7 @@ export function StoreEditPage({ section: sectionType = null }) {
                 </span>
               ) : null}
             </div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Input
                 label={t('stores.fields.startWorkingAt')}
                 name="startWorkingAt"
@@ -536,6 +538,17 @@ export function StoreEditPage({ section: sectionType = null }) {
                 value={form.preparationTime}
                 onChange={handleChange}
                 description={t('stores.fields.minutes')}
+              />
+              <Input
+                label={t('stores.fields.preparationTimeMax')}
+                name="preparationTimeMax"
+                type="number"
+                min="0"
+                max="1440"
+                step="1"
+                value={form.preparationTimeMax}
+                onChange={handleChange}
+                description={t('stores.fields.preparationTimeMaxHint')}
               />
             </div>
           </div>

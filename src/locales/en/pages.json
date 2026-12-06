@@ -1226,7 +1226,9 @@
       "scheduleHint": "Leave both times empty to stay open all day. Overnight schedules such as 22:00–02:00 are supported.",
       "startWorkingAt": "Opens at",
       "endWorkingAt": "Closes at",
-      "preparationTime": "Preparation time",
+      "preparationTime": "Preparation time — from",
+      "preparationTimeMax": "To (optional)",
+      "preparationTimeMaxHint": "Minutes; leave empty for a single time",
       "minutes": "Minutes (0–1440)",
       "mallTitle": "Mall settings",
       "mallHint": "Used only while the store type is Mall.",
@@ -1256,6 +1258,8 @@
     "validation": {
       "workingHoursPair": "Set both opening and closing times, or leave both empty.",
       "preparationTime": "Preparation time must be a whole number between 0 and 1440 minutes.",
+      "preparationRange": "The end of the preparation time cannot be below its start.",
+      "preparationMaxAlone": "Set the start of the preparation time before its end.",
       "minimumOrder": "Minimum order must be a whole number of 0 or more.",
       "contractPercent": "The fee percentage must be a number between 0 and 100."
     },
@@ -1312,6 +1316,7 @@
       "colOpenNow": "Now",
       "alwaysOpen": "Open all day",
       "minutes": "{{count}} min",
+      "minutesRange": "{{min}}–{{max}} min",
       "open": "Open",
       "closed": "Closed",
       "deleteTitle": "Delete this restaurant?",
