@@ -19,6 +19,7 @@ import { StoreMallFields } from './StoreMallFields.jsx'
 import { StoreContractField } from './StoreContractField.jsx'
 import { parseContractPercentInput } from './contractPercent.js'
 import { storeSection, typesWithOwnSection } from './storeSections.js'
+import { parsePreparationRange } from './preparationRange.js'
 
 const STORE_CURRENCY_OPTIONS = [
   { value: 'usd', i18nKey: 'stores.currency.usd' },
@@ -59,6 +60,7 @@ function emptyForm(lockedType = null) {
     startWorkingAt: '',
     endWorkingAt: '',
     preparationTime: '',
+    preparationTimeMax: '',
     // Mall only -- see StoreMallFields.
     minimumOrder: '',
     contactEmail: '',
@@ -232,12 +234,9 @@ export function StoreCreatePage({ section: sectionType = null }) {
       setError(t('stores.validation.workingHoursPair'))
       return
     }
-    const preparationTime = form.preparationTime === '' ? null : Number(form.preparationTime)
-    if (
-      preparationTime != null &&
-      (!Number.isInteger(preparationTime) || preparationTime < 0 || preparationTime > 1440)
-    ) {
-      setError(t('stores.validation.preparationTime'))
+    const preparation = parsePreparationRange(form.preparationTime, form.preparationTimeMax)
+    if (preparation.error) {
+      setError(t(preparation.error))
       return
     }
     const minimumOrder = form.minimumOrder === '' ? null : Number(form.minimumOrder)
@@ -255,7 +254,8 @@ export function StoreCreatePage({ section: sectionType = null }) {
       store_type: storeType,
       start_working_at: normalizeTime(form.startWorkingAt),
       end_working_at: normalizeTime(form.endWorkingAt),
-      preparation_time: preparationTime,
+      preparation_time: preparation.min,
+      preparation_time_max: preparation.max,
       currency: form.currency.toUpperCase(),
       ...(isRestaurant ? { service_phone: form.servicePhone.trim() || null } : {}),
       // Left out for every other type rather than sent empty: the backend
@@ -500,7 +500,7 @@ export function StoreCreatePage({ section: sectionType = null }) {
               {t('stores.fields.scheduleTitle')}
             </h3>
             <p className="mt-1 text-xs text-slate-500">{t('stores.fields.scheduleHint')}</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Input
                 label={t('stores.fields.startWorkingAt')}
                 name="startWorkingAt"
@@ -525,6 +525,17 @@ export function StoreCreatePage({ section: sectionType = null }) {
                 value={form.preparationTime}
                 onChange={handleChange}
                 description={t('stores.fields.minutes')}
+              />
+              <Input
+                label={t('stores.fields.preparationTimeMax')}
+                name="preparationTimeMax"
+                type="number"
+                min="0"
+                max="1440"
+                step="1"
+                value={form.preparationTimeMax}
+                onChange={handleChange}
+                description={t('stores.fields.preparationTimeMaxHint')}
               />
             </div>
           </div>

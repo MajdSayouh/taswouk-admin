@@ -22,7 +22,8 @@ import { parseProductCount } from '../utils/storeProductCounts.js'
  * @property {string} currency
  * @property {string | null} startWorkingAt
  * @property {string | null} endWorkingAt
- * @property {number | null} preparationTime
+ * @property {number | null} preparationTime — prep time, or the start of its range
+ * @property {number | null} preparationTimeMax — end of the prep-time range; null = a single time
  * @property {boolean} isOpenNow
  * @property {boolean} hasLocation — both coordinates set; without them the store is missing from
  *   «المتاجر القريبة» in the customer app
@@ -58,6 +59,7 @@ export function mapStoreFromApi(raw) {
       startWorkingAt: null,
       endWorkingAt: null,
       preparationTime: null,
+      preparationTimeMax: null,
       isOpenNow: true,
       hasLocation: false,
       allProductsCount: null,
@@ -89,6 +91,10 @@ export function mapStoreFromApi(raw) {
       raw.preparation_time == null || raw.preparation_time === ''
         ? null
         : Number(raw.preparation_time),
+    preparationTimeMax:
+      raw.preparation_time_max == null || raw.preparation_time_max === ''
+        ? null
+        : Number(raw.preparation_time_max),
     isOpenNow: raw.is_open_now !== false,
     hasLocation: hasStoreLocation(raw),
     allProductsCount: parseProductCount(raw.all_products_count),

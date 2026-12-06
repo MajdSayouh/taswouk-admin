@@ -100,6 +100,7 @@ export async function getStore(storeId) {
  *   start_working_at?: string | null
  *   end_working_at?: string | null
  *   preparation_time?: number | null
+ *   preparation_time_max?: number | null
  *   minimum_order?: number | null
  *   contact_email?: string | null
  *   price_match?: boolean | null
@@ -126,6 +127,7 @@ export async function adminCreateStore(payload) {
     start_working_at: payload.start_working_at,
     end_working_at: payload.end_working_at,
     preparation_time: payload.preparation_time,
+    preparation_time_max: payload.preparation_time_max,
     minimum_order: payload.minimum_order,
     contact_email: payload.contact_email,
     price_match: payload.price_match,
@@ -186,6 +188,7 @@ export async function sellerCreateStore(payload) {
  *   start_working_at?: string | null
  *   end_working_at?: string | null
  *   preparation_time?: number | null
+ *   preparation_time_max?: number | null
  *   minimum_order?: number | null
  *   contact_email?: string | null
  *   price_match?: boolean | null
