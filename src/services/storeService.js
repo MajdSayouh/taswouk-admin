@@ -339,13 +339,18 @@ export async function exportStorePrices(storeId, options = {}) {
  * POST /api/stores/{store_id}/prices/import — admin; multipart `file` (.xlsx/.xlsm).
  * A row with an empty or unknown `product_id` creates a product; unknown IDs are saved
  * as store-scoped external IDs so later imports update the same product. `category`
- * resolves within the store's section only. Returns `{ store_id, store_name, total_rows, updated, created,
- * linked, unchanged, skipped, variants_updated, errors: [{ row, reason, raw }] }`.
+ * resolves within the store's section only, folding equivalent Arabic spellings. Returns
+ * `{ store_id, store_name, total_rows, updated, created, linked, unchanged, skipped,
+ * variants_updated, errors: [{ row, reason, raw }], unresolved_categories: [{ value, reason,
+ * rows, suggestions: [{ id, path }] }], category_choices: [{ id, path }] }`.
+ * Pass `fix` (`{ categoryMap, rows }`) to re-send the same file with the admin's category
+ * choices, applying only those rows.
  * @param {number | string} storeId
  * @param {File | Blob} file
+ * @param {{ categoryMap?: Record<string, number>, rows?: number[] }} [fix]
  */
-export async function importStorePrices(storeId, file) {
-  return importPriceSheet(`/api/stores/${storeId}/prices/import`, file)
+export async function importStorePrices(storeId, file, fix) {
+  return importPriceSheet(`/api/stores/${storeId}/prices/import`, file, fix)
 }
 
 /**

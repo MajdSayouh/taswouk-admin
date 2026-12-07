@@ -61,19 +61,35 @@ export async function exportPriceSheet(path, options = {}) {
 }
 
 /**
+ * @typedef {{ id: number, path: string }} CategoryChoice
+ * @typedef {{
+ *   value: string, reason: string, rows: number[], suggestions: CategoryChoice[]
+ * }} UnresolvedCategory
+ */
+
+/**
  * POST an edited sheet back as multipart `file`.
+ *
+ * `fix` is the category fix-up step (store route only): the same file again, with the
+ * admin's choice per misspelt value (`categoryMap`: written value → category id) and the
+ * row numbers to apply (`rows`), so only those rows run.
  * @param {string} path
  * @param {File | Blob} file
+ * @param {{ categoryMap?: Record<string, number>, rows?: number[] }} [fix]
  * @returns {Promise<{
  *   total_rows?: number, updated?: number, created?: number, linked?: number,
  *   unchanged?: number, skipped?: number, variants_updated?: number,
- *   errors?: { row: number, reason: string, raw: string }[]
+ *   errors?: { row: number, reason: string, raw: string }[],
+ *   unresolved_categories?: UnresolvedCategory[],
+ *   category_choices?: CategoryChoice[]
  * }>}
  */
-export async function importPriceSheet(path, file) {
+export async function importPriceSheet(path, file, fix) {
   if (!isFileLike(file)) throw new Error('File must be a file')
   const fd = new FormData()
   fd.append('file', file)
+  if (fix?.categoryMap) fd.append('category_map', JSON.stringify(fix.categoryMap))
+  if (fix?.rows) fd.append('rows', JSON.stringify(fix.rows))
   const { data } = await apiClient.post(path, fd, multipartConfig())
   return data
 }

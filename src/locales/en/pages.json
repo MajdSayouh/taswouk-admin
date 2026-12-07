@@ -1265,7 +1265,7 @@
     },
     "prices": {
       "title": "Price sheet (Excel)",
-      "hint": "Export the store's sheet, edit names, prices or categories in that same file (an empty cell changes nothing, and a row with an empty product_id adds a product), then import it back. Categories are matched within this store's section only.",
+      "hint": "Export the store's sheet, edit names, prices or categories in that same file (an empty cell changes nothing, and a row with an empty product_id adds a product), then import it back. Categories are matched within this store's section only, and the exported sheet offers them as a dropdown in the category column — even for a store with no products, so it doubles as a blank template.",
       "export": "Export prices (Excel)",
       "exportErr": "Could not export prices",
       "import": "Import prices (Excel)",
@@ -1285,7 +1285,19 @@
       "colRow": "Row",
       "colReason": "Reason",
       "colRaw": "Raw value",
-      "close": "Close"
+      "close": "Close",
+      "fixTitle": "Fix categories ({{count}})",
+      "fixHint": "These categories, as written in the file, matched none. Pick the right category for each value, then Apply: only their rows are applied, from the same file, with no re-upload.",
+      "fixColValue": "Written in the file",
+      "fixColRows": "Rows",
+      "fixColChoice": "Correct category",
+      "fixDidYouMean": "Did you mean:",
+      "fixPlaceholder": "Pick a category…",
+      "fixRowsMore": "+{{count}} more",
+      "fixApply": "Apply to {{count}} rows",
+      "fixApplied": "Categories applied to {{count}} rows",
+      "fixPartly": "{{applied}} rows applied; {{count}} still rejected",
+      "fixErr": "Could not apply the category fix"
     },
     "deleteProducts": {
       "title": "Danger zone — delete all store products",

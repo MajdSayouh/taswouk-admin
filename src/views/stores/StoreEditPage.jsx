@@ -656,6 +656,7 @@ export function StoreEditPage({ section: sectionType = null }) {
             <PriceSheetActions
               exportPrices={() => storeService.exportStorePrices(id)}
               importPrices={(file) => storeService.importStorePrices(id, file)}
+              fixCategories={(file, fix) => storeService.importStorePrices(id, file, fix)}
               fallbackFilename={`store_${id}_prices.xlsx`}
               onImported={() => queryClient.invalidateQueries({ queryKey: queryKeys.products.root })}
             />
