@@ -3,6 +3,7 @@
  * @see https://test.taswouk.com/api/docs
  */
 import { apiClient } from './apiClient.js'
+import { cleanCancelReason } from '../utils/adminCancelReason.js'
 
 /**
  * GET /api/orders/
@@ -118,16 +119,23 @@ export async function assignDeliveryOrderForType(orderId, deliveryUserId, orderT
  * @param {number} orderId
  * @param {'pending' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled'} status
  * @param {'store' | 'mall'} [orderType]
+ * @param {string} [reason] - Required by the backend when an admin cancels (non-empty, max 500).
  * @returns {Promise<unknown>}
  */
-export async function updateOrderStatus(orderId, status, orderType = 'store') {
+export async function updateOrderStatus(orderId, status, orderType = 'store', reason) {
   const normalizedType = String(orderType).toLowerCase() === 'mall' ? 'mall' : 'store'
   const { data } = await apiClient.patch(
     `/api/orders/${orderId}/status`,
-    { status },
+    withReason({ status }, reason),
     { params: { order_type: normalizedType } },
   )
   return data
+}
+
+/** Adds the admin's cancel reason to a request body, only when one is given. */
+function withReason(body, reason) {
+  const text = cleanCancelReason(reason)
+  return text ? { ...body, reason: text } : body
 }
 
 /**
@@ -139,10 +147,14 @@ export async function updateOrderStatus(orderId, status, orderType = 'store') {
  *
  * @param {string} cartGroup
  * @param {'pending' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled'} status
+ * @param {string} [reason] - Required by the backend when an admin cancels.
  * @returns {Promise<unknown>}
  */
-export async function updateCartStatus(cartGroup, status) {
-  const { data } = await apiClient.patch(`/api/orders/cart/${cartGroup}/status`, { status })
+export async function updateCartStatus(cartGroup, status, reason) {
+  const { data } = await apiClient.patch(
+    `/api/orders/cart/${cartGroup}/status`,
+    withReason({ status }, reason),
+  )
   return data
 }
 
@@ -158,15 +170,16 @@ export async function updateCartStatus(cartGroup, status) {
  *
  * @param {{ id: string|number, orderType?: string, cartGroup?: string, isSplit?: boolean }} record
  * @param {'pending' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled'} status
+ * @param {string} [reason] - Required by the backend when an admin cancels.
  * @returns {Promise<unknown>}
  */
-export async function updateOrderStatusForRecord(record, status) {
+export async function updateOrderStatusForRecord(record, status, reason) {
   const cartGroup = String(record?.cartGroup ?? record?.cart_group ?? '').trim()
   const isSplit = Boolean(record?.isSplit ?? record?.is_split)
   if (isSplit && cartGroup) {
-    return updateCartStatus(cartGroup, status)
+    return updateCartStatus(cartGroup, status, reason)
   }
-  return updateOrderStatus(Number(record?.id), status, record?.orderType)
+  return updateOrderStatus(Number(record?.id), status, record?.orderType, reason)
 }
 
 /**
@@ -179,11 +192,14 @@ export async function updateOrderStatusForRecord(record, status) {
  *
  * @param {number} orderId
  * @param {number[]} itemIds
+ * @param {string} [reason] - Required by the backend when the removal empties the row
+ *   (which cancels it); ignored otherwise.
  * @returns {Promise<unknown>}
  */
-export async function removeOrderItems(orderId, itemIds) {
-  const { data } = await apiClient.post(`/api/orders/${orderId}/items/remove`, {
-    item_ids: itemIds,
-  })
+export async function removeOrderItems(orderId, itemIds, reason) {
+  const { data } = await apiClient.post(
+    `/api/orders/${orderId}/items/remove`,
+    withReason({ item_ids: itemIds }, reason),
+  )
   return data
 }

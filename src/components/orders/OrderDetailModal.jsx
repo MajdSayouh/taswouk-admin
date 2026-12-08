@@ -1,5 +1,5 @@
 // Modal: full order details + delivery / driver map.
-import { useMemo, useState } from 'react'
+import { cloneElement, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Modal, Descriptions, Table, Tag, Spin, Alert, Button, Popconfirm, message } from 'antd'
@@ -27,12 +27,14 @@ import { OrderTrackingMap } from '../maps/OrderTrackingMap.jsx'
 import { AssignmentRouteMap } from '../maps/AssignmentRouteMap.jsx'
 import { OrderFulfillmentStepper } from './OrderFulfillmentStepper.jsx'
 import { OrderDeliveryStatusButton } from './OrderDeliveryStatusButton.jsx'
+import { CancelReasonModal } from './CancelReasonModal.jsx'
 import { CustomerLink } from '../customers/CustomerLink.jsx'
 import { ExternalOrderTag } from './ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from './ExternalOrderProductCell.jsx'
 import { ExternalInvoicePanel } from './ExternalInvoicePanel.jsx'
 import { OrderChangeNotesPanel } from './OrderChangeNotesPanel.jsx'
 import { localNoteParts } from '../../utils/orderChangeNotes.js'
+import { rowsEmptiedByRemoval } from '../../utils/adminCancelReason.js'
 
 function buildMockDetailPayload(record) {
   return {
@@ -115,6 +117,11 @@ export function OrderDetailModal({
   const isAdmin = Boolean(user && isAdminRole(user.role))
   const [selectedItemKeys, setSelectedItemKeys] = useState([])
   const [removing, setRemoving] = useState(false)
+  // A cancel waiting for the admin's reason: a store dropped from the cart, or lines whose
+  // removal empties their store row (which cancels it).
+  const [cancelAsk, setCancelAsk] = useState(
+    /** @type {{ part: Record<string, unknown> } | { items: Record<string, unknown>[], emptied: string[] } | null} */ (null),
+  )
 
   const isMockPreview = Boolean(previewRecord?.isMock)
   const numericId = orderId != null ? Number(orderId) : NaN
@@ -273,8 +280,9 @@ export function OrderDetailModal({
   const refreshOrders = () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
 
   // Selected lines may span several stores, and each store is its own row on the
-  // backend — so one request per store.
-  const handleRemoveItems = async (items) => {
+  // backend — so one request per store. `reason` is the admin's, asked when the
+  // removal empties a row. Answers whether every request went through.
+  const handleRemoveItems = async (items, reason) => {
     const byOrder = new Map()
     for (const item of items) {
       const key = String(item.orderId)
@@ -283,15 +291,17 @@ export function OrderDetailModal({
     setRemoving(true)
     try {
       for (const [orderKey, itemIds] of byOrder) {
-        await removeOrderItems(Number(orderKey), itemIds)
+        await removeOrderItems(Number(orderKey), itemIds, reason)
       }
       message.success(t('orders.detail.removeItemsSuccess', { count: items.length }))
       setSelectedItemKeys([])
+      return true
     } catch (err) {
       const detailText = errorDetail(err)
       message.error(
         detailText ? `${t('orders.detail.removeItemsError')} ${detailText}` : t('orders.detail.removeItemsError'),
       )
+      return false
     } finally {
       await refreshOrders()
       setRemoving(false)
@@ -301,28 +311,69 @@ export function OrderDetailModal({
   // Drops one store from a split cart: its part is cancelled (stock, coupon and
   // wallet returned) and the other stores carry on. Works for legacy mall parts
   // too, which have no line ids to remove one by one.
-  const handleRemovePart = async (part) => {
+  const handleRemovePart = async (part, reason) => {
     setRemoving(true)
     try {
-      await updateOrderStatus(Number(part.orderId), 'cancelled', part.orderType)
+      await updateOrderStatus(Number(part.orderId), 'cancelled', part.orderType, reason)
       message.success(t('orders.detail.removeStoreSuccess', { store: part.sellerName }))
       setSelectedItemKeys([])
+      return true
     } catch (err) {
       const detailText = errorDetail(err)
       message.error(
         detailText ? `${t('orders.detail.removeStoreError')} ${detailText}` : t('orders.detail.removeStoreError'),
       )
+      return false
     } finally {
       await refreshOrders()
       setRemoving(false)
     }
   }
 
-  // Taking off every remaining line of a single-store order cancels it — say so.
-  const removeConfirmTitle = (count) =>
-    count >= removableItemKeys.size && (detail?.parts?.length ?? 0) <= 1
-      ? t('orders.detail.removeAllItemsConfirm')
-      : t('orders.detail.removeItemsConfirm', { count })
+  // Wraps a remove button: a plain confirmation, or — when the lines are all that is left of
+  // their store row, so removing them cancels it — the cancel reason dialog instead.
+  const removeItemsControl = (items, button) => {
+    const emptied = rowsEmptiedByRemoval(detail?.items ?? [], items)
+    if (emptied.length > 0) {
+      return cloneElement(button, { onClick: () => setCancelAsk({ items, emptied }) })
+    }
+    return (
+      <Popconfirm
+        title={t('orders.detail.removeItemsConfirm', { count: items.length })}
+        description={t('orders.detail.removeItemsDesc')}
+        okText={t('orders.detail.removeItems')}
+        okButtonProps={{ danger: true }}
+        onConfirm={() => handleRemoveItems(items)}
+      >
+        {button}
+      </Popconfirm>
+    )
+  }
+
+  // What the reason dialog says: dropping a store, emptying the whole order, or emptying
+  // some stores of a split cart.
+  const cancelAskText = (() => {
+    if (!cancelAsk) return null
+    if ('part' in cancelAsk) {
+      return {
+        title: t('orders.detail.removeStoreConfirm', { store: cancelAsk.part.sellerName }),
+        description: t('orders.detail.removeStoreDesc'),
+        okText: t('orders.detail.removeStore'),
+      }
+    }
+    const parts = detail?.parts ?? []
+    const stores = parts
+      .filter((part) => part.orderId != null && cancelAsk.emptied.includes(String(part.orderId)))
+      .map((part) => part.sellerName || t('shared.emDash'))
+    return {
+      title:
+        parts.length <= 1 || stores.length === 0
+          ? t('orders.detail.removeAllItemsConfirm')
+          : t('orders.detail.removeItemsCancelsStore', { stores: stores.join('، ') }),
+      description: t('orders.detail.removeItemsDesc'),
+      okText: t('orders.detail.removeItems'),
+    }
+  })()
 
   const statusLabel = detail?.status
     ? t(`orders.status.${detail.status}`, { defaultValue: detail.status })
@@ -441,31 +492,26 @@ export function OrderDetailModal({
               width: 56,
               align: 'center',
               render: (_value, row) =>
-                removableItemKeys.has(row.key) ? (
-                  <Popconfirm
-                    title={removeConfirmTitle(1)}
-                    description={t('orders.detail.removeItemsDesc')}
-                    okText={t('orders.detail.removeItems')}
-                    okButtonProps={{ danger: true }}
-                    onConfirm={() => handleRemoveItems([row])}
-                  >
-                    <Button
-                      type="text"
-                      danger
-                      size="small"
-                      icon={<DeleteOutlined />}
-                      disabled={removing}
-                      aria-label={t('orders.detail.removeItemAria', { name: row.productName })}
-                    />
-                  </Popconfirm>
-                ) : null,
+                removableItemKeys.has(row.key)
+                  ? removeItemsControl(
+                      [row],
+                      <Button
+                        type="text"
+                        danger
+                        size="small"
+                        icon={<DeleteOutlined />}
+                        disabled={removing}
+                        aria-label={t('orders.detail.removeItemAria', { name: row.productName })}
+                      />,
+                    )
+                  : null,
             },
           ]
         : []),
     ],
     // The handlers are recreated each render but only read state already listed here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, detail?.isExternal, detail?.orderType, detail?.mallId, removableItemKeys, removing, supplierSources, showContract],
+    [t, detail?.isExternal, detail?.orderType, detail?.mallId, detail?.items, removableItemKeys, removing, supplierSources, showContract],
   )
 
   // «تغييرات الطلب» (owner, 2026-12-03): one log per local store row — admin only, as the API is.
@@ -593,22 +639,15 @@ export function OrderDetailModal({
                       {part.total.toFixed(2)} SYP ·{' '}
                       {t(`orders.status.${part.status}`, { defaultValue: part.status })}
                       {isAdmin && !isMockPreview && part.orderId != null && ITEM_REMOVABLE_STATUSES.has(part.status) ? (
-                        <Popconfirm
-                          title={t('orders.detail.removeStoreConfirm', { store: part.sellerName })}
-                          description={t('orders.detail.removeStoreDesc')}
-                          okText={t('orders.detail.removeStore')}
-                          okButtonProps={{ danger: true }}
-                          onConfirm={() => handleRemovePart(part)}
-                        >
-                          <Button
-                            type="text"
-                            danger
-                            size="small"
-                            icon={<DeleteOutlined />}
-                            disabled={removing}
-                            aria-label={t('orders.detail.removeStoreAria', { store: part.sellerName })}
-                          />
-                        </Popconfirm>
+                        <Button
+                          type="text"
+                          danger
+                          size="small"
+                          icon={<DeleteOutlined />}
+                          disabled={removing}
+                          aria-label={t('orders.detail.removeStoreAria', { store: part.sellerName })}
+                          onClick={() => setCancelAsk({ part })}
+                        />
                       ) : null}
                     </Tag>
                   ))}
@@ -791,19 +830,14 @@ export function OrderDetailModal({
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
               <h4 className="text-sm font-semibold text-slate-800">{t('orders.detail.items')}</h4>
-              {selectedItems.length > 0 ? (
-                <Popconfirm
-                  title={removeConfirmTitle(selectedItems.length)}
-                  description={t('orders.detail.removeItemsDesc')}
-                  okText={t('orders.detail.removeItems')}
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() => handleRemoveItems(selectedItems)}
-                >
-                  <Button danger size="small" icon={<DeleteOutlined />} loading={removing}>
-                    {t('orders.detail.removeSelected', { count: selectedItems.length })}
-                  </Button>
-                </Popconfirm>
-              ) : null}
+              {selectedItems.length > 0
+                ? removeItemsControl(
+                    selectedItems,
+                    <Button danger size="small" icon={<DeleteOutlined />} loading={removing}>
+                      {t('orders.detail.removeSelected', { count: selectedItems.length })}
+                    </Button>,
+                  )
+                : null}
             </div>
             <Table
               size="small"
@@ -883,6 +917,19 @@ export function OrderDetailModal({
           )}
         </div>
       )}
+
+      <CancelReasonModal
+        open={Boolean(cancelAsk)}
+        title={cancelAskText?.title ?? ''}
+        description={cancelAskText?.description}
+        okText={cancelAskText?.okText ?? ''}
+        onSubmit={(reason) =>
+          cancelAsk && 'part' in cancelAsk
+            ? handleRemovePart(cancelAsk.part, reason)
+            : handleRemoveItems(cancelAsk?.items ?? [], reason)
+        }
+        onClose={() => setCancelAsk(null)}
+      />
     </Modal>
   )
 }
