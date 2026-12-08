@@ -795,7 +795,7 @@
       "cancelled": "Cancelled"
     },
     "colCoupon": "Coupon",
-    "cancellationReason": "Customer's cancellation reason",
+    "cancellationReason": "Cancellation reason",
     "colDeliveredAt": "Delivered at",
     "deliveredConfirmedByDriver": "When delivery was confirmed",
     "deliveryDuration": "{{duration}} after ordering",
