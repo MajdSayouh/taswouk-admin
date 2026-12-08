@@ -694,6 +694,11 @@
     "cancelConfirmDesc": "The customer will be notified on the app. This is only allowed before the order moves to Preparing. Order: {{order}}",
     "cancelSuccess": "Order cancelled. The customer app should receive a notification.",
     "cancelError": "Could not cancel the order.",
+    "cancelReason": {
+      "label": "Cancellation reason",
+      "placeholder": "Why is this order being cancelled?",
+      "required": "A reason is required and is kept in the order's record (up to 500 characters)."
+    },
     "deliveryStatus": {
       "out_for_delivery": {
         "action": "Out for delivery",
@@ -751,6 +756,7 @@
       "removeItemAria": "Remove {{name}} from the order",
       "removeItemsConfirm": "Remove {{count}} line(s) from the order?",
       "removeAllItemsConfirm": "Remove every line? The order will be cancelled.",
+      "removeItemsCancelsStore": "Remove every line of {{stores}}? That store's part of the order will be cancelled.",
       "removeItemsDesc": "Stock is returned, subtotal and discount are recalculated, and any wallet excess is refunded. Removing all of a store's lines cancels its part of the order.",
       "removeItemsSuccess": "Removed {{count}} line(s) from the order.",
       "removeItemsError": "Could not remove the lines.",
@@ -789,7 +795,7 @@
       "cancelled": "Cancelled"
     },
     "colCoupon": "Coupon",
-    "cancellationReason": "Customer's cancellation reason",
+    "cancellationReason": "Cancellation reason",
     "colDeliveredAt": "Delivered at",
     "deliveredConfirmedByDriver": "When delivery was confirmed",
     "deliveryDuration": "{{duration}} after ordering",

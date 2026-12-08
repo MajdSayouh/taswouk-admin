@@ -15,6 +15,7 @@ import { matchesStatusMultiFilter, rowMatchesSearch } from '../../utils/tableFil
 import { OrderFulfillmentStepper } from '../../components/orders/OrderFulfillmentStepper.jsx'
 import { OrderDetailModal } from '../../components/orders/OrderDetailModal.jsx'
 import { OrderDeliveryStatusButton } from '../../components/orders/OrderDeliveryStatusButton.jsx'
+import { CancelReasonModal } from '../../components/orders/CancelReasonModal.jsx'
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from '../../components/orders/ExternalOrderProductCell.jsx'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
@@ -38,7 +39,6 @@ import {
   Button as AntButton,
   message,
   Tooltip,
-  Popconfirm,
   Pagination,
   Empty,
 } from 'antd'
@@ -210,6 +210,8 @@ export function OrdersListPage() {
   const [assigningOrderId, setAssigningOrderId] = useState(/** @type {string | null} */ (null))
   const [acceptingOrderId, setAcceptingOrderId] = useState(/** @type {string | null} */ (null))
   const [cancellingOrderId, setCancellingOrderId] = useState(/** @type {string | null} */ (null))
+  // The order whose cancel reason is being asked for.
+  const [cancelTarget, setCancelTarget] = useState(/** @type {Record<string, unknown> | null} */ (null))
   const [detailOrder, setDetailOrder] = useState(
     /** @type {{ id: string; record: Record<string, unknown>; deliveryUserId: string | null; driverName: string | null } | null} */ (
       null
@@ -255,14 +257,14 @@ export function OrdersListPage() {
   )
 
   const handleCancelOrder = useCallback(
-    async (record) => {
+    async (record, reason) => {
       const idKey = String(record.id)
       const orderNum = Number(record.id)
       if (!Number.isInteger(orderNum) || orderNum <= 0 || record.isMock) return
       if (!canAdminCancelOrder(record.status)) return
       try {
         setCancellingOrderId(idKey)
-        await updateOrderStatusForRecord(record, 'cancelled')
+        await updateOrderStatusForRecord(record, 'cancelled', reason)
         await queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
         message.success(t('orders.cancelSuccess'))
       } catch (err) {
@@ -677,26 +679,16 @@ export function OrdersListPage() {
                 </AntButton>
               ) : null}
               {showCancel ? (
-                <Popconfirm
-                  title={t('orders.cancelConfirmTitle')}
-                  description={t('orders.cancelConfirmDesc', {
-                    order: String(record.number ?? record.id),
-                  })}
-                  okText={t('orders.cancelOrder')}
-                  okButtonProps={{ danger: true }}
-                  cancelText={t('shared.cancel')}
-                  onConfirm={() => handleCancelOrder(record)}
+                <AntButton
+                  size="small"
+                  danger
+                  block
+                  loading={cancellingOrderId === idKey}
+                  disabled={acceptingOrderId === idKey}
+                  onClick={() => setCancelTarget(record)}
                 >
-                  <AntButton
-                    size="small"
-                    danger
-                    block
-                    loading={cancellingOrderId === idKey}
-                    disabled={acceptingOrderId === idKey}
-                  >
-                    {t('orders.cancelOrder')}
-                  </AntButton>
-                </Popconfirm>
+                  {t('orders.cancelOrder')}
+                </AntButton>
               ) : null}
               <OrderDeliveryStatusButton order={record} block />
               {showDriverReadOnly && drvDisplay ? (
@@ -841,7 +833,6 @@ export function OrdersListPage() {
       acceptingOrderId,
       handleApplyDriver,
       handleAcceptOrder,
-      handleCancelOrder,
       cancellingOrderId,
     ],
   )
@@ -1108,6 +1099,19 @@ export function OrdersListPage() {
         deliveryUserId={detailOrder?.deliveryUserId ?? null}
         driverName={detailOrder?.driverName ?? null}
         onClose={() => setDetailOrder(null)}
+      />
+
+      <CancelReasonModal
+        open={Boolean(cancelTarget)}
+        title={t('orders.cancelConfirmTitle')}
+        description={
+          cancelTarget
+            ? t('orders.cancelConfirmDesc', { order: String(cancelTarget.number ?? cancelTarget.id) })
+            : undefined
+        }
+        okText={t('orders.cancelOrder')}
+        onSubmit={(reason) => handleCancelOrder(cancelTarget, reason)}
+        onClose={() => setCancelTarget(null)}
       />
     </div>
   )

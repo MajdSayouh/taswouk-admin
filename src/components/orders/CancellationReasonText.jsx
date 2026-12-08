@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { cancellationReasons } from '../../utils/cancellationReason.js'
 
 /**
- * «سبب إلغاء الزبون» under a row's status in the orders list: cut to two lines, whole in the
+ * «سبب الإلغاء» (customer, admin or seller) under a row's status in the orders list: cut to two lines, whole in the
  * hover title and in the order detail. Nothing when the customer gave no reason.
  *
  * @param {{ order: Parameters<typeof cancellationReasons>[0] }} props

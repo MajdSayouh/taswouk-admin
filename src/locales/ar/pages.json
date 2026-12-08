@@ -694,6 +694,11 @@
     "cancelConfirmDesc": "سيتم إشعار العميل في التطبيق. الإلغاء متاح فقط قبل مرحلة التحضير. الطلب: {{order}}",
     "cancelSuccess": "تم إلغاء الطلب. يفترض أن يصل إشعار للعميل في التطبيق.",
     "cancelError": "تعذر إلغاء الطلب.",
+    "cancelReason": {
+      "label": "سبب الإلغاء",
+      "placeholder": "اكتب سبب إلغاء الطلب",
+      "required": "السبب مطلوب ويُحفظ في سجل الطلب (حتى 500 حرف)."
+    },
     "deliveryStatus": {
       "out_for_delivery": {
         "action": "جاري التوصيل",
@@ -751,6 +756,7 @@
       "removeItemAria": "حذف {{name}} من الطلب",
       "removeItemsConfirm": "حذف {{count}} صنف من الطلب؟",
       "removeAllItemsConfirm": "حذف كل أصناف الطلب؟ سيُلغى الطلب.",
+      "removeItemsCancelsStore": "حذف كل أصناف {{stores}}؟ سيُلغى جزء هذا المتجر من الطلب.",
       "removeItemsDesc": "يُعاد المخزون ويُعاد حساب المجموع والخصم، ويُرجَع فائض المحفظة للعميل. حذف كل أصناف متجر يلغي جزءه من الطلب.",
       "removeItemsSuccess": "تم حذف {{count}} صنف من الطلب.",
       "removeItemsError": "تعذر حذف الأصناف.",
@@ -789,7 +795,7 @@
       "cancelled": "ملغى"
     },
     "colCoupon": "كوبون",
-    "cancellationReason": "سبب إلغاء الزبون",
+    "cancellationReason": "سبب الإلغاء",
     "colDeliveredAt": "وقت التسليم",
     "deliveredConfirmedByDriver": "وقت تأكيد تسليم الطلب",
     "deliveryDuration": "خلال {{duration}} من الطلب",
