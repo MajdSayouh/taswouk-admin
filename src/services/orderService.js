@@ -203,3 +203,43 @@ export async function removeOrderItems(orderId, itemIds, reason) {
   )
   return data
 }
+
+/**
+ * GET /api/orders/{order_id}/items/addable — admin only. The products of that store row's
+ * store that can be ordered now, at the customer's price in SYP («إضافة صنف»).
+ * Answers 400 with an Arabic `detail` when the row cannot take additions.
+ *
+ * @param {number} orderId - the store row (`items[].order_id`), as for `removeOrderItems`
+ * @param {{ search?: string, page?: number, pageSize?: number }} [query]
+ * @param {{ signal?: AbortSignal }} [options]
+ * @returns {Promise<unknown>} `{ count, page, page_size, results }`
+ */
+export async function getAddableOrderItems(orderId, query = {}, options = {}) {
+  const { data } = await apiClient.get(`/api/orders/${orderId}/items/addable`, {
+    params: {
+      search: String(query.search ?? '').trim(),
+      page: query.page ?? 1,
+      page_size: Math.min(query.pageSize ?? 20, 50),
+    },
+    signal: options.signal,
+  })
+  return data
+}
+
+/**
+ * POST /api/orders/{order_id}/items/add — admin only. Adds 1–50 lines to one store row of
+ * an order that is pending, confirmed or preparing; the server notifies the store and the
+ * customer. Answers with the whole cart, like `removeOrderItems`.
+ *
+ * When a price rose above a line's `expected_price` it answers as checkout does: 409 with
+ * `{ detail, code: 'PRICES_CHANGED', items }` (see `parsePricesChanged`).
+ *
+ * @param {number} orderId - the store row (`items[].order_id`)
+ * @param {{ items: { product_id: number, variant_id: number | null, quantity: number,
+ *   note: string | null, expected_price: number | null }[] }} body
+ * @returns {Promise<unknown>}
+ */
+export async function addOrderItems(orderId, body) {
+  const { data } = await apiClient.post(`/api/orders/${orderId}/items/add`, body)
+  return data
+}

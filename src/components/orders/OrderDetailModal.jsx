@@ -2,8 +2,8 @@
 import { cloneElement, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { Modal, Descriptions, Table, Tag, Spin, Alert, Button, Popconfirm, message } from 'antd'
-import { DeleteOutlined } from '@ant-design/icons'
+import { Modal, Descriptions, Table, Tag, Spin, Alert, Button, Dropdown, Popconfirm, Tooltip, message } from 'antd'
+import { DeleteOutlined, DownOutlined, PlusOutlined } from '@ant-design/icons'
 import { DeliveryTimeCell } from './DeliveryTimeCell.jsx'
 import {
   getOrderById,
@@ -28,6 +28,7 @@ import { AssignmentRouteMap } from '../maps/AssignmentRouteMap.jsx'
 import { OrderFulfillmentStepper } from './OrderFulfillmentStepper.jsx'
 import { OrderDeliveryStatusButton } from './OrderDeliveryStatusButton.jsx'
 import { CancelReasonModal } from './CancelReasonModal.jsx'
+import { AddOrderItemsModal } from './AddOrderItemsModal.jsx'
 import { CustomerLink } from '../customers/CustomerLink.jsx'
 import { ExternalOrderTag } from './ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from './ExternalOrderProductCell.jsx'
@@ -35,6 +36,7 @@ import { ExternalInvoicePanel } from './ExternalInvoicePanel.jsx'
 import { OrderChangeNotesPanel } from './OrderChangeNotesPanel.jsx'
 import { localNoteParts } from '../../utils/orderChangeNotes.js'
 import { rowsEmptiedByRemoval } from '../../utils/adminCancelReason.js'
+import { addableParts } from '../../utils/orderAddItems.js'
 
 function buildMockDetailPayload(record) {
   return {
@@ -122,6 +124,10 @@ export function OrderDetailModal({
   const [cancelAsk, setCancelAsk] = useState(
     /** @type {{ part: Record<string, unknown> } | { items: Record<string, unknown>[], emptied: string[] } | null} */ (null),
   )
+  // «إضافة صنف»: the store row the add dialog is open for. Kept after closing so the dialog's
+  // title does not change while it fades out.
+  const [addTarget, setAddTarget] = useState(/** @type {{ orderId: number, storeName: string } | null} */ (null))
+  const [addOpen, setAddOpen] = useState(false)
 
   const isMockPreview = Boolean(previewRecord?.isMock)
   const numericId = orderId != null ? Number(orderId) : NaN
@@ -276,6 +282,18 @@ export function OrderDetailModal({
         .map((item) => item.key),
     )
   }, [isAdmin, isMockPreview, detail])
+
+  // The store parts the admin may add lines to (pending, confirmed or preparing; line ids; not
+  // an outside-shop order). Each is addressed by its own row id, as removal is.
+  const addParts = useMemo(
+    () => (isMockPreview ? [] : addableParts(detail, { isAdmin })),
+    [isMockPreview, detail, isAdmin],
+  )
+  const addableRowIds = new Set(addParts.map((part) => String(part.orderId)))
+  const openAddItems = (part) => {
+    setAddTarget(part)
+    setAddOpen(true)
+  }
 
   const refreshOrders = () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
 
@@ -638,6 +656,20 @@ export function OrderDetailModal({
                       {part.sellerName || t('shared.emDash')} ·{' '}
                       {part.total.toFixed(2)} SYP ·{' '}
                       {t(`orders.status.${part.status}`, { defaultValue: part.status })}
+                      {part.orderId != null && addableRowIds.has(String(part.orderId)) ? (
+                        <Tooltip title={t('orders.addItems.actionTo', { store: part.sellerName })}>
+                          <Button
+                            type="text"
+                            size="small"
+                            icon={<PlusOutlined />}
+                            disabled={removing}
+                            aria-label={t('orders.addItems.actionTo', { store: part.sellerName })}
+                            onClick={() =>
+                              openAddItems({ orderId: Number(part.orderId), storeName: part.sellerName })
+                            }
+                          />
+                        </Tooltip>
+                      ) : null}
                       {isAdmin && !isMockPreview && part.orderId != null && ITEM_REMOVABLE_STATUSES.has(part.status) ? (
                         <Button
                           type="text"
@@ -830,14 +862,41 @@ export function OrderDetailModal({
           <div>
             <div className="flex items-center justify-between gap-2 mb-2">
               <h4 className="text-sm font-semibold text-slate-800">{t('orders.detail.items')}</h4>
-              {selectedItems.length > 0
-                ? removeItemsControl(
-                    selectedItems,
-                    <Button danger size="small" icon={<DeleteOutlined />} loading={removing}>
-                      {t('orders.detail.removeSelected', { count: selectedItems.length })}
-                    </Button>,
-                  )
-                : null}
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedItems.length > 0
+                  ? removeItemsControl(
+                      selectedItems,
+                      <Button danger size="small" icon={<DeleteOutlined />} loading={removing}>
+                        {t('orders.detail.removeSelected', { count: selectedItems.length })}
+                      </Button>,
+                    )
+                  : null}
+                {addParts.length === 1 && (detail.parts?.length ?? 0) <= 1 ? (
+                  <Button size="small" icon={<PlusOutlined />} disabled={removing} onClick={() => openAddItems(addParts[0])}>
+                    {t('orders.addItems.action')}
+                  </Button>
+                ) : addParts.length > 0 ? (
+                  // A split cart: each store is its own row, so the admin picks which one.
+                  <Dropdown
+                    trigger={['click']}
+                    disabled={removing}
+                    menu={{
+                      items: addParts.map((part) => ({
+                        key: String(part.orderId),
+                        label: t('orders.addItems.actionTo', { store: part.storeName || t('shared.emDash') }),
+                      })),
+                      onClick: ({ key }) => {
+                        const part = addParts.find((candidate) => String(candidate.orderId) === key)
+                        if (part) openAddItems(part)
+                      },
+                    }}
+                  >
+                    <Button size="small" icon={<PlusOutlined />}>
+                      {t('orders.addItems.action')} <DownOutlined />
+                    </Button>
+                  </Dropdown>
+                ) : null}
+              </div>
             </div>
             <Table
               size="small"
@@ -929,6 +988,12 @@ export function OrderDetailModal({
             : handleRemoveItems(cancelAsk?.items ?? [], reason)
         }
         onClose={() => setCancelAsk(null)}
+      />
+      <AddOrderItemsModal
+        open={addOpen}
+        orderId={addTarget?.orderId ?? null}
+        storeName={(detail?.parts?.length ?? 0) > 1 ? addTarget?.storeName ?? '' : ''}
+        onClose={() => setAddOpen(false)}
       />
     </Modal>
   )
