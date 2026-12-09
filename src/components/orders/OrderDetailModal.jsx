@@ -3,7 +3,7 @@ import { cloneElement, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Modal, Descriptions, Table, Tag, Spin, Alert, Button, Dropdown, Popconfirm, Tooltip, message } from 'antd'
-import { DeleteOutlined, DownOutlined, PlusOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DownOutlined, PlusOutlined, WalletOutlined } from '@ant-design/icons'
 import { DeliveryTimeCell } from './DeliveryTimeCell.jsx'
 import {
   getOrderById,
@@ -29,6 +29,8 @@ import { OrderFulfillmentStepper } from './OrderFulfillmentStepper.jsx'
 import { OrderDeliveryStatusButton } from './OrderDeliveryStatusButton.jsx'
 import { CancelReasonModal } from './CancelReasonModal.jsx'
 import { AddOrderItemsModal } from './AddOrderItemsModal.jsx'
+import { RecordDepositModal } from './RecordDepositModal.jsx'
+import { OrderDepositsPanel } from './OrderDepositsPanel.jsx'
 import { CustomerLink } from '../customers/CustomerLink.jsx'
 import { ExternalOrderTag } from './ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from './ExternalOrderProductCell.jsx'
@@ -37,6 +39,7 @@ import { OrderChangeNotesPanel } from './OrderChangeNotesPanel.jsx'
 import { localNoteParts } from '../../utils/orderChangeNotes.js'
 import { rowsEmptiedByRemoval } from '../../utils/adminCancelReason.js'
 import { addableParts } from '../../utils/orderAddItems.js'
+import { depositParts } from '../../utils/orderDeposits.js'
 
 function buildMockDetailPayload(record) {
   return {
@@ -128,6 +131,9 @@ export function OrderDetailModal({
   // title does not change while it fades out.
   const [addTarget, setAddTarget] = useState(/** @type {{ orderId: number, storeName: string } | null} */ (null))
   const [addOpen, setAddOpen] = useState(false)
+  // «تسجيل عربون»: the store row the deposit dialog is open for, kept the same way.
+  const [depositTarget, setDepositTarget] = useState(/** @type {{ orderId: number, storeName: string } | null} */ (null))
+  const [depositOpen, setDepositOpen] = useState(false)
 
   const isMockPreview = Boolean(previewRecord?.isMock)
   const numericId = orderId != null ? Number(orderId) : NaN
@@ -294,6 +300,25 @@ export function OrderDetailModal({
     setAddTarget(part)
     setAddOpen(true)
   }
+
+  // «العربون»: the same store parts, in every status; a deposit is recorded only while the part
+  // is confirmed or preparing (`canRecord`), and never on an outside-shop or legacy mall row.
+  const depositPartList = useMemo(
+    () => (isMockPreview ? [] : depositParts(detail, { isAdmin })),
+    [isMockPreview, detail, isAdmin],
+  )
+  const recordParts = depositPartList.filter((part) => part.canRecord)
+  const depositByRowId = new Map(depositPartList.map((part) => [String(part.orderId), part]))
+  const openRecordDeposit = (part) => {
+    setDepositTarget({ orderId: part.orderId, storeName: part.storeName })
+    setDepositOpen(true)
+  }
+  // What is due on that row now, read again after every refresh; 0 once it has left the
+  // stages that take a deposit.
+  const depositTargetDue =
+    depositTarget != null
+      ? (recordParts.find((part) => part.orderId === depositTarget.orderId)?.remaining ?? 0)
+      : 0
 
   const refreshOrders = () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
 
@@ -655,6 +680,14 @@ export function OrderDetailModal({
                     <Tag key={part.orderId ?? part.sellerName} className="!m-0 inline-flex items-center gap-1">
                       {part.sellerName || t('shared.emDash')} ·{' '}
                       {part.total.toFixed(2)} SYP ·{' '}
+                      {(part.depositAmount ?? 0) > 0 ? (
+                        <>
+                          <span className="text-emerald-700">
+                            {t('orders.deposits.tagAmount', { amount: part.depositAmount.toFixed(2) })}
+                          </span>{' '}
+                          ·{' '}
+                        </>
+                      ) : null}
                       {t(`orders.status.${part.status}`, { defaultValue: part.status })}
                       {part.orderId != null && addableRowIds.has(String(part.orderId)) ? (
                         <Tooltip title={t('orders.addItems.actionTo', { store: part.sellerName })}>
@@ -896,6 +929,36 @@ export function OrderDetailModal({
                     </Button>
                   </Dropdown>
                 ) : null}
+                {recordParts.length === 1 && (detail.parts?.length ?? 0) <= 1 ? (
+                  <Button
+                    size="small"
+                    icon={<WalletOutlined />}
+                    disabled={removing}
+                    onClick={() => openRecordDeposit(recordParts[0])}
+                  >
+                    {t('orders.deposits.action')}
+                  </Button>
+                ) : recordParts.length > 0 ? (
+                  // A split cart: the deposit goes on one store's row, picked as for «إضافة صنف».
+                  <Dropdown
+                    trigger={['click']}
+                    disabled={removing}
+                    menu={{
+                      items: recordParts.map((part) => ({
+                        key: String(part.orderId),
+                        label: t('orders.deposits.actionTo', { store: part.storeName || t('shared.emDash') }),
+                      })),
+                      onClick: ({ key }) => {
+                        const part = depositByRowId.get(key)
+                        if (part) openRecordDeposit(part)
+                      },
+                    }}
+                  >
+                    <Button size="small" icon={<WalletOutlined />}>
+                      {t('orders.deposits.action')} <DownOutlined />
+                    </Button>
+                  </Dropdown>
+                ) : null}
               </div>
             </div>
             <Table
@@ -932,6 +995,23 @@ export function OrderDetailModal({
               }
             />
           </div>
+
+          {depositPartList.length > 0 ? (
+            // Each part hides itself when it has no deposit and cannot take one now; with none
+            // left, `empty:hidden` drops the wrapper too.
+            <div className="space-y-3 empty:hidden">
+              {depositPartList.map((part) => (
+                <OrderDepositsPanel
+                  key={part.orderId}
+                  part={part}
+                  isAdmin={isAdmin}
+                  showStoreName={(detail.parts?.length ?? 0) > 1}
+                  disabled={removing}
+                  onRecord={openRecordDeposit}
+                />
+              ))}
+            </div>
+          ) : null}
 
           {changeNoteParts.length > 0 ? (
             <div>
@@ -994,6 +1074,13 @@ export function OrderDetailModal({
         orderId={addTarget?.orderId ?? null}
         storeName={(detail?.parts?.length ?? 0) > 1 ? addTarget?.storeName ?? '' : ''}
         onClose={() => setAddOpen(false)}
+      />
+      <RecordDepositModal
+        open={depositOpen}
+        orderId={depositTarget?.orderId ?? null}
+        storeName={(detail?.parts?.length ?? 0) > 1 ? depositTarget?.storeName ?? '' : ''}
+        maxAmount={depositTargetDue}
+        onClose={() => setDepositOpen(false)}
       />
     </Modal>
   )

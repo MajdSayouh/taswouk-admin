@@ -1,6 +1,7 @@
 // «سبب الإلغاء»: asked whenever an admin cancels an order or part of one. The backend refuses an
-// admin's cancel without a reason, so this dialog is also the confirmation.
-import { useState } from 'react'
+// admin's cancel without a reason, so this dialog is also the confirmation. «العربون» reuses it
+// for voiding a deposit, with its own label and hint.
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input, Modal } from 'antd'
 import {
@@ -15,13 +16,30 @@ import {
  *   title: string
  *   description?: string
  *   okText: string
+ *   cancelText?: string
+ *   label?: string
+ *   placeholder?: string
+ *   hint?: string
  *   onSubmit: (reason: string) => Promise<unknown>
  *   onClose: () => void
  * }} props - `onSubmit` gets the trimmed reason. The dialog closes when it is done, and stays
  *   open with the text kept when it throws or answers `false` (the caller shows the error).
+ *   `label`, `placeholder`, `hint` and `cancelText` default to the order cancel's wording.
  */
-export function CancelReasonModal({ open, title, description, okText, onSubmit, onClose }) {
+export function CancelReasonModal({
+  open,
+  title,
+  description,
+  okText,
+  cancelText,
+  label,
+  placeholder,
+  hint,
+  onSubmit,
+  onClose,
+}) {
   const { t } = useTranslation('pages')
+  const inputId = useId()
   const [reason, setReason] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const valid = isCancelReasonValid(reason)
@@ -44,7 +62,7 @@ export function CancelReasonModal({ open, title, description, okText, onSubmit, 
       open={open}
       title={title}
       okText={okText}
-      cancelText={t('shared.cancel')}
+      cancelText={cancelText ?? t('shared.cancel')}
       okButtonProps={{ danger: true, disabled: !valid }}
       confirmLoading={submitting}
       onOk={() => void handleOk()}
@@ -56,22 +74,22 @@ export function CancelReasonModal({ open, title, description, okText, onSubmit, 
     >
       <div className="space-y-2">
         {description ? <p className="text-sm text-slate-600">{description}</p> : null}
-        <label className="block text-sm font-medium text-slate-800" htmlFor="admin-cancel-reason">
-          {t('orders.cancelReason.label')}
+        <label className="block text-sm font-medium text-slate-800" htmlFor={inputId}>
+          {label ?? t('orders.cancelReason.label')}
         </label>
         <Input.TextArea
-          id="admin-cancel-reason"
+          id={inputId}
           rows={3}
           autoFocus
           dir="auto"
           value={reason}
           maxLength={CANCEL_REASON_MAX_LENGTH}
           showCount
-          placeholder={t('orders.cancelReason.placeholder')}
+          placeholder={placeholder ?? t('orders.cancelReason.placeholder')}
           status={reason && !valid ? 'error' : undefined}
           onChange={(e) => setReason(e.target.value)}
         />
-        <p className="text-xs text-slate-500">{t('orders.cancelReason.required')}</p>
+        <p className="text-xs text-slate-500">{hint ?? t('orders.cancelReason.required')}</p>
       </div>
     </Modal>
   )

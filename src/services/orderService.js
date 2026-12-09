@@ -4,6 +4,21 @@
  */
 import { apiClient } from './apiClient.js'
 import { cleanCancelReason } from '../utils/adminCancelReason.js'
+import { buildDepositFormData } from '../utils/orderDeposits.js'
+
+/** Lets the browser set the multipart boundary instead of a JSON content type. */
+function multipartConfig() {
+  return {
+    transformRequest: [
+      (body, headers) => {
+        if (body instanceof FormData) {
+          delete headers['Content-Type']
+        }
+        return body
+      },
+    ],
+  }
+}
 
 /**
  * GET /api/orders/
@@ -241,5 +256,54 @@ export async function getAddableOrderItems(orderId, query = {}, options = {}) {
  */
 export async function addOrderItems(orderId, body) {
   const { data } = await apiClient.post(`/api/orders/${orderId}/items/add`, body)
+  return data
+}
+
+/**
+ * GET /api/orders/{order_id}/deposits — admin only («العربون»). Every deposit on that store
+ * row, voided and refunded ones included, and the live sum.
+ *
+ * @param {number} orderId - the store row (`items[].order_id`), as for `removeOrderItems`
+ * @param {{ signal?: AbortSignal }} [options]
+ * @returns {Promise<unknown>} `{ deposit_amount, results }`
+ */
+export async function getOrderDeposits(orderId, options = {}) {
+  const { data } = await apiClient.get(`/api/orders/${orderId}/deposits`, { signal: options.signal })
+  return data
+}
+
+/**
+ * POST /api/orders/{order_id}/deposits — admin only, multipart. Records a deposit the customer
+ * paid on a store row that is confirmed or preparing; the server takes it off what the driver
+ * collects and notifies the customer. Answers with the whole cart, like `removeOrderItems`.
+ * Answers 400 with an Arabic `detail` (more than is due, wrong stage, outside-shop order…).
+ *
+ * @param {number} orderId - the store row (`items[].order_id`)
+ * @param {{ amount: number, method: string, note?: string | null, receipt?: Blob | null }} values
+ * @returns {Promise<unknown>}
+ */
+export async function recordOrderDeposit(orderId, values) {
+  const { data } = await apiClient.post(
+    `/api/orders/${orderId}/deposits`,
+    buildDepositFormData(values),
+    multipartConfig(),
+  )
+  return data
+}
+
+/**
+ * POST /api/orders/{order_id}/deposits/{deposit_id}/void — admin only. A wrong deposit is
+ * voided with a reason, never deleted; what the driver collects rises by its amount.
+ * Answers with the whole cart.
+ *
+ * @param {number} orderId - the store row (`items[].order_id`)
+ * @param {number} depositId
+ * @param {string} reason - required
+ * @returns {Promise<unknown>}
+ */
+export async function voidOrderDeposit(orderId, depositId, reason) {
+  const { data } = await apiClient.post(`/api/orders/${orderId}/deposits/${depositId}/void`, {
+    reason: cleanCancelReason(reason),
+  })
   return data
 }

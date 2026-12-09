@@ -1,0 +1,289 @@
+/**
+ * «العربون» (owner, 2026-12-09): an amount the customer paid before delivery, recorded by an
+ * admin on one store row while it is confirmed or preparing. It comes off what the driver
+ * collects (the row's `total_amount`), the customer is notified, a wrong one is voided with a
+ * reason (never deleted), and a cancelled order returns every live one to the Taswouk wallet.
+ *
+ * Backend: GET/POST /api/orders/{order_id}/deposits and
+ * POST /api/orders/{order_id}/deposits/{deposit_id}/void, where `order_id` is the store row
+ * (`stores[].order_id` / `items[].order_id`), as for /items/remove and /items/add.
+ */
+import { isExternalPart } from './orderAddItems.js'
+
+/** Part statuses a deposit may be recorded or voided in (not pending; not once the driver has it). */
+export const DEPOSIT_STATUSES = new Set(['confirmed', 'preparing'])
+
+/** The methods, in the order the form lists them. */
+export const DEPOSIT_METHODS = /** @type {const} */ (['cash_office', 'sham_cash', 'bank_transfer'])
+
+/** The receipt's size limit, as the backend's. */
+export const DEPOSIT_RECEIPT_MAX_BYTES = 10 * 1024 * 1024
+export const DEPOSIT_RECEIPT_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf'])
+export const DEPOSIT_RECEIPT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+/** For `<Upload accept>`. */
+export const DEPOSIT_RECEIPT_ACCEPT = [
+  ...[...DEPOSIT_RECEIPT_EXTENSIONS].map((ext) => `.${ext}`),
+  ...DEPOSIT_RECEIPT_TYPES,
+].join(',')
+
+export const DEPOSIT_NOTE_MAX = 500
+
+/** @param {unknown} value */
+function toNumber(value) {
+  if (value == null || value === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
+/** @param {number} value */
+function cents(value) {
+  return Math.round(Number(value) * 100)
+}
+
+/**
+ * The most a new deposit may be: what is still due on the row (its `total_amount`, which
+ * already has the live deposits taken off), in whole cents and never below zero.
+ * @param {unknown} remaining
+ */
+export function depositMax(remaining) {
+  const n = toNumber(remaining)
+  if (n == null || n <= 0) return 0
+  return cents(n) / 100
+}
+
+/**
+ * Why an amount cannot be sent, or null: `required` (none, zero or less), `max` (more than is
+ * still due) or `precision` (finer than a cent).
+ * @param {unknown} amount
+ * @param {unknown} max
+ * @returns {'required' | 'max' | 'precision' | null}
+ */
+export function depositAmountProblem(amount, max) {
+  const n = toNumber(amount)
+  if (n == null || n <= 0) return 'required'
+  if (Math.abs(n * 100 - cents(n)) > 1e-6) return 'precision'
+  if (cents(n) > cents(depositMax(max))) return 'max'
+  return null
+}
+
+/** @param {unknown} method */
+export function isDepositMethod(method) {
+  return DEPOSIT_METHODS.includes(/** @type {any} */ (method))
+}
+
+/**
+ * Why a receipt cannot be attached, or null. The extension decides; a name without one falls
+ * back on the file's type.
+ * @param {{ name?: string, type?: string, size?: number } | null | undefined} file
+ * @returns {'type' | 'size' | null}
+ */
+export function receiptProblem(file) {
+  if (!file) return null
+  const name = String(file.name ?? '')
+  const dot = name.lastIndexOf('.')
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+  const typeOk = ext
+    ? DEPOSIT_RECEIPT_EXTENSIONS.has(ext)
+    : DEPOSIT_RECEIPT_TYPES.has(String(file.type ?? '').toLowerCase())
+  if (!typeOk) return 'type'
+  if (Number(file.size ?? 0) > DEPOSIT_RECEIPT_MAX_BYTES) return 'size'
+  return null
+}
+
+/**
+ * The multipart fields of POST …/deposits, in order: `amount` (2 decimals), `method`, then
+ * `note` and `receipt` only when given.
+ * @param {{ amount: unknown, method: string, note?: string | null, receipt?: Blob | null }} values
+ * @returns {[string, string | Blob][]}
+ */
+export function depositFormFields({ amount, method, note, receipt }) {
+  const fields = /** @type {[string, string | Blob][]} */ ([
+    ['amount', (cents(Number(amount)) / 100).toFixed(2)],
+    ['method', String(method)],
+  ])
+  const cleanNote = String(note ?? '').trim().slice(0, DEPOSIT_NOTE_MAX)
+  if (cleanNote) fields.push(['note', cleanNote])
+  if (receipt) fields.push(['receipt', receipt])
+  return fields
+}
+
+/**
+ * @param {Parameters<typeof depositFormFields>[0]} values
+ * @returns {FormData}
+ */
+export function buildDepositFormData(values) {
+  const fd = new FormData()
+  for (const [key, value] of depositFormFields(values)) {
+    if (typeof value === 'string') {
+      fd.append(key, value)
+    } else {
+      const name = /** @type {{ name?: unknown }} */ (value).name
+      fd.append(key, value, typeof name === 'string' && name ? name : 'receipt')
+    }
+  }
+  return fd
+}
+
+/**
+ * The method's label: the panel's own (owner's wording), else the server's `method_label`,
+ * else the raw value.
+ * @param {{ method?: string | null, methodLabel?: string | null }} deposit
+ * @param {(key: string) => string} t
+ */
+export function depositMethodLabel(deposit, t) {
+  const method = String(deposit?.method ?? '')
+  if (isDepositMethod(method)) return t(`orders.deposits.methods.${method}`)
+  return String(deposit?.methodLabel ?? '').trim() || method
+}
+
+/**
+ * Voided (struck through; it no longer counts), refunded (a live one returned to the wallet
+ * when the order was cancelled) or live.
+ * @param {{ voidedAt?: unknown, refundedAt?: unknown }} deposit
+ * @returns {'voided' | 'refunded' | 'live'}
+ */
+export function depositState(deposit) {
+  if (deposit?.voidedAt) return 'voided'
+  if (deposit?.refundedAt) return 'refunded'
+  return 'live'
+}
+
+/**
+ * Whether «إلغاء» shows on a deposit: an admin, a live one, and the row still confirmed or
+ * preparing (the backend also refuses a cancelled or delivered order).
+ * @param {{ voidedAt?: unknown, refundedAt?: unknown }} deposit
+ * @param {{ isAdmin: boolean, status: string }} context
+ */
+export function canVoidDeposit(deposit, { isAdmin, status }) {
+  return Boolean(isAdmin) && depositState(deposit) === 'live' && DEPOSIT_STATUSES.has(String(status ?? ''))
+}
+
+/** Only an http(s) link opens; anything else is dropped. */
+function safeUrl(value) {
+  const s = String(value ?? '').trim()
+  return /^https?:\/\//i.test(s) ? s : null
+}
+
+/** `{ id, name }`, a bare name, or null. */
+function person(value) {
+  if (value == null || value === '') return null
+  if (typeof value === 'object') {
+    const v = /** @type {Record<string, unknown>} */ (value)
+    const name = String(v.name ?? v.full_name ?? v.username ?? '').trim()
+    return { id: v.id ?? null, name }
+  }
+  return { id: null, name: String(value) }
+}
+
+/**
+ * @typedef {{
+ *   id: number, amount: number, method: string, methodLabel: string, note: string,
+ *   receiptUrl: string | null, recordedBy: { id: unknown, name: string } | null,
+ *   recordedAt: string | null, voidedAt: string | null, voidedBy: { id: unknown, name: string } | null,
+ *   voidReason: string, refundedAt: string | null, state: 'voided' | 'refunded' | 'live'
+ * }} OrderDeposit
+ */
+
+/**
+ * GET …/deposits → numbers in place of the API's decimal strings, oldest first as sent.
+ * `depositAmount` is the row's live sum; null when the server did not send it.
+ * @param {unknown} data
+ * @returns {{ depositAmount: number | null, results: OrderDeposit[] }}
+ */
+export function normalizeDeposits(data) {
+  const raw = data && typeof data === 'object' ? /** @type {Record<string, any>} */ (data) : {}
+  const rows = Array.isArray(raw.results) ? raw.results : Array.isArray(data) ? data : []
+  return {
+    depositAmount: toNumber(raw.deposit_amount),
+    results: rows
+      .filter((row) => row && toNumber(row.id) != null)
+      .map((row) => {
+        const deposit = {
+          id: Number(row.id),
+          amount: toNumber(row.amount) ?? 0,
+          method: String(row.method ?? ''),
+          methodLabel: String(row.method_label ?? ''),
+          note: String(row.note ?? '').trim(),
+          receiptUrl: safeUrl(row.receipt_url),
+          recordedBy: person(row.recorded_by),
+          recordedAt: row.recorded_at ? String(row.recorded_at) : null,
+          voidedAt: row.voided_at ? String(row.voided_at) : null,
+          voidedBy: person(row.voided_by),
+          voidReason: String(row.void_reason ?? '').trim(),
+          refundedAt: row.refunded_to_wallet_at ? String(row.refunded_to_wallet_at) : null,
+        }
+        return { ...deposit, state: depositState(deposit) }
+      }),
+  }
+}
+
+/** The live deposits' sum, in whole cents. */
+export function liveDepositTotal(deposits) {
+  return (
+    (Array.isArray(deposits) ? deposits : [])
+      .filter((deposit) => depositState(deposit) === 'live')
+      .reduce((sum, deposit) => sum + cents(deposit.amount ?? 0), 0) / 100
+  )
+}
+
+/**
+ * @typedef {{
+ *   orderId: number, storeName: string, status: string,
+ *   remaining: number, depositAmount: number | null, canRecord: boolean
+ * }} DepositPart
+ */
+
+/**
+ * The store parts of an order that carry deposits, for an admin: a store row (`order_type`
+ * 'store', so never a legacy mall row) with its own id, not an order of outside-shop links,
+ * as «إضافة صنف» reads them, in every status. `canRecord` is whether «تسجيل عربون» shows
+ * (confirmed or preparing); `remaining` is what the driver still collects (the part's
+ * `total_amount`), which is also the most a new deposit may be; `depositAmount` is the live
+ * deposits' sum as the cart sends it, null when it was not sent.
+ *
+ * @param {ReturnType<typeof import('./orderDetail.js').normalizeOrderDetail> | null | undefined} detail
+ * @param {{ isAdmin: boolean }} viewer
+ * @returns {DepositPart[]}
+ */
+export function depositParts(detail, { isAdmin }) {
+  if (!isAdmin || !detail || detail.isMock) return []
+  const items = Array.isArray(detail.items) ? detail.items : []
+  const declared = Array.isArray(detail.parts) ? detail.parts : []
+  const parts =
+    declared.length > 0
+      ? declared
+      : [
+          {
+            orderId: items.find((item) => item.orderId != null)?.orderId ?? null,
+            orderType: detail.orderType,
+            sellerName: detail.storeName ?? '',
+            status: detail.status,
+            total: detail.total,
+            depositAmount: detail.depositAmount ?? null,
+          },
+        ]
+  const onlyPart = parts.length === 1
+
+  return parts
+    .filter((part) => {
+      if (part.orderType !== 'store' || part.orderId == null) return false
+      const lines = items.filter((item) => item.orderId != null && String(item.orderId) === String(part.orderId))
+      return !isExternalPart(part, lines, onlyPart && Boolean(detail.isExternal))
+    })
+    .map((part) => {
+      const status = String(part.status ?? '')
+      return {
+        orderId: Number(part.orderId),
+        storeName: String(part.sellerName ?? ''),
+        status,
+        remaining: depositMax(part.total),
+        depositAmount: toNumber(part.depositAmount),
+        canRecord: DEPOSIT_STATUSES.has(status),
+      }
+    })
+}
+
+/** The parts «تسجيل عربون» shows for. */
+export function recordableDepositParts(detail, viewer) {
+  return depositParts(detail, viewer).filter((part) => part.canRecord)
+}
