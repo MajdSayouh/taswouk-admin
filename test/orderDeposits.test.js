@@ -1,0 +1,361 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import {
+  DEPOSIT_METHODS,
+  DEPOSIT_NOTE_MAX,
+  DEPOSIT_RECEIPT_MAX_BYTES,
+  DEPOSIT_STATUSES,
+  buildDepositFormData,
+  canVoidDeposit,
+  depositAmountProblem,
+  depositFormFields,
+  depositMax,
+  depositMethodLabel,
+  depositParts,
+  depositState,
+  liveDepositTotal,
+  normalizeDeposits,
+  receiptProblem,
+  recordableDepositParts,
+} from '../src/utils/orderDeposits.js'
+import { normalizeOrderDetail } from '../src/utils/orderDetail.js'
+
+const locale = (lang) =>
+  JSON.parse(readFileSync(new URL(`../src/locales/${lang}/pages.json`, import.meta.url), 'utf8'))
+
+// --- who sees «تسجيل عربون» -----------------------------------------------------------------
+
+let nextLineId = 7000
+const line = (orderId, extra = {}) => ({
+  id: (nextLineId += 1),
+  order_id: orderId,
+  product_id: 5,
+  product_name: 'منتج',
+  product_price: 1000,
+  quantity: 1,
+  line_total: 1000,
+  ...extra,
+})
+
+const cart = (stores, items) =>
+  normalizeOrderDetail({ id: stores[0]?.order_id ?? 1, order_type: 'store', store_name: 'متجر', status: 'confirmed', items, stores })
+
+const part = (orderId, status, extra = {}) => ({
+  order_id: orderId,
+  order_type: 'store',
+  store_name: `متجر ${orderId}`,
+  status,
+  total: 25000,
+  ...extra,
+})
+
+const recordable = (detail, isAdmin = true) => recordableDepositParts(detail, { isAdmin }).map((p) => p.orderId)
+
+test('the deposit is recorded only while a part is confirmed or preparing', () => {
+  assert.deepEqual([...DEPOSIT_STATUSES].sort(), ['confirmed', 'preparing'])
+  for (const status of ['confirmed', 'preparing']) {
+    assert.deepEqual(recordable(cart([part(11, status)], [line(11)])), [11], status)
+  }
+  for (const status of ['pending', 'out_for_delivery', 'delivered', 'cancelled', '']) {
+    assert.deepEqual(recordable(cart([part(11, status)], [line(11)])), [], status)
+  }
+})
+
+test('admins only', () => {
+  const detail = cart([part(11, 'confirmed')], [line(11)])
+  assert.deepEqual(recordable(detail, false), [])
+  assert.deepEqual(depositParts(detail, { isAdmin: false }), [])
+  assert.deepEqual(depositParts(null, { isAdmin: true }), [])
+  assert.deepEqual(depositParts({ ...detail, isMock: true }, { isAdmin: true }), [])
+})
+
+test('each part of a split cart is its own row, as for «إضافة صنف»', () => {
+  const detail = cart(
+    [part(20, 'confirmed'), part(21, 'out_for_delivery'), part(22, 'preparing', { total: 900.5 })],
+    [line(20), line(21), line(22)],
+  )
+  assert.deepEqual(recordable(detail), [20, 22])
+  // Every part is listed (its deposits stay visible), but only two take a new one.
+  assert.deepEqual(
+    depositParts(detail, { isAdmin: true }).map(({ orderId, storeName, status, remaining, canRecord }) => ({
+      orderId,
+      storeName,
+      status,
+      remaining,
+      canRecord,
+    })),
+    [
+      { orderId: 20, storeName: 'متجر 20', status: 'confirmed', remaining: 25000, canRecord: true },
+      { orderId: 21, storeName: 'متجر 21', status: 'out_for_delivery', remaining: 25000, canRecord: false },
+      { orderId: 22, storeName: 'متجر 22', status: 'preparing', remaining: 900.5, canRecord: true },
+    ],
+  )
+})
+
+test('no deposit on a legacy mall row or an outside-shop order', () => {
+  const mall = cart(
+    [part(30, 'confirmed', { order_type: 'mall', moll_name: 'مول' }), part(31, 'confirmed')],
+    [{ product_name: 'سطر مول', product_price: 5, quantity: 1 }, line(31)],
+  )
+  assert.deepEqual(recordable(mall), [31])
+  assert.deepEqual(depositParts(mall, { isAdmin: true }).map((p) => p.orderId), [31])
+
+  const linked = cart(
+    [part(40, 'confirmed')],
+    [line(40, { product_id: null, product_external_url: 'https://example.com/item/1' })],
+  )
+  assert.deepEqual(depositParts(linked, { isAdmin: true }), [])
+
+  const named = cart([part(41, 'preparing', { store_name: 'External' })], [line(41)])
+  assert.deepEqual(depositParts(named, { isAdmin: true }), [])
+
+  const mixed = cart(
+    [part(42, 'confirmed'), part(43, 'confirmed', { store_name: 'External' })],
+    [line(42), line(43, { product_id: null, product_external_url: 'https://example.com/x' })],
+  )
+  assert.deepEqual(recordable(mixed), [42])
+})
+
+test('an order without parts is its own part: its lines’ row, its total and deposit', () => {
+  const detail = normalizeOrderDetail({
+    id: 50,
+    order_type: 'store',
+    store_name: 'متجر',
+    status: 'preparing',
+    total: '18000.00',
+    deposit_amount: '2000.00',
+    items: [line(50)],
+  })
+  assert.deepEqual(depositParts(detail, { isAdmin: true }), [
+    { orderId: 50, storeName: 'متجر', status: 'preparing', remaining: 18000, depositAmount: 2000, canRecord: true },
+  ])
+  assert.deepEqual(recordable({ ...detail, status: 'pending' }), [])
+})
+
+test('the cart’s deposit_amount is read per part, null when not sent', () => {
+  const detail = cart(
+    [part(60, 'confirmed', { deposit_amount: '5000.00', total: 20000 }), part(61, 'confirmed')],
+    [line(60), line(61)],
+  )
+  assert.equal(detail.parts[0].depositAmount, 5000)
+  assert.equal(detail.parts[1].depositAmount, null)
+  const [first, second] = depositParts(detail, { isAdmin: true })
+  assert.equal(first.depositAmount, 5000)
+  assert.equal(first.remaining, 20000)
+  assert.equal(second.depositAmount, null)
+})
+
+// --- the amount -------------------------------------------------------------------------------
+
+test('the most a deposit may be is what is still due, in cents and never negative', () => {
+  assert.equal(depositMax(25000), 25000)
+  assert.equal(depositMax('1234.567'), 1234.57)
+  assert.equal(depositMax(0), 0)
+  assert.equal(depositMax(-10), 0)
+  assert.equal(depositMax(null), 0)
+  assert.equal(depositMax('abc'), 0)
+})
+
+test('the amount must be above zero, at most the due, to the cent', () => {
+  assert.equal(depositAmountProblem(5000, 25000), null)
+  assert.equal(depositAmountProblem(25000, 25000), null)
+  assert.equal(depositAmountProblem('0.01', 25000), null)
+  assert.equal(depositAmountProblem(0.1 + 0.2, 0.3), null)
+  assert.equal(depositAmountProblem(null, 25000), 'required')
+  assert.equal(depositAmountProblem('', 25000), 'required')
+  assert.equal(depositAmountProblem(0, 25000), 'required')
+  assert.equal(depositAmountProblem(-1, 25000), 'required')
+  assert.equal(depositAmountProblem(25000.01, 25000), 'max')
+  assert.equal(depositAmountProblem(1, 0), 'max')
+  assert.equal(depositAmountProblem(12.345, 25000), 'precision')
+})
+
+// --- the multipart body ---------------------------------------------------------------------
+
+test('the form sends amount with 2 decimals and the method; note and receipt only when given', () => {
+  assert.deepEqual(depositFormFields({ amount: 5000, method: 'sham_cash' }), [
+    ['amount', '5000.00'],
+    ['method', 'sham_cash'],
+  ])
+  assert.deepEqual(depositFormFields({ amount: '1234.5', method: 'cash_office', note: '   ', receipt: null }), [
+    ['amount', '1234.50'],
+    ['method', 'cash_office'],
+  ])
+  const receipt = new File(['%PDF'], 'إيصال.pdf', { type: 'application/pdf' })
+  assert.deepEqual(
+    depositFormFields({ amount: 0.1 + 0.2, method: 'bank_transfer', note: '  حوالة رقم 55  ', receipt }),
+    [
+      ['amount', '0.30'],
+      ['method', 'bank_transfer'],
+      ['note', 'حوالة رقم 55'],
+      ['receipt', receipt],
+    ],
+  )
+  const long = depositFormFields({ amount: 1, method: 'sham_cash', note: 'x'.repeat(DEPOSIT_NOTE_MAX + 50) })
+  assert.equal(long[2][1].length, DEPOSIT_NOTE_MAX)
+})
+
+test('buildDepositFormData carries the same fields, the receipt under its own name', () => {
+  const receipt = new File(['img'], 'receipt.jpg', { type: 'image/jpeg' })
+  const fd = buildDepositFormData({ amount: 7500, method: 'bank_transfer', note: 'ملاحظة', receipt })
+  assert.equal(fd.get('amount'), '7500.00')
+  assert.equal(fd.get('method'), 'bank_transfer')
+  assert.equal(fd.get('note'), 'ملاحظة')
+  const sent = fd.get('receipt')
+  assert.ok(sent instanceof Blob)
+  assert.equal(sent.name, 'receipt.jpg')
+  assert.deepEqual([...fd.keys()], ['amount', 'method', 'note', 'receipt'])
+
+  const bare = buildDepositFormData({ amount: 1, method: 'cash_office', note: '', receipt: null })
+  assert.deepEqual([...bare.keys()], ['amount', 'method'])
+})
+
+test('a receipt is an image or a PDF of at most 8 MB', () => {
+  assert.equal(receiptProblem(null), null)
+  for (const name of ['a.jpg', 'a.JPEG', 'a.png', 'a.webp', 'a.pdf']) {
+    assert.equal(receiptProblem({ name, type: '', size: 1000 }), null, name)
+  }
+  assert.equal(receiptProblem({ name: 'a.gif', type: 'image/gif', size: 1000 }), 'type')
+  assert.equal(receiptProblem({ name: 'a.heic', type: 'image/heic', size: 1000 }), 'type')
+  // A name with no extension falls back on the type.
+  assert.equal(receiptProblem({ name: 'scan', type: 'application/pdf', size: 1000 }), null)
+  assert.equal(receiptProblem({ name: 'scan', type: 'text/plain', size: 1000 }), 'type')
+  assert.equal(receiptProblem({ name: 'big.pdf', type: 'application/pdf', size: DEPOSIT_RECEIPT_MAX_BYTES }), null)
+  assert.equal(receiptProblem({ name: 'big.pdf', type: 'application/pdf', size: DEPOSIT_RECEIPT_MAX_BYTES + 1 }), 'size')
+  assert.equal(DEPOSIT_RECEIPT_MAX_BYTES, 8 * 1024 * 1024)
+})
+
+// --- method labels --------------------------------------------------------------------------
+
+test('the three methods carry the owner’s Arabic labels', () => {
+  assert.deepEqual([...DEPOSIT_METHODS], ['cash_office', 'sham_cash', 'bank_transfer'])
+  const ar = locale('ar').orders.deposits.methods
+  assert.deepEqual(ar, {
+    cash_office: 'نقداً في مكتب تسوق',
+    sham_cash: 'شام كاش',
+    bank_transfer: 'تحويل بنكي',
+  })
+  const en = locale('en').orders.deposits.methods
+  for (const method of DEPOSIT_METHODS) assert.ok(en[method], method)
+})
+
+test('a method label is the panel’s own, then the server’s, then the raw value', () => {
+  const ar = locale('ar')
+  const t = (key) => key.split('.').reduce((node, part) => node?.[part], ar) ?? key
+  assert.equal(depositMethodLabel({ method: 'sham_cash', methodLabel: 'Sham' }, t), 'شام كاش')
+  assert.equal(depositMethodLabel({ method: 'cash_office' }, t), 'نقداً في مكتب تسوق')
+  assert.equal(depositMethodLabel({ method: 'crypto', methodLabel: 'عملة رقمية' }, t), 'عملة رقمية')
+  assert.equal(depositMethodLabel({ method: 'crypto', methodLabel: '' }, t), 'crypto')
+})
+
+test('every orders.deposits string exists in both languages', () => {
+  const keys = (node, prefix = '') =>
+    Object.entries(node).flatMap(([key, value]) =>
+      value && typeof value === 'object' ? keys(value, `${prefix}${key}.`) : [`${prefix}${key}`],
+    )
+  const ar = keys(locale('ar').orders.deposits).sort()
+  const en = keys(locale('en').orders.deposits).sort()
+  assert.deepEqual(en, ar)
+  assert.equal(locale('ar').orders.deposits.action, 'تسجيل عربون')
+  assert.equal(locale('ar').orders.deposits.refunded, 'أُعيد للمحفظة')
+})
+
+// --- live, voided, refunded -----------------------------------------------------------------
+
+const apiDeposit = (extra = {}) => ({
+  id: 1,
+  amount: '5000.00',
+  method: 'sham_cash',
+  method_label: 'شام كاش',
+  note: '',
+  receipt_url: null,
+  recorded_by: { id: 3, name: 'دانة' },
+  recorded_at: '2026-12-09T10:00:00Z',
+  voided_at: null,
+  voided_by: null,
+  void_reason: '',
+  refunded_to_wallet_at: null,
+  ...extra,
+})
+
+test('the deposits answer is read into numbers and states', () => {
+  const data = normalizeDeposits({
+    deposit_amount: '7000.00',
+    results: [
+      apiDeposit({ receipt_url: 'https://cdn.example.com/r/1.jpg', note: ' دفعة أولى ' }),
+      apiDeposit({
+        id: 2,
+        amount: '3000.00',
+        method: 'cash_office',
+        voided_at: '2026-12-09T11:00:00Z',
+        voided_by: { id: 4, name: 'مجد' },
+        void_reason: 'سُجّل مرتين',
+      }),
+      apiDeposit({ id: 3, amount: '2000.00', method: 'bank_transfer', refunded_to_wallet_at: '2026-12-09T12:00:00Z' }),
+      apiDeposit({ id: 4, receipt_url: 'javascript:alert(1)' }),
+      { id: null, amount: '1' },
+    ],
+  })
+  assert.equal(data.depositAmount, 7000)
+  assert.equal(data.results.length, 4)
+  const [live, voided, refunded, unsafe] = data.results
+  assert.deepEqual(live, {
+    id: 1,
+    amount: 5000,
+    method: 'sham_cash',
+    methodLabel: 'شام كاش',
+    note: 'دفعة أولى',
+    receiptUrl: 'https://cdn.example.com/r/1.jpg',
+    recordedBy: { id: 3, name: 'دانة' },
+    recordedAt: '2026-12-09T10:00:00Z',
+    voidedAt: null,
+    voidedBy: null,
+    voidReason: '',
+    refundedAt: null,
+    state: 'live',
+  })
+  assert.equal(voided.state, 'voided')
+  assert.equal(voided.voidReason, 'سُجّل مرتين')
+  assert.deepEqual(voided.voidedBy, { id: 4, name: 'مجد' })
+  assert.equal(refunded.state, 'refunded')
+  assert.equal(refunded.refundedAt, '2026-12-09T12:00:00Z')
+  // Only an http(s) receipt link is kept.
+  assert.equal(unsafe.receiptUrl, null)
+
+  assert.deepEqual(normalizeDeposits(null), { depositAmount: null, results: [] })
+  assert.equal(normalizeDeposits({ results: [] }).depositAmount, null)
+})
+
+test('voided wins over refunded; a deposit with neither is live', () => {
+  assert.equal(depositState({}), 'live')
+  assert.equal(depositState({ refundedAt: '2026-12-09' }), 'refunded')
+  assert.equal(depositState({ voidedAt: '2026-12-09' }), 'voided')
+  assert.equal(depositState({ voidedAt: '2026-12-09', refundedAt: '2026-12-10' }), 'voided')
+})
+
+test('only live deposits count towards the sum', () => {
+  const { results } = normalizeDeposits({
+    results: [
+      apiDeposit({ id: 1, amount: '0.10' }),
+      apiDeposit({ id: 2, amount: '0.20' }),
+      apiDeposit({ id: 3, amount: '500', voided_at: '2026-12-09' }),
+      apiDeposit({ id: 4, amount: '900', refunded_to_wallet_at: '2026-12-09' }),
+    ],
+  })
+  assert.equal(liveDepositTotal(results), 0.3)
+  assert.equal(liveDepositTotal(null), 0)
+})
+
+test('«إلغاء» shows on a live deposit, for an admin, while the part is confirmed or preparing', () => {
+  const live = { voidedAt: null, refundedAt: null }
+  for (const status of ['confirmed', 'preparing']) {
+    assert.equal(canVoidDeposit(live, { isAdmin: true, status }), true, status)
+  }
+  for (const status of ['pending', 'out_for_delivery', 'delivered', 'cancelled']) {
+    assert.equal(canVoidDeposit(live, { isAdmin: true, status }), false, status)
+  }
+  assert.equal(canVoidDeposit(live, { isAdmin: false, status: 'confirmed' }), false)
+  assert.equal(canVoidDeposit({ voidedAt: '2026-12-09' }, { isAdmin: true, status: 'confirmed' }), false)
+  assert.equal(canVoidDeposit({ refundedAt: '2026-12-09' }, { isAdmin: true, status: 'confirmed' }), false)
+})

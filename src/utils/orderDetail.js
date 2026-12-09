@@ -215,6 +215,8 @@ export function normalizeOrderDetail(raw) {
       r.progressive_tier_applied != null ? Number(r.progressive_tier_applied) : null,
     progressiveDiscountApplied: Number(r.progressive_discount_applied ?? 0),
     total: Number(r.total ?? r.amount ?? 0),
+    // Admin only («العربون»): what the customer paid ahead, already taken off `total`.
+    depositAmount: optionalNumber(r.deposit_amount),
     // Admin only («رسم الاشتراك»): the basket at store prices, the fee deducted from merchants and
     // Taswouk's take from the fee, before discounts. Null when the backend did not send them
     // (non-admin viewers, legacy mall rows).
@@ -251,7 +253,9 @@ export function normalizeOrderDetail(raw) {
       status: String(part.status ?? '')
         .trim()
         .toLowerCase(),
+      // The row's `total_amount`: what the driver collects, after any deposit.
       total: Number(part.total ?? 0),
+      depositAmount: optionalNumber(part.deposit_amount),
       contractPercent: optionalNumber(part.contract_percent),
       contractAmount: optionalNumber(part.contract_amount),
       storeSubtotal: optionalNumber(part.store_subtotal),

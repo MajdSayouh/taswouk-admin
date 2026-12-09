@@ -79,8 +79,9 @@ export function addableParts(detail, { isAdmin }) {
 /**
  * An outside-shop order: the "External" store, or lines that are links to another site
  * rather than products (the same signal `isExternalOrderRaw` reads off a whole order).
+ * Also what keeps «العربون» off outside-shop orders (`orderDeposits.js`).
  */
-function isExternalPart(part, lines, orderIsExternal) {
+export function isExternalPart(part, lines, orderIsExternal) {
   if (orderIsExternal) return true
   if (String(part.sellerName ?? '').trim().toLowerCase() === 'external') return true
   return lines.some((item) => Boolean(item.productExternalUrl) || item.productId == null)
