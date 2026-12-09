@@ -760,10 +760,10 @@
         "bank_transfer": "تحويل بنكي"
       },
       "receipt": "الإيصال",
-      "receiptHint": "صورة (JPG أو PNG أو WEBP) أو ملف PDF، حتى 10 ميغابايت. اختياري.",
+      "receiptHint": "صورة (JPG أو PNG أو WEBP) أو ملف PDF، حتى 8 ميغابايت. اختياري.",
       "receiptPick": "إرفاق إيصال",
       "receiptBadType": "الإيصال يجب أن يكون صورة (JPG أو PNG أو WEBP) أو ملف PDF.",
-      "receiptTooLarge": "حجم الإيصال أكبر من 10 ميغابايت.",
+      "receiptTooLarge": "حجم الإيصال أكبر من 8 ميغابايت.",
       "note": "ملاحظة",
       "notePlaceholder": "ملاحظة (اختياري)",
       "submit": "تسجيل العربون",

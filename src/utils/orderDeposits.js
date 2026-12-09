@@ -16,8 +16,8 @@ export const DEPOSIT_STATUSES = new Set(['confirmed', 'preparing'])
 /** The methods, in the order the form lists them. */
 export const DEPOSIT_METHODS = /** @type {const} */ (['cash_office', 'sham_cash', 'bank_transfer'])
 
-/** The receipt's size limit, as the backend's. */
-export const DEPOSIT_RECEIPT_MAX_BYTES = 10 * 1024 * 1024
+/** The receipt's size limit, as the backend's: 8 MB, under the front nginx's 10M cap on the whole request. */
+export const DEPOSIT_RECEIPT_MAX_BYTES = 8 * 1024 * 1024
 export const DEPOSIT_RECEIPT_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf'])
 export const DEPOSIT_RECEIPT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
 /** For `<Upload accept>`. */

@@ -211,7 +211,7 @@ test('buildDepositFormData carries the same fields, the receipt under its own na
   assert.deepEqual([...bare.keys()], ['amount', 'method'])
 })
 
-test('a receipt is an image or a PDF of at most 10 MB', () => {
+test('a receipt is an image or a PDF of at most 8 MB', () => {
   assert.equal(receiptProblem(null), null)
   for (const name of ['a.jpg', 'a.JPEG', 'a.png', 'a.webp', 'a.pdf']) {
     assert.equal(receiptProblem({ name, type: '', size: 1000 }), null, name)
@@ -223,7 +223,7 @@ test('a receipt is an image or a PDF of at most 10 MB', () => {
   assert.equal(receiptProblem({ name: 'scan', type: 'text/plain', size: 1000 }), 'type')
   assert.equal(receiptProblem({ name: 'big.pdf', type: 'application/pdf', size: DEPOSIT_RECEIPT_MAX_BYTES }), null)
   assert.equal(receiptProblem({ name: 'big.pdf', type: 'application/pdf', size: DEPOSIT_RECEIPT_MAX_BYTES + 1 }), 'size')
-  assert.equal(DEPOSIT_RECEIPT_MAX_BYTES, 10 * 1024 * 1024)
+  assert.equal(DEPOSIT_RECEIPT_MAX_BYTES, 8 * 1024 * 1024)
 })
 
 // --- method labels --------------------------------------------------------------------------

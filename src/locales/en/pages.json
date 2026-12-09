@@ -760,10 +760,10 @@
         "bank_transfer": "Bank transfer"
       },
       "receipt": "Receipt",
-      "receiptHint": "An image (JPG, PNG or WEBP) or a PDF, up to 10 MB. Optional.",
+      "receiptHint": "An image (JPG, PNG or WEBP) or a PDF, up to 8 MB. Optional.",
       "receiptPick": "Attach receipt",
       "receiptBadType": "The receipt must be an image (JPG, PNG or WEBP) or a PDF.",
-      "receiptTooLarge": "The receipt is larger than 10 MB.",
+      "receiptTooLarge": "The receipt is larger than 8 MB.",
       "note": "Note",
       "notePlaceholder": "Note (optional)",
       "submit": "Record deposit",
