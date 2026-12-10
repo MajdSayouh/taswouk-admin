@@ -209,6 +209,13 @@ export function ReferralsPage() {
         </div>
       ),
     },
+    {
+      // What the friend has paid from their own pocket on delivered orders
+      // (wallet money excluded) -- the figure the purchase threshold is read on.
+      title: t('referrals.colFriendSpend'),
+      dataIndex: 'friend_spend',
+      render: (n) => <span className="tabular-nums">{formatSyp(n ?? 0)}</span>,
+    },
     { title: t('referrals.colJoined'), dataIndex: 'verified_at', render: (v) => <span className="tabular-nums">{when(v)}</span> },
     { title: t('referrals.colRewarded'), dataIndex: 'rewarded_at', render: (v) => <span className="tabular-nums">{when(v)}</span> },
     {
