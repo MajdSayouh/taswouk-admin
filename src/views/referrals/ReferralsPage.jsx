@@ -1,9 +1,10 @@
 // View: «الدعوات» — referral program settings and every invite.
-// GET/PUT /api/referrals/admin/settings, GET /api/referrals/admin/list, POST /api/referrals/admin/{id}/cancel
+// GET/PUT /api/referrals/admin/settings, GET /api/referrals/admin/list,
+// POST /api/referrals/admin/{id}/cancel, POST /api/referrals/admin/{id}/revoke
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Empty, Form, Input, InputNumber, Modal, Select, Spin, Switch, Table, Tag, message } from 'antd'
+import { Alert, Checkbox, Empty, Form, Input, InputNumber, Modal, Select, Spin, Switch, Table, Tag, message } from 'antd'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
@@ -13,6 +14,7 @@ import {
   cancelReferral,
   getReferralSettings,
   getReferrals,
+  revokeReferral,
   updateReferralSettings,
 } from '../../services/referralService.js'
 import { parseInstant } from '../../utils/deliveryTime.js'
@@ -122,6 +124,9 @@ export function ReferralsPage() {
   const [searchText, setSearchText] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
+  // Rewards paid although the friend has not bought the threshold with their
+  // own money (the backend's `unearned` filter and `can_revoke`).
+  const [unearnedOnly, setUnearnedOnly] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -131,7 +136,7 @@ export function ReferralsPage() {
     return () => clearTimeout(timer)
   }, [searchText])
 
-  const params = { status, search, page, page_size: PAGE_SIZE }
+  const params = { status, search, page, page_size: PAGE_SIZE, unearned: unearnedOnly || undefined }
   const query = useQuery({
     queryKey: queryKeys.referrals.list(params),
     queryFn: ({ signal }) => getReferrals(params, { signal }),
@@ -148,6 +153,45 @@ export function ReferralsPage() {
     },
     onError: (e) => message.error(e?.message ?? t('referrals.cancelFailed')),
   })
+
+  const revokeMutation = useMutation({
+    mutationFn: ({ id, note }) => revokeReferral(id, note),
+    onSuccess: () => {
+      message.success(t('referrals.revoked'))
+      queryClient.invalidateQueries({ queryKey: queryKeys.referrals.all() })
+    },
+    onError: (e) => message.error(e?.message ?? t('referrals.revokeFailed')),
+  })
+
+  function confirmRevoke(row) {
+    let note = ''
+    Modal.confirm({
+      title: t('referrals.revokeTitle', { id: row.id }),
+      content: (
+        <div className="space-y-2">
+          <p className="text-sm text-slate-600">
+            {t('referrals.revokeBody', {
+              friend: row.referred?.name ?? '—',
+              referrer: row.referrer?.name ?? '—',
+              amount: formatSyp(row.reward_amount),
+            })}
+          </p>
+          <Input.TextArea
+            rows={2}
+            maxLength={500}
+            placeholder={t('referrals.revokeNote')}
+            onChange={(e) => {
+              note = e.target.value
+            }}
+          />
+        </div>
+      ),
+      okText: t('referrals.revokeOk'),
+      okButtonProps: { danger: true },
+      cancelText: t('shared.cancel'),
+      onOk: () => revokeMutation.mutateAsync({ id: row.id, note }),
+    })
+  }
 
   function confirmCancel(row) {
     let note = ''
@@ -192,6 +236,15 @@ export function ReferralsPage() {
             </span>
           ) : null}
           {row.admin_note ? <span className="text-xs text-slate-500">{row.admin_note}</span> : null}
+          {row.revoked_at ? (
+            <span className="text-xs text-rose-600">
+              {t('referrals.revokedInfo', {
+                recovered: formatSyp(row.revoked_amount ?? 0),
+                shortfall: formatSyp(row.revoke_shortfall ?? 0),
+              })}
+            </span>
+          ) : null}
+          {row.revoke_note ? <span className="text-xs text-slate-500">{row.revoke_note}</span> : null}
         </div>
       ),
     },
@@ -222,7 +275,11 @@ export function ReferralsPage() {
       title: '',
       key: 'actions',
       render: (_, row) =>
-        row.status === 'pending' ? (
+        row.can_revoke ? (
+          <Button type="button" variant="ghost" className="!text-rose-600" onClick={() => confirmRevoke(row)}>
+            {t('referrals.revokeAction')}
+          </Button>
+        ) : row.status === 'pending' ? (
           <Button type="button" variant="ghost" className="!text-rose-600" onClick={() => confirmCancel(row)}>
             {t('referrals.cancelAction')}
           </Button>
@@ -250,12 +307,16 @@ export function ReferralsPage() {
             />
           ) : null}
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
             <Stat label={t('referrals.statTotal')} value={(summary?.total ?? 0).toLocaleString()} />
             <Stat label={t('referrals.statRewarded')} value={(summary?.rewarded ?? 0).toLocaleString()} />
             <Stat label={t('referrals.statPending')} value={(summary?.pending ?? 0).toLocaleString()} />
             <Stat label={t('referrals.statRejected')} value={(summary?.rejected ?? 0).toLocaleString()} />
             <Stat label={t('referrals.statAmount')} value={formatSyp(summary?.rewarded_amount ?? 0)} />
+            <Stat
+              label={t('referrals.statUnearned')}
+              value={`${(summary?.unearned ?? 0).toLocaleString()} · ${formatSyp(summary?.unearned_amount ?? 0)}`}
+            />
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
@@ -283,6 +344,16 @@ export function ReferralsPage() {
                 onChange={(e) => setSearchText(e.target.value)}
               />
             </label>
+            <Checkbox
+              className="pb-1"
+              checked={unearnedOnly}
+              onChange={(e) => {
+                setUnearnedOnly(e.target.checked)
+                setPage(1)
+              }}
+            >
+              {t('referrals.unearnedOnly')}
+            </Checkbox>
           </div>
 
           <Table
