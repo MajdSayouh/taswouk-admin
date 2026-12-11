@@ -1968,7 +1968,17 @@
     "cancelNote": "Reason (optional)",
     "cancelOk": "Cancel invite",
     "cancelled": "Invite cancelled",
-    "cancelFailed": "Could not cancel the invite"
+    "cancelFailed": "Could not cancel the invite",
+    "statUnearned": "Rewards not earned",
+    "unearnedOnly": "Unearned rewards only",
+    "revokeAction": "Revoke reward",
+    "revokeTitle": "Revoke the reward of invite #{{id}}?",
+    "revokeBody": "{{friend}} has not bought the threshold with their own money. {{amount}} is taken from {{referrer}}'s wallet as far as the balance allows; it never goes below zero, and what was spent is recorded as not recovered. The invite returns to pending, and the reward is paid again if the friend reaches the threshold. The link's owner is notified, and the activity log keeps the change.",
+    "revokeNote": "Reason (optional)",
+    "revokeOk": "Revoke reward",
+    "revoked": "Reward revoked",
+    "revokeFailed": "Could not revoke the reward",
+    "revokedInfo": "Reward revoked: {{recovered}} recovered, {{shortfall}} not recovered"
   },
   "exchangeRate": {
     "title": "Exchange rate",

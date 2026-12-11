@@ -27,7 +27,7 @@ export async function updateReferralSettings(payload) {
 
 /**
  * GET /api/referrals/admin/list
- * @param {{ status?: string; search?: string; page?: number; page_size?: number; include_unverified?: boolean }} params
+ * @param {{ status?: string; search?: string; page?: number; page_size?: number; include_unverified?: boolean; unearned?: boolean }} params
  */
 export async function getReferrals(params, options = {}) {
   const clean = Object.fromEntries(
@@ -46,5 +46,15 @@ export async function getReferrals(params, options = {}) {
 /** POST /api/referrals/admin/{id}/cancel — only a pending invite. */
 export async function cancelReferral(id, note = '') {
   const { data } = await apiClient.post(`/api/referrals/admin/${id}/cancel`, { note })
+  return data
+}
+
+/**
+ * POST /api/referrals/admin/{id}/revoke — a reward whose friend has not bought
+ * the threshold with their own money (`can_revoke`). The wallet is debited as
+ * far as its balance allows and the invite returns to pending.
+ */
+export async function revokeReferral(id, note = '') {
+  const { data } = await apiClient.post(`/api/referrals/admin/${id}/revoke`, { note })
   return data
 }
