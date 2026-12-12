@@ -3,7 +3,7 @@ import { cloneElement, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Modal, Descriptions, Table, Tag, Spin, Alert, Button, Dropdown, Popconfirm, Tooltip, message } from 'antd'
-import { DeleteOutlined, DownOutlined, PlusOutlined, WalletOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DownOutlined, EditOutlined, PlusOutlined, WalletOutlined } from '@ant-design/icons'
 import { DeliveryTimeCell } from './DeliveryTimeCell.jsx'
 import {
   getOrderById,
@@ -30,6 +30,7 @@ import { OrderDeliveryStatusButton } from './OrderDeliveryStatusButton.jsx'
 import { CancelReasonModal } from './CancelReasonModal.jsx'
 import { AddOrderItemsModal } from './AddOrderItemsModal.jsx'
 import { RecordDepositModal } from './RecordDepositModal.jsx'
+import { DeliveryFeeModal } from './DeliveryFeeModal.jsx'
 import { OrderDepositsPanel } from './OrderDepositsPanel.jsx'
 import { CustomerLink } from '../customers/CustomerLink.jsx'
 import { ExternalOrderTag } from './ExternalOrderTag.jsx'
@@ -40,6 +41,7 @@ import { localNoteParts } from '../../utils/orderChangeNotes.js'
 import { rowsEmptiedByRemoval } from '../../utils/adminCancelReason.js'
 import { addableParts } from '../../utils/orderAddItems.js'
 import { depositParts } from '../../utils/orderDeposits.js'
+import { deliveryFeeParts, deliveryFeeSum } from '../../utils/orderDeliveryFee.js'
 
 function buildMockDetailPayload(record) {
   return {
@@ -134,6 +136,9 @@ export function OrderDetailModal({
   // «تسجيل عربون»: the store row the deposit dialog is open for, kept the same way.
   const [depositTarget, setDepositTarget] = useState(/** @type {{ orderId: number, storeName: string } | null} */ (null))
   const [depositOpen, setDepositOpen] = useState(false)
+  // «قيمة التوصيل»: the store row the fee dialog is open for, kept the same way.
+  const [feeTarget, setFeeTarget] = useState(/** @type {{ orderId: number, storeName: string } | null} */ (null))
+  const [feeOpen, setFeeOpen] = useState(false)
 
   const isMockPreview = Boolean(previewRecord?.isMock)
   const numericId = orderId != null ? Number(orderId) : NaN
@@ -319,6 +324,19 @@ export function OrderDetailModal({
     depositTarget != null
       ? (recordParts.find((part) => part.orderId === depositTarget.orderId)?.remaining ?? 0)
       : 0
+
+  // «قيمة التوصيل» (owner, 2026-12-12): each store row's fee, inside `total`; the admin writes it
+  // before delivery, on local stores (`canEdit`, the server's answer).
+  const feeParts = useMemo(
+    () => (isMockPreview ? [] : deliveryFeeParts(detail, { isAdmin })),
+    [isMockPreview, detail, isAdmin],
+  )
+  const openDeliveryFee = (part) => {
+    setFeeTarget({ orderId: part.orderId, storeName: part.storeName })
+    setFeeOpen(true)
+  }
+  // Read again after every refresh, so the dialog starts from the fee the server holds.
+  const feeTargetPart = feeTarget != null ? feeParts.find((part) => part.orderId === feeTarget.orderId) : null
 
   const refreshOrders = () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
 
@@ -755,6 +773,51 @@ export function OrderDetailModal({
                 </span>
               </Descriptions.Item>
             ) : null}
+            {feeParts.length > 0 ? (
+              <Descriptions.Item label={t('orders.deliveryFee.label')} span={2}>
+                <span className="flex flex-wrap items-center gap-2">
+                  {feeParts.length > 1 ? (
+                    feeParts.map((part) => (
+                      <Tag key={part.orderId} className="!m-0 inline-flex items-center gap-1">
+                        {part.storeName || t('shared.emDash')}: {part.fee.toFixed(2)} SYP
+                        {part.canEdit ? (
+                          <Tooltip title={t('orders.deliveryFee.editTo', { store: part.storeName || t('shared.emDash') })}>
+                            <Button
+                              type="text"
+                              size="small"
+                              icon={<EditOutlined />}
+                              aria-label={t('orders.deliveryFee.editTo', { store: part.storeName || t('shared.emDash') })}
+                              onClick={() => openDeliveryFee(part)}
+                            />
+                          </Tooltip>
+                        ) : null}
+                      </Tag>
+                    ))
+                  ) : (
+                    <>
+                      <span className="font-semibold">{feeParts[0].fee.toFixed(2)} SYP</span>
+                      {feeParts[0].canEdit ? (
+                        <Button
+                          type="link"
+                          size="small"
+                          icon={<EditOutlined />}
+                          className="!px-0"
+                          onClick={() => openDeliveryFee(feeParts[0])}
+                        >
+                          {t('orders.deliveryFee.edit')}
+                        </Button>
+                      ) : null}
+                    </>
+                  )}
+                  {feeParts.length > 1 ? (
+                    <span className="text-slate-700">
+                      {t('orders.deliveryFee.sum', { amount: deliveryFeeSum(feeParts).toFixed(2) })}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="block text-xs text-slate-500">{t('orders.deliveryFee.rowHint')}</span>
+              </Descriptions.Item>
+            ) : null}
             <Descriptions.Item label={t('orders.detail.total')} span={2}>
               <span className="font-semibold text-slate-900">{detail.total.toFixed(2)} SYP</span>
             </Descriptions.Item>
@@ -1081,6 +1144,15 @@ export function OrderDetailModal({
         storeName={(detail?.parts?.length ?? 0) > 1 ? depositTarget?.storeName ?? '' : ''}
         maxAmount={depositTargetDue}
         onClose={() => setDepositOpen(false)}
+      />
+      <DeliveryFeeModal
+        key={feeTarget?.orderId ?? 'none'}
+        open={feeOpen}
+        orderId={feeTarget?.orderId ?? null}
+        storeName={feeParts.length > 1 ? feeTarget?.storeName ?? '' : ''}
+        currentFee={feeTargetPart?.fee ?? 0}
+        total={feeTargetPart?.total ?? 0}
+        onClose={() => setFeeOpen(false)}
       />
     </Modal>
   )
