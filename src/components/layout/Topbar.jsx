@@ -10,6 +10,7 @@ import { useUiStore } from '../../store/uiStore.jsx'
 import { deactivateDashboardFirebaseDevice } from '../../firebase/dashboardMessaging.js'
 import { useAdminNotificationFeed } from '../../hooks/useAdminNotificationFeed.js'
 import { Button } from '../ui/Button'
+import { NewOrderSoundToggle } from './NewOrderSoundToggle.jsx'
 
 export function Topbar({ title }) {
   const { t, i18n: i18nInstance } = useTranslation()
@@ -148,6 +149,7 @@ export function Topbar({ title }) {
             {t('topbar.signIn')}
           </Button>
         )}
+        <NewOrderSoundToggle />
         <div ref={bellContainerRef} className="relative">
           <button
             ref={bellBtnRef}

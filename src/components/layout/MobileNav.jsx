@@ -9,6 +9,7 @@ import { getDashboardNavItems, isNavActive } from '../../navigation/dashboardNav
 import { useFeatures } from '../../hooks/useFeatures.js'
 import { ModerationNavBadge } from './ModerationNavBadge.jsx'
 import { ExternalInvoicesNavBadge } from './ExternalInvoicesNavBadge.jsx'
+import { OrdersNavBadge } from './OrdersNavBadge.jsx'
 
 export function MobileNav() {
   const [open, setOpen] = useState(false)
@@ -102,6 +103,7 @@ export function MobileNav() {
                   </span>
                   <span className="truncate leading-snug !text-black flex items-center gap-1.5">
                     {t(item.labelKey)}
+                    {item.key === 'orders' ? <OrdersNavBadge /> : null}
                     {item.key === 'moderation' ? <ModerationNavBadge /> : null}
                     {item.key === 'externalInvoices' ? <ExternalInvoicesNavBadge /> : null}
                   </span>

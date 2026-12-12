@@ -111,6 +111,17 @@
     "collapseSidebar": "Collapse sidebar",
     "expandSidebar": "Expand sidebar"
   },
+  "newOrders": {
+    "badgeTitle": "Pending, not yet handled: {{count}}",
+    "toastTitleOne": "New order {{number}}",
+    "toastTitleMany_one": "{{count}} new order",
+    "toastTitleMany_other": "{{count}} new orders",
+    "andMore": "and more on the orders page",
+    "open": "Open orders",
+    "titleFlash": "({{count}}) new order",
+    "soundOn": "New-order ring is on — click to turn it off",
+    "soundOff": "New-order ring is off — click to turn it on"
+  },
   "fcm": {
     "defaultTitle": "Notification",
     "defaultBody": "You have a new message.",
