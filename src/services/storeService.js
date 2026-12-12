@@ -236,6 +236,21 @@ export async function updateStoreContractPercent(storeId, contractPercent, feeMo
 }
 
 /**
+ * PUT /api/stores/{store_id}/pin — admin only. Pins the store at the head of the
+ * customer lists (`1` = first), or unpins it with `pinOrder: null`.
+ * @param {number | string} storeId
+ * @param {number | null} pinOrder
+ * @param {string | null} [pinnedUntil] — last day, `YYYY-MM-DD`; null = until unpinned
+ */
+export async function setStorePin(storeId, pinOrder, pinnedUntil = null) {
+  const { data } = await apiClient.put(`/api/stores/${storeId}/pin`, {
+    pin_order: pinOrder,
+    pinned_until: pinOrder == null ? null : pinnedUntil || null,
+  })
+  return data
+}
+
+/**
  * PATCH /api/stores/{store_id}/logo — multipart `logo` (binary).
  * @param {number | string} storeId
  * @param {File | Blob} logoFile

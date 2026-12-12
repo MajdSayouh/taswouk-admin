@@ -1234,7 +1234,14 @@
       "colContract": "Subscription fee",
       "colProducts": "Products",
       "productsTotal": "Products",
-      "productsTotalHint": "Products of the stores shown now, hidden ones included. Follows the search and filters."
+      "productsTotalHint": "Products of the stores shown now, hidden ones included. Follows the search and filters.",
+      "colRanking": "Order in the app",
+      "colRankingHint": "Listed as customers see it: pinned first, then most delivered orders in the last 30 days, then all delivered orders, then newest.",
+      "pinnedTag": "Pinned {{order}}",
+      "pinnedUntil": "until {{date}}",
+      "pinExpired": "Pin expired",
+      "recentOrders": "{{count}} orders in 30 days",
+      "allOrders": "{{count}} delivered in all"
     },
     "create": {
       "adminHint": "Admin: creates a store for an existing seller. Choose the seller from the dropdown.",
@@ -1400,6 +1407,26 @@
       "fixApplied": "Categories applied to {{count}} rows",
       "fixPartly": "{{applied}} rows applied; {{count}} still rejected",
       "fixErr": "Could not apply the category fix"
+    },
+    "pin": {
+      "title": "Order in the customer app",
+      "hint": "Customers see stores ordered by most ordered (delivered orders in the last 30 days), their own governorate first. Pin the store here when its merchant asks to come first: it leads every unpinned store of its governorate.",
+      "orderLabel": "Pin position",
+      "orderHint": "1 = first store, 2 = the next…",
+      "untilLabel": "Until (optional)",
+      "untilHint": "Last day of the pin. Empty = until you unpin it.",
+      "save": "Pin",
+      "update": "Save pin",
+      "unpin": "Unpin",
+      "saved": "Store pinned",
+      "removed": "Pin removed",
+      "error": "Could not save the pin",
+      "statusNone": "Not pinned — ordered by its orders.",
+      "statusPinned": "Pinned at position {{order}}.",
+      "statusPinnedUntil": "Pinned at position {{order}} through {{date}}.",
+      "statusExpired": "The pin ended on {{date}} — ordered by its orders now.",
+      "validationOrder": "Enter a number from 1 to 999",
+      "validationUntil": "That date has passed"
     },
     "deleteProducts": {
       "title": "Danger zone — delete all store products",

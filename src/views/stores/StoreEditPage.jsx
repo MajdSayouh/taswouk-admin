@@ -16,6 +16,7 @@ import { Textarea } from '../../components/ui/Textarea.jsx'
 import { LocationPickerMap } from '../../components/maps/LocationPickerMap.jsx'
 import { PriceSheetActions } from '../../components/prices/PriceSheetActions.jsx'
 import { DeleteStoreProductsCard } from '../../components/stores/DeleteStoreProductsCard.jsx'
+import { StorePinCard } from '../../components/stores/StorePinCard.jsx'
 import { parseProductCount } from '../../utils/storeProductCounts.js'
 import { isAdminRole, useAuthStore } from '../../store/authStore.js'
 import {
@@ -647,6 +648,8 @@ export function StoreEditPage({ section: sectionType = null }) {
           </div>
         </form>
       </Card>
+
+      {isAdmin ? <StorePinCard storeId={id} raw={raw} /> : null}
 
       {/* Admin-only on the backend; works for every store type, not just malls. */}
       {isAdmin ? (

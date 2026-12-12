@@ -28,6 +28,11 @@ import { parseProductCount } from '../utils/storeProductCounts.js'
  * @property {boolean} hasLocation — both coordinates set; without them the store is missing from
  *   «المتاجر القريبة» in the customer app
  * @property {number | null} allProductsCount — every product of the store (`all_products_count`), null if not sent
+ * @property {number | null} pinOrder — pinned at the head of the customer lists (1 = first); null = not pinned
+ * @property {string | null} pinnedUntil — last day of the pin (YYYY-MM-DD); null = until unpinned
+ * @property {boolean} isPinned — the pin applies today (a pin past its last day is kept but lifts nothing)
+ * @property {number | null} recentDeliveredOrders — delivered orders in the ranking window (30 days); admin list only
+ * @property {number | null} deliveredOrders — every delivered order; admin list only
  * @property {string} [createdAt]
  */
 
@@ -63,6 +68,11 @@ export function mapStoreFromApi(raw) {
       isOpenNow: true,
       hasLocation: false,
       allProductsCount: null,
+      pinOrder: null,
+      pinnedUntil: null,
+      isPinned: false,
+      recentDeliveredOrders: null,
+      deliveredOrders: null,
       createdAt: '',
     }
   }
@@ -98,6 +108,11 @@ export function mapStoreFromApi(raw) {
     isOpenNow: raw.is_open_now !== false,
     hasLocation: hasStoreLocation(raw),
     allProductsCount: parseProductCount(raw.all_products_count),
+    pinOrder: raw.pin_order == null ? null : Number(raw.pin_order),
+    pinnedUntil: raw.pinned_until ?? null,
+    isPinned: raw.is_pinned === true,
+    recentDeliveredOrders: parseProductCount(raw.recent_delivered_orders),
+    deliveredOrders: parseProductCount(raw.delivered_orders),
     createdAt: raw.created_at ?? '',
   }
 }
