@@ -7,6 +7,7 @@ import { Descriptions, Modal, Table, message } from 'antd'
 import { Button } from '../ui/Button.jsx'
 import { CategoryFixSection } from './CategoryFixSection.jsx'
 import { mergeFixReport } from '../../utils/priceSheetFix.js'
+import { exportPriceSheetWithCount } from '../../utils/priceSheetExport.js'
 
 // The backend accepts .xlsx/.xlsm only (400 otherwise), so .xls is not offered.
 const SHEET_ACCEPT =
@@ -43,11 +44,15 @@ function downloadBlob(blob, filename) {
  *     file: File,
  *     fix: { categoryMap: Record<string, number>, rows: number[] },
  *   ) => Promise<Record<string, unknown> | null | undefined>
+ *   countProducts?: () => Promise<number>
  * }} props
  *
  * `fixCategories` turns on the category fix-up in the report (store route only): rows
  * rejected for a misspelt category get a picker, and the same file is re-sent with the
  * admin's choices for those rows alone.
+ *
+ * `countProducts` turns on the empty-store notice: a store with no products exports the
+ * column names alone, which downloaded silently and read as a broken export.
  */
 export function PriceSheetActions({
   exportPrices,
@@ -55,6 +60,7 @@ export function PriceSheetActions({
   fallbackFilename,
   onImported,
   fixCategories,
+  countProducts,
 }) {
   const { t } = useTranslation('pages')
   const [exporting, setExporting] = useState(false)
@@ -70,8 +76,10 @@ export function PriceSheetActions({
   async function handleExport() {
     setExporting(true)
     try {
-      const { blob, filename } = await exportPrices()
+      const { blob, filename, empty } = await exportPriceSheetWithCount(exportPrices, countProducts)
       downloadBlob(blob, filename || fallbackFilename)
+      // The file still downloads: it is the blank template for adding products.
+      if (empty) message.warning(t('stores.prices.exportEmpty'), 10)
     } catch (e) {
       message.error(e?.message ?? t('stores.prices.exportErr'))
     } finally {
