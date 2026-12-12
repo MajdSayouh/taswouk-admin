@@ -4,6 +4,15 @@
  */
 import { apiClient } from './apiClient.js'
 import { exportPriceSheet, importPriceSheet } from './priceSheetService.js'
+import {
+  STORE_PRICING_TIMEOUT_MS,
+  buildPriceChangePayload,
+  buildStoreOfferPayload,
+  normalizeAdjustments,
+  normalizePriceChangeResult,
+  normalizeStoreOfferResult,
+  normalizeUndoResult,
+} from '../utils/storePricing.js'
 
 function isFileLike(value) {
   return (
@@ -360,4 +369,76 @@ export async function importStorePrices(storeId, file, fix) {
 export async function getPublicStore(storeId) {
   const { data } = await apiClient.get(`/api/stores/public/${storeId}`)
   return data
+}
+
+// ── The whole store at once (`products.store_pricing` on the backend) ─────────
+
+/**
+ * POST /api/stores/{store_id}/products/offer — admin or the store's seller. Puts every
+ * product of the store on one offer (percent or amount), or takes every offer off.
+ * @param {number | string} storeId
+ * @param {{ action: 'apply' | 'remove', discountType?: 'percent' | 'amount', value?: number }} input
+ */
+export async function storeOffer(storeId, input) {
+  const { data } = await apiClient.post(
+    `/api/stores/${storeId}/products/offer`,
+    buildStoreOfferPayload(input),
+    { timeout: STORE_PRICING_TIMEOUT_MS },
+  )
+  return normalizeStoreOfferResult(data)
+}
+
+/**
+ * POST /api/stores/{store_id}/prices/adjust/preview — admin; what the price change would do,
+ * computed the same way, with nothing written.
+ * @param {number | string} storeId
+ * @param {{ direction: 'increase' | 'decrease', percent: number, roundTo?: number | null }} input
+ */
+export async function previewStorePriceChange(storeId, input) {
+  const { data } = await apiClient.post(
+    `/api/stores/${storeId}/prices/adjust/preview`,
+    buildPriceChangePayload({ ...input, expectedLastAdjustmentId: null }),
+    { timeout: STORE_PRICING_TIMEOUT_MS },
+  )
+  return normalizePriceChangeResult(data)
+}
+
+/**
+ * POST /api/stores/{store_id}/prices/adjust — admin; moves every price of the store by a
+ * percent. `expectedLastAdjustmentId` (0 when none) makes a retried request a 409, not a
+ * second raise.
+ * @param {number | string} storeId
+ * @param {{ direction: 'increase' | 'decrease', percent: number, roundTo?: number | null, expectedLastAdjustmentId: number }} input
+ */
+export async function adjustStorePrices(storeId, input) {
+  const { data } = await apiClient.post(
+    `/api/stores/${storeId}/prices/adjust`,
+    buildPriceChangePayload(input),
+    { timeout: STORE_PRICING_TIMEOUT_MS },
+  )
+  return normalizePriceChangeResult(data)
+}
+
+/**
+ * GET /api/stores/{store_id}/prices/adjustments — admin; the latest price changes, newest first.
+ * @param {number | string} storeId
+ */
+export async function listStorePriceAdjustments(storeId) {
+  const { data } = await apiClient.get(`/api/stores/${storeId}/prices/adjustments`)
+  return normalizeAdjustments(data)
+}
+
+/**
+ * POST /api/stores/{store_id}/prices/adjustments/{id}/undo — admin; the latest change only.
+ * Prices edited after it keep their current value and come back in `skipped`.
+ * @param {number | string} storeId
+ * @param {number} adjustmentId
+ */
+export async function undoStorePriceChange(storeId, adjustmentId) {
+  const { data } = await apiClient.post(
+    `/api/stores/${storeId}/prices/adjustments/${adjustmentId}/undo`,
+    {},
+    { timeout: STORE_PRICING_TIMEOUT_MS },
+  )
+  return normalizeUndoResult(data)
 }
