@@ -111,6 +111,21 @@
     "collapseSidebar": "طي القائمة الجانبية",
     "expandSidebar": "فتح القائمة الجانبية"
   },
+  "newOrders": {
+    "badgeTitle": "قيد الانتظار لم يُتابَع بعد: {{count}}",
+    "toastTitleOne": "طلب جديد {{number}}",
+    "toastTitleMany_zero": "لا طلبات جديدة",
+    "toastTitleMany_one": "طلب جديد",
+    "toastTitleMany_two": "طلبان جديدان",
+    "toastTitleMany_few": "{{count}} طلبات جديدة",
+    "toastTitleMany_many": "{{count}} طلباً جديداً",
+    "toastTitleMany_other": "{{count}} طلب جديد",
+    "andMore": "وغيرها في صفحة الطلبات",
+    "open": "فتح الطلبات",
+    "titleFlash": "({{count}}) طلب جديد",
+    "soundOn": "رنين الطلبات الجديدة يعمل — اضغط لإيقافه",
+    "soundOff": "رنين الطلبات الجديدة متوقف — اضغط لتشغيله"
+  },
   "fcm": {
     "defaultTitle": "إشعار",
     "defaultBody": "لديك رسالة جديدة.",
