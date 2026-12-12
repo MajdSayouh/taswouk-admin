@@ -807,6 +807,7 @@
         "confirmDesc": "The delivery time is recorded, the customer gets their points and is notified. This cannot be undone.",
         "success": "Order delivery confirmed."
       },
+      "deliveredDirectDesc": "The order has not been out for delivery: use this when it really reached the customer without the driver confirming it in the app. The delivery time is recorded now, the customer gets their points, and the customer and the store are notified. This cannot be undone.",
       "needsDriver": "Assign a driver first so the order moves to Preparing.",
       "partial": "Not every part of the order moved. Open the details to see each store's status.",
       "error": "Could not change the order status."
