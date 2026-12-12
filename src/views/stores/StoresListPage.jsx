@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Table, Tag, Space, Alert, Spin, Select, Switch, message, Button as AntButton } from 'antd'
-import { ShopOutlined } from '@ant-design/icons'
+import { PushpinFilled, ShopOutlined } from '@ant-design/icons'
 import { useStoresViewModel } from '../../viewmodels/useStoresViewModel'
 import { DashboardTableToolbar } from '../../components/tables/DashboardTableToolbar.jsx'
 import { ColumnTextFilterDropdown } from '../../components/tables/ColumnTextFilterDropdown.jsx'
@@ -584,6 +584,46 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
       ),
       render: (_, row) => <StoreBrandSwitch row={row} mutation={setStoreBrandMutation} />,
     },
+    // Rows arrive in the customer app's order (GET /api/stores/ ranks them for an
+    // admin), so with no sorter picked the table reads top to bottom as the app does.
+    ...(isAdmin
+      ? [
+          {
+            title: <span title={t('stores.list.colRankingHint')}>{t('stores.list.colRanking')}</span>,
+            key: 'ranking',
+            align: 'left',
+            width: 170,
+            sorter: (a, b) => (a.recentDeliveredOrders ?? -1) - (b.recentDeliveredOrders ?? -1),
+            render: (_, row) => (
+              <div className="space-y-1 text-xs">
+                {row.pinOrder != null ? (
+                  <Tag
+                    color={row.isPinned ? 'orange' : 'default'}
+                    icon={<PushpinFilled />}
+                    style={{ marginInlineEnd: 0 }}
+                    title={row.isPinned ? undefined : t('stores.list.pinExpired')}
+                  >
+                    {t('stores.list.pinnedTag', { order: row.pinOrder })}
+                    {row.pinnedUntil
+                      ? ` · ${row.isPinned ? t('stores.list.pinnedUntil', { date: row.pinnedUntil }) : t('stores.list.pinExpired')}`
+                      : ''}
+                  </Tag>
+                ) : null}
+                {row.recentDeliveredOrders != null ? (
+                  <p className="tabular-nums text-slate-800">
+                    {t('stores.list.recentOrders', { count: row.recentDeliveredOrders })}
+                  </p>
+                ) : null}
+                {row.deliveredOrders != null ? (
+                  <p className="tabular-nums text-slate-500">
+                    {t('stores.list.allOrders', { count: row.deliveredOrders })}
+                  </p>
+                ) : null}
+              </div>
+            ),
+          },
+        ]
+      : []),
     {
       title: t('stores.list.colContract'),
       dataIndex: 'contractPercent',
