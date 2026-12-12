@@ -66,6 +66,21 @@ export function nextDeliveryStatus(status) {
 }
 
 /**
+ * «تم التسليم» straight from the dashboard, without passing through out for delivery: for a
+ * confirmed or preparing order (owner, 2026-12-12). Mirrors the backend's
+ * ADMIN_DIRECT_DELIVERY_FROM. Out for delivery already has it as its next step.
+ */
+const DIRECT_DELIVERY_FROM = new Set(['confirmed', 'preparing'])
+
+/**
+ * @param {string} status
+ * @returns {boolean}
+ */
+export function canDeliverDirectly(status) {
+  return DIRECT_DELIVERY_FROM.has(String(status || '').toLowerCase())
+}
+
+/**
  * Whether the order a status change answered with is really in that status. A split cart
  * answers with its least advanced part, so this is false while any live part lags behind.
  * @param {unknown} order
