@@ -307,3 +307,20 @@ export async function voidOrderDeposit(orderId, depositId, reason) {
   })
   return data
 }
+
+/**
+ * PATCH /api/orders/{order_id}/delivery-fee — admin only («قيمة التوصيل»). Writes what the
+ * customer pays for delivery on one store row (SYP, 0 or more), added to what the driver
+ * collects. Before delivery and on local stores only; 400 with an Arabic `detail` otherwise.
+ * Answers with the whole cart, like `removeOrderItems`.
+ *
+ * @param {number} orderId - the store row (`stores[].order_id`)
+ * @param {number} deliveryFee
+ * @returns {Promise<unknown>}
+ */
+export async function setOrderDeliveryFee(orderId, deliveryFee) {
+  const { data } = await apiClient.patch(`/api/orders/${orderId}/delivery-fee`, {
+    delivery_fee: Number(deliveryFee).toFixed(2),
+  })
+  return data
+}

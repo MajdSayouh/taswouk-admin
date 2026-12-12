@@ -733,6 +733,25 @@
       "success": "Added {{count}} line(s) to the order.",
       "error": "Could not add the lines."
     },
+    "deliveryFee": {
+      "label": "Delivery fee",
+      "edit": "Edit",
+      "editTo": "Edit the delivery fee: {{store}}",
+      "sum": "Total {{amount}} SYP",
+      "rowHint": "Added to what the customer owes; the driver collects it within that amount. The merchant never sees it, the delivery app shows no line for it, and it counts as delivery income automatically.",
+      "modalTitle": "Delivery fee",
+      "modalTitleStore": "Delivery fee — {{store}}",
+      "hint": "What the customer pays for delivery on this order. Set it before delivery; it is added to what the driver collects. If a deposit ends up above what is due after lowering it, the difference goes back to the customer's wallet.",
+      "amount": "Delivery fee",
+      "duePreview": "Due from the customer after this: {{amount}} SYP",
+      "zeroHint": "0 means no delivery fee.",
+      "required": "Enter the delivery fee, or 0",
+      "negative": "The delivery fee cannot be negative",
+      "precision": "At most 2 decimal places",
+      "submit": "Save",
+      "success": "Delivery fee saved: {{amount}} SYP",
+      "error": "Could not save the delivery fee."
+    },
     "deposits": {
       "title": "Deposit",
       "titleStore": "Deposit · {{store}}",
@@ -880,7 +899,7 @@
       "invoicePayStore": "Owed to the merchant (paid by the driver)",
       "invoicePayStoreHint": "The merchant's full prices, less the fee when the merchant pays it; paid by the driver at pickup. Coupons and the wallet are on Taswouk.",
       "invoiceCustomerDue": "Due from the customer (collected by the driver)",
-      "invoiceCustomerDueHint": "The order total after discounts and the wallet."
+      "invoiceCustomerDueHint": "The order total after discounts, the wallet and any deposit, with the delivery fee."
     },
     "status": {
       "pending": "Pending",
@@ -2429,7 +2448,7 @@
     "failed": "Could not save",
     "imported": "Costs recorded for {{count}} order(s)",
     "ledgerTitle": "Financial ledger",
-    "ledgerIntro": "Record delivery income and costs. An entry can cover a whole period, an order or a driver. A wrong entry is voided and stays listed.",
+    "ledgerIntro": "Record delivery income and costs. An entry can cover a whole period, an order or a driver. A wrong entry is voided and stays listed. The delivery fee written on orders counts as delivery income automatically: do not enter it here again.",
     "kind": "Type",
     "amount": "Amount",
     "date": "Date",
