@@ -4,7 +4,8 @@
 // It is also the order's e-invoice as the admin reads it (backend `orders.invoice`): each store's
 // due is what the driver pays that merchant at pickup — their full prices, less the fee when the
 // merchant pays it; coupons and the wallet are Taswouk's cost — and the order total is what the
-// driver takes from the customer.
+// driver takes from the customer. A «مبلغ إضافي» given to the merchant (owner, 2026-12-13) is part
+// of their due: the driver pays it with the rest.
 
 /**
  * @param {ReturnType<typeof import('./orderDetail.js').normalizeOrderDetail> | null | undefined} detail
@@ -24,8 +25,9 @@ export function contractBreakdown(detail) {
   if (!detail || detail.isExternal || detail.contractAmount == null) return null
 
   const feeModeOf = (value) => (value === 'merchant' ? 'merchant' : 'customer')
-  // «المستحق للتاجر»: what the driver pays this merchant.
-  const due = (gross, fee) => (gross == null ? null : gross - fee)
+  // «المستحق للتاجر»: what the driver pays this merchant, their «مبلغ إضافي» included.
+  const due = (gross, fee, adjustment) =>
+    gross == null ? null : Math.round((gross - fee + (adjustment ?? 0)) * 100) / 100
 
   // A cart: one percent per store row. A legacy mall row has none and is left out.
   const parts = (detail.parts ?? []).filter((part) => part.contractPercent != null)
@@ -36,7 +38,7 @@ export function contractBreakdown(detail) {
         percent: part.contractPercent,
         feeMode: feeModeOf(part.feeMode),
         merchantFee: part.merchantFee ?? 0,
-        storeTotal: due(part.storeSubtotal, part.merchantFee ?? 0),
+        storeTotal: due(part.storeSubtotal, part.merchantFee ?? 0, part.merchantAdjustmentAmount),
       }))
     : // A single row (`?split=true`) carries its percent on the order itself.
       [
@@ -46,7 +48,11 @@ export function contractBreakdown(detail) {
           percent: detail.contractPercent ?? 0,
           feeMode: feeModeOf(detail.feeMode),
           merchantFee: detail.merchantFee ?? 0,
-          storeTotal: due(detail.storeSubtotal ?? detail.subtotal, detail.merchantFee ?? 0),
+          storeTotal: due(
+            detail.storeSubtotal ?? detail.subtotal,
+            detail.merchantFee ?? 0,
+            detail.merchantAdjustmentAmount,
+          ),
         },
       ]
 
@@ -56,7 +62,7 @@ export function contractBreakdown(detail) {
     stores,
     storeSubtotal,
     merchantFee,
-    storeDue: storeSubtotal - merchantFee,
+    storeDue: due(storeSubtotal, merchantFee, detail.merchantAdjustmentAmount) ?? 0,
     amount: detail.contractAmount,
   }
 }

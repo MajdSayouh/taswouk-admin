@@ -324,3 +324,39 @@ export async function setOrderDeliveryFee(orderId, deliveryFee) {
   })
   return data
 }
+
+/**
+ * POST /api/orders/{order_id}/adjustments — admin only («مبلغ إضافي»). Writes one signed amount
+ * on a store row's e-invoice for what was changed with the customer's consent: `merchant` (the
+ * merchant is owed it too) or `taswouk` (the customer's alone). Before delivery and on local
+ * stores only; 400 with an Arabic `detail` otherwise (or when it takes the order below zero).
+ * Answers with the whole cart, like `removeOrderItems`.
+ *
+ * @param {number} orderId - the store row (`stores[].order_id`)
+ * @param {{ description: string, amount: number, beneficiary: 'merchant' | 'taswouk' }} values
+ * @returns {Promise<unknown>}
+ */
+export async function addOrderAdjustment(orderId, values) {
+  const { data } = await apiClient.post(`/api/orders/${orderId}/adjustments`, {
+    description: String(values.description ?? '').trim(),
+    amount: Number(values.amount).toFixed(2),
+    beneficiary: values.beneficiary,
+  })
+  return data
+}
+
+/**
+ * POST /api/orders/{order_id}/adjustments/{adjustment_id}/void — admin only. A wrong amount is
+ * voided with a reason, never deleted. Answers with the whole cart.
+ *
+ * @param {number} orderId - the store row (`stores[].order_id`)
+ * @param {number} adjustmentId
+ * @param {string} reason - required
+ * @returns {Promise<unknown>}
+ */
+export async function voidOrderAdjustment(orderId, adjustmentId, reason) {
+  const { data } = await apiClient.post(`/api/orders/${orderId}/adjustments/${adjustmentId}/void`, {
+    reason: cleanCancelReason(reason),
+  })
+  return data
+}
