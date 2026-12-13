@@ -24,6 +24,8 @@ import { isAdminRole, useAuthStore } from '../../store/authStore.js'
 import { storeSection, typesWithOwnSection } from './storeSections.js'
 import { formatPreparationRange } from './preparationRange.js'
 import { sumProductCounts } from '../../utils/storeProductCounts.js'
+import { formatRelativeTime } from '../../utils/relativeTime.js'
+import { STORE_SORTS, parseStoreSort, sortStores } from './storeSort.js'
 
 const DEFAULT_PAGE_SIZE = 10
 
@@ -187,6 +189,19 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
       { replace: true },
     )
   }
+  // «الترتيب» — admins only: a seller's own list has no order counts. In the URL like the
+  // type filter, so it survives a reload and a shared link.
+  const sort = isAdmin ? parseStoreSort(searchParams.get('sort')) : null
+  function setSort(next) {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev)
+        params.set('sort', next)
+        return params
+      },
+      { replace: true },
+    )
+  }
   const [deletingId, setDeletingId] = useState(null)
 
   const [colOwnerId, setColOwnerId] = useState('')
@@ -207,7 +222,7 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
   )
 
   const displayData = useMemo(() => {
-    return scopedStores.filter((row) => {
+    const shown = scopedStores.filter((row) => {
       if (!matchesYesNoTriState(activeFilter, row.isActive)) return false
       if (!matchesYesNoTriState(brandFilter, row.isBrand)) return false
       if (!matchesLocationFilter(locationFilter, row)) return false
@@ -267,8 +282,10 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
       }
       return true
     })
+    return sort ? sortStores(shown, sort) : shown
   }, [
     scopedStores,
+    sort,
     sectionMode,
     search,
     activeFilter,
@@ -293,6 +310,7 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
   useEffect(() => {
     setPage(1)
   }, [
+    sort,
     search,
     activeFilter,
     brandFilter,
@@ -362,6 +380,16 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
           <p className="font-medium text-slate-900">{row.name}</p>
           <p className="text-xs text-slate-500">
             #{row.id}
+            {sort === 'newest' || sort === 'updated' ? (
+              <span
+                className="ms-2 whitespace-nowrap"
+                title={new Date(sort === 'newest' ? row.createdAt : row.updatedAt).toLocaleString()}
+              >
+                {t(sort === 'newest' ? 'stores.list.addedAgo' : 'stores.list.updatedAgo', {
+                  ago: formatRelativeTime(sort === 'newest' ? row.createdAt : row.updatedAt, t),
+                })}
+              </span>
+            ) : null}
             {needsStoreLocation(row) ? (
               <span
                 className="ms-2 rounded border border-amber-200 bg-amber-50 px-1.5 py-px text-[11px] text-amber-700"
@@ -726,6 +754,19 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
             onSearchChange={setSearch}
             filterSlot={
               <>
+                {sort ? (
+                  <Select
+                    value={sort}
+                    onChange={setSort}
+                    className="min-w-[170px]"
+                    aria-label={t('stores.list.sortLabel')}
+                    title={t('stores.list.sortLabel')}
+                    options={STORE_SORTS.map((value) => ({
+                      value,
+                      label: `${t('stores.list.sortLabel')}: ${t(`stores.list.sort.${value}`)}`,
+                    }))}
+                  />
+                ) : null}
                 <Select
                   value={activeFilter}
                   onChange={setActiveFilter}

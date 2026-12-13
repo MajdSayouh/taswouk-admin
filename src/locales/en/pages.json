@@ -1261,7 +1261,15 @@
       "pinnedUntil": "until {{date}}",
       "pinExpired": "Pin expired",
       "recentOrders": "{{count}} orders in 30 days",
-      "allOrders": "{{count}} delivered in all"
+      "allOrders": "{{count}} delivered in all",
+      "sortLabel": "Sort",
+      "sort": {
+        "newest": "Newest first",
+        "popular": "Most ordered",
+        "updated": "Recently updated"
+      },
+      "addedAgo": "added: {{ago}}",
+      "updatedAgo": "updated: {{ago}}"
     },
     "create": {
       "adminHint": "Admin: creates a store for an existing seller. Choose the seller from the dropdown.",
