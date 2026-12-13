@@ -449,6 +449,43 @@ export async function uploadProductVariantImages(productId, variantId, files, op
 }
 
 /**
+ * POST /api/products/{product_id}/variants/batch — create, update and delete many variants in one
+ * transaction (all or nothing). See `buildVariantBatch` for the body.
+ * @param {number | string} productId
+ * @param {{ create: object[], update: object[], delete: number[] }} payload
+ * @returns {Promise<{ created: unknown[], variants: unknown[] }>}
+ */
+export async function saveProductVariantsBatch(productId, payload) {
+  return retryRateLimitedVariantRequest(async () => {
+    const { data } = await apiClient.post(`/api/products/${productId}/variants/batch`, payload)
+    return data
+  })
+}
+
+/**
+ * Upload the images picked for rows the batch just created. `created` is the batch response's
+ * list, in the order the rows were sent. A failed upload is reported, not thrown: the variants
+ * themselves are already saved.
+ * @param {number | string} productId
+ * @param {{ imageFiles?: File[] }[]} createRows
+ * @param {unknown[] | undefined} created
+ * @param {(err: unknown) => void} onError
+ */
+export async function uploadBatchVariantImages(productId, createRows, created, onError) {
+  const list = Array.isArray(created) ? created : []
+  for (let i = 0; i < createRows.length; i++) {
+    const files = Array.isArray(createRows[i]?.imageFiles) ? createRows[i].imageFiles : []
+    const variantId = parseVariantIdFromDto(list[i])
+    if (files.length === 0 || variantId == null) continue
+    try {
+      await uploadProductVariantImages(productId, variantId, files)
+    } catch (err) {
+      onError(err)
+    }
+  }
+}
+
+/**
  * PATCH /api/products/{product_id}/variants/{variant_id}/images/{image_id}/set-featured
  * @param {number | string} productId
  * @param {number | string} variantId

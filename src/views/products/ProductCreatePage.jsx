@@ -13,14 +13,14 @@ import { useAuthStore, isSellerRole } from '../../store/authStore.js'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { ProductEditorForm } from './ProductEditorForm.jsx'
-import { ProductVariantsInlineSection } from '../../components/products/ProductVariantsInlineSection.jsx'
+import { ProductVariantsBuilder } from '../../components/products/ProductVariantsBuilder.jsx'
 import {
   getValidVariantRowsForSave,
   getIncompleteVariantRows,
   withDefaultedVariantPrices,
   normalizeVariantRowAttributes,
   findDuplicateVariantCombo,
-  buildVariantCreatePayload,
+  buildVariantBatch,
   isVariantOfferPriceMissing,
   validateCustomAttributes,
   OPTION_ERROR_MESSAGE_KEYS,
@@ -205,27 +205,15 @@ export function ProductCreatePage() {
       }
       if (pid != null && validVariants.length > 0) {
         try {
-          for (let i = 0; i < validVariants.length; i++) {
-            const row = validVariants[i]
-            const created = await productService.createProductVariantWithInitialStatus(
-              pid,
-              buildVariantCreatePayload(row),
-              row,
-            )
-            // Variant images only attach through the dedicated per-variant endpoint, which needs
-            // the variant to already exist — upload right after create, using its returned id.
-            const files = Array.isArray(row.imageFiles) ? row.imageFiles : []
-            if (files.length > 0) {
-              const variantId = created?.id ?? created?.variant_id
-              if (variantId != null) {
-                try {
-                  await productService.uploadProductVariantImages(pid, variantId, files)
-                } catch (imgErr) {
-                  message.warning(imgErr?.message ?? t('products.variants.imageUploadWarn'))
-                }
-              }
-            }
-          }
+          // Every variant in one request, all or nothing: 75 combinations used to be 75 requests,
+          // and a dropped connection halfway left the product with half its variants.
+          const { payload, createRows } = buildVariantBatch(validVariants)
+          const result = await productService.saveProductVariantsBatch(pid, payload)
+          // Variant images only attach through the dedicated per-variant endpoint, which needs
+          // the variant to exist; `created` comes back in the order the rows were sent.
+          await productService.uploadBatchVariantImages(pid, createRows, result?.created, (err) =>
+            message.warning(err?.message ?? t('products.variants.imageUploadWarn')),
+          )
         } catch (err) {
           message.error(err?.message ?? t('products.variants.syncErr'))
           navigate(`/products/${pid}/edit`)
@@ -265,12 +253,15 @@ export function ProductCreatePage() {
             variantPricingManaged={variantPricingManaged}
             videoUploading={videoUploading}
             variantsSlot={
-              <ProductVariantsInlineSection
+              <ProductVariantsBuilder
                 variantRows={variantRows}
                 setVariantRows={setVariantRows}
-                productColors={Array.isArray(form.colors) ? form.colors : []}
-                productSizes={Array.isArray(form.sizes) ? form.sizes : []}
-                showStatusColumn
+                basePrice={form.price}
+                declaredColors={Array.isArray(form.colors) ? form.colors : []}
+                declaredSizes={Array.isArray(form.sizes) ? form.sizes : []}
+                onDeclaredOptionsChange={({ colors, sizes }) =>
+                  setForm((prev) => ({ ...prev, colors, sizes }))
+                }
               />
             }
           >
