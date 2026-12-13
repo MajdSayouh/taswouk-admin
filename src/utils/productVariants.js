@@ -159,6 +159,8 @@ export const CUSTOM_ATTRIBUTE_KEY_PATTERN = /^[\p{L}][\p{L}\p{N}_]*$/u
  * in this list, since the backend now stores non-ASCII keys directly.
  */
 export const CUSTOM_ATTRIBUTE_PRESETS = [
+  { key: 'model', ar: 'الموديل', en: 'Model' },
+  { key: 'type', ar: 'النوع', en: 'Type' },
   { key: 'weight', ar: 'الوزن', en: 'Weight' },
   { key: 'material', ar: 'الخامة', en: 'Material' },
   { key: 'fabric', ar: 'القماش', en: 'Fabric' },
@@ -169,6 +171,24 @@ export const CUSTOM_ATTRIBUTE_PRESETS = [
   { key: 'dimensions', ar: 'الأبعاد', en: 'Dimensions' },
   { key: 'brand', ar: 'العلامة التجارية', en: 'Brand' },
 ]
+
+const ARABIC_LETTER = /[\u0600-\u06FF]/
+
+/**
+ * Arabic option title sent as `key_ar` — what the customer reads above the option's choices. Left
+ * blank, the app printed «يرجى اختيار » with nothing after it.
+ * @param {string} key — the attribute key (`color`, `size`, a preset key, or a custom one)
+ * @param {string} [name] — the name the merchant typed, used when it is Arabic
+ */
+export function arabicAttributeKeyName(key, name = '') {
+  if (key === 'color') return 'اللون'
+  if (key === 'size') return 'المقاس'
+  const preset = CUSTOM_ATTRIBUTE_PRESETS.find((p) => p.key === key)
+  if (preset) return preset.ar
+  const typed = String(name ?? '').trim()
+  if (ARABIC_LETTER.test(typed)) return typed
+  return ARABIC_LETTER.test(String(key ?? '')) ? String(key) : ''
+}
 
 /** Localized label for a preset's technical `key`, or the raw key when it isn't a known preset. */
 export function labelForCustomAttributeKey(key, lang = 'ar') {
@@ -265,7 +285,9 @@ export function validateCustomAttributes(customAttributes) {
     const name = String(attr?.name ?? '').trim()
     const value = String(attr?.value ?? '').trim()
     if (!name && !value) continue
-    const resolvedKey = resolveCustomAttributeKey(name)
+    // The key the row will actually be saved under: an option made by the builder carries it
+    // explicitly, so a name with a space («نوع الحماية») is valid there.
+    const resolvedKey = customAttributeKeyForRow(attr)
     if (!resolvedKey) return 'invalidKey'
     if (!value) return 'missingValue'
     if (seen.has(resolvedKey)) return 'duplicateKey'
@@ -550,10 +572,10 @@ export function buildVariantAttributes(row) {
   const bare = isBarePlaceholderVariantRow({ color, size, customAttributes: row.customAttributes })
   const attributes = []
   if (color && !bare) {
-    attributes.push({ key: 'color', value_en: color, sort_order: 0 })
+    attributes.push({ key: 'color', key_ar: 'اللون', value_en: color, sort_order: 0 })
   }
   if (size && !bare) {
-    attributes.push({ key: 'size', value_en: size, sort_order: attributes.length })
+    attributes.push({ key: 'size', key_ar: 'المقاس', value_en: size, sort_order: attributes.length })
   }
 
   let sortOrder = attributes.length
@@ -572,6 +594,9 @@ export function buildVariantAttributes(row) {
     // wrong, not just stale).
     if (resolvedKey === attr?.storedAttributeKey && attr.storedKeyAr) {
       entry.key_ar = attr.storedKeyAr
+    } else {
+      const keyAr = arabicAttributeKeyName(resolvedKey, attr?.name)
+      if (keyAr) entry.key_ar = keyAr
     }
     if (value === String(attr?.storedValue ?? '').trim() && attr?.storedValueAr) {
       entry.value_ar = attr.storedValueAr
@@ -812,4 +837,54 @@ export function findDuplicateVariantCombo(validRows) {
     seen.add(k)
   }
   return null
+}
+
+/** What a variant row would PATCH, as text — equal before and after means nothing to save. */
+export function variantUpdateFingerprint(row) {
+  return JSON.stringify(buildVariantUpdatePayload(row))
+}
+
+/** A create entry for `POST .../variants/batch`: a variant switched off before saving starts off. */
+export function buildVariantBatchCreatePayload(row) {
+  const payload = buildVariantCreatePayload(row)
+  if (variantStatusForApiRow(row) === 'inactive') payload.status = 'inactive'
+  return payload
+}
+
+/**
+ * Everything one save changes, as a single `POST .../variants/batch` body: new rows are created,
+ * changed rows updated, and saved variants no longer in the editor deleted. The server applies it
+ * all or nothing.
+ *
+ * @param {ReturnType<typeof emptyVariantRow>[]} validRows — rows to save (see getValidVariantRowsForSave)
+ * @param {{
+ *   keptIds?: (number | string)[] — saved variants still in the editor, valid or not
+ *   serverIds?: (number | string)[] — saved variants when the editor loaded
+ *   baseline?: Map<number, string> — variantUpdateFingerprint per saved variant at load
+ * }} [options]
+ */
+export function buildVariantBatch(validRows, { keptIds = [], serverIds = [], baseline = new Map() } = {}) {
+  const createRows = validRows.filter((row) => row.variantId == null)
+  const updateRows = validRows.filter((row) => {
+    if (row.variantId == null) return false
+    if (row.hasLegacyStandardAttribute) return true
+    const before = baseline.get(Number(row.variantId))
+    return before == null || variantUpdateFingerprint(row) !== before
+  })
+  const kept = new Set(keptIds.map(Number))
+  const deleteIds = serverIds.map(Number).filter((id) => Number.isFinite(id) && !kept.has(id))
+  return {
+    createRows,
+    updateRows,
+    payload: {
+      create: createRows.map(buildVariantBatchCreatePayload),
+      update: updateRows.map((row) => ({ id: Number(row.variantId), ...buildVariantUpdatePayload(row) })),
+      delete: deleteIds,
+    },
+  }
+}
+
+/** True when a batch body has nothing in it. */
+export function isEmptyVariantBatch(payload) {
+  return !payload?.create?.length && !payload?.update?.length && !payload?.delete?.length
 }

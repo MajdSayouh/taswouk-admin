@@ -13,7 +13,7 @@ import { extraCategoryIdsFromApi } from '../../utils/productCategoryIds.js'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { ProductEditorForm } from './ProductEditorForm.jsx'
-import { ProductVariantsInlineSection } from '../../components/products/ProductVariantsInlineSection.jsx'
+import { ProductVariantsBuilder } from '../../components/products/ProductVariantsBuilder.jsx'
 import {
   normalizeVariantList,
   dedupeVariantListById,
@@ -25,11 +25,11 @@ import {
   withDefaultedVariantPrices,
   normalizeVariantRowAttributes,
   findDuplicateVariantCombo,
-  buildVariantCreatePayload,
-  buildVariantUpdatePayload,
+  buildVariantBatch,
+  isEmptyVariantBatch,
+  variantUpdateFingerprint,
   isVariantOfferPriceMissing,
   isActiveVariantRow,
-  variantStatusForApiRow,
   validateCustomAttributes,
   OPTION_ERROR_MESSAGE_KEYS,
 } from '../../utils/productVariants.js'
@@ -91,10 +91,6 @@ function findSubcategoryMatch(subcategories, categoryId, value) {
     }
   }
   return null
-}
-
-function variantUpdateFingerprint(row) {
-  return JSON.stringify(buildVariantUpdatePayload(row))
 }
 
 /** A standard variant has no customer-selectable options (including repaired legacy rows). */
@@ -324,64 +320,6 @@ export function ProductEditPage() {
     })
     return () => cancelAnimationFrame(raf)
   }, [location.hash, raw])
-
-  const commitVariantStatusToApi = useCallback(
-    async (variantId, status) => {
-      await productService.updateProductVariant(id, variantId, {
-        status: variantStatusForApiRow({ status }),
-      })
-      const numericId = Number(variantId)
-      const previous = initialVariantFingerprintsRef.current.get(numericId)
-      if (previous) {
-        const baseline = JSON.parse(previous)
-        baseline.status = variantStatusForApiRow({ status })
-        initialVariantFingerprintsRef.current.set(numericId, JSON.stringify(baseline))
-      }
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.products.detail(id),
-        refetchType: 'none',
-      })
-    },
-    [id, queryClient],
-  )
-
-  const handlePersistedVariantRemove = useCallback(
-    async (row) => {
-      if (row.variantId == null) return
-      const productNum = Number(id)
-      if (
-        row.productId != null &&
-        Number.isFinite(productNum) &&
-        Number(row.productId) !== productNum
-      ) {
-        message.error(t('products.variants.deleteErr'))
-        throw new Error('Variant does not belong to this product')
-      }
-      try {
-        await productService.deleteProductVariant(productNum, row.variantId)
-      } catch (err) {
-        const detail = String(err?.message ?? '')
-        message.error(
-          detail.includes('Cannot delete the last active variant of a product')
-            ? t('products.variants.lastActiveRequired')
-            : detail || t('products.variants.deleteErr'),
-        )
-        throw err
-      }
-      serverVariantIdsRef.current = serverVariantIdsRef.current.filter(
-        (vid) => Number(vid) !== Number(row.variantId),
-      )
-      initialVariantFingerprintsRef.current.delete(Number(row.variantId))
-      // Invalidate the exact variants/detail keys (not just the broad `products.root` prefix
-      // with refetchType 'none') so this page's own variants query — and any other mounted
-      // consumer sharing this cache entry, like the price/offer displays — actually refetches
-      // instead of continuing to serve the pre-delete list until staleTime naturally expires.
-      queryClient.invalidateQueries({ queryKey: queryKeys.products.variants(id) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.products.detail(id) })
-      message.success(t('products.variants.deleted'))
-    },
-    [id, queryClient, t],
-  )
 
   const handleRemoveVariantImage = useCallback(
     async (row, image) => {
@@ -641,58 +579,30 @@ export function ProductEditPage() {
         }
       }
 
-      const idsAtLoad = [...serverVariantIdsRef.current]
-      const rowsToCreate = validVariants.filter((row) => row.variantId == null)
-      const rowsToUpdate = validVariants.filter((row) => {
-        if (row.variantId == null) return false
-        if (row.hasLegacyStandardAttribute) return true
-        if (Array.isArray(row.imageFiles) && row.imageFiles.length > 0) return true
-        const baseline = initialVariantFingerprintsRef.current.get(Number(row.variantId))
-        return baseline == null || variantUpdateFingerprint(row) !== baseline
+      const warnImage = (imgErr) =>
+        message.warning(imgErr?.message ?? t('products.variants.imageUploadWarn'))
+      // Every variant change in one request, all or nothing (creates, edits, and the saved
+      // variants removed from the table). The server checks duplicates and the last active
+      // variant on the final result.
+      const { payload, createRows } = buildVariantBatch(validVariants, {
+        keptIds: [...remainingPersistedVariantIds],
+        serverIds: serverVariantIdsRef.current,
+        baseline: initialVariantFingerprintsRef.current,
       })
-      const rowsToUpdateActive = rowsToUpdate.filter(isActiveVariantRow)
-      const rowsToUpdateNonActive = rowsToUpdate.filter((row) => !isActiveVariantRow(row))
-
-      // Images never travel in the create/update JSON body (see buildVariantCreatePayload's
-      // note) — pending new files are uploaded through the dedicated per-variant endpoint right
-      // after the variant exists.
-      async function uploadPendingRowImages(variantId, row) {
+      if (!isEmptyVariantBatch(payload)) {
+        const result = await productService.saveProductVariantsBatch(id, payload)
+        await productService.uploadBatchVariantImages(id, createRows, result?.created, warnImage)
+      }
+      // Images never travel in the batch body: new ones on variants that already existed go up
+      // through the dedicated per-variant endpoint.
+      for (const row of validVariants) {
         const files = Array.isArray(row.imageFiles) ? row.imageFiles : []
-        if (files.length === 0 || variantId == null) return
+        if (row.variantId == null || files.length === 0) continue
         try {
-          await productService.uploadProductVariantImages(id, variantId, files)
+          await productService.uploadProductVariantImages(id, row.variantId, files)
         } catch (imgErr) {
-          message.warning(imgErr?.message ?? t('products.variants.imageUploadWarn'))
+          warnImage(imgErr)
         }
-      }
-
-      for (let i = 0; i < rowsToCreate.length; i++) {
-        const row = rowsToCreate[i]
-        const created = await productService.createProductVariantWithInitialStatus(
-          id,
-          buildVariantCreatePayload(row),
-          row,
-        )
-        await uploadPendingRowImages(created?.id ?? created?.variant_id, row)
-      }
-
-      for (let i = 0; i < rowsToUpdateActive.length; i++) {
-        const row = rowsToUpdateActive[i]
-        await productService.updateProductVariant(id, row.variantId, buildVariantUpdatePayload(row))
-        await uploadPendingRowImages(row.variantId, row)
-      }
-
-      for (let i = 0; i < idsAtLoad.length; i++) {
-        const vid = Number(idsAtLoad[i])
-        if (!remainingPersistedVariantIds.has(vid)) {
-          await productService.deleteProductVariant(Number(id), vid)
-        }
-      }
-
-      for (let i = 0; i < rowsToUpdateNonActive.length; i++) {
-        const row = rowsToUpdateNonActive[i]
-        await productService.updateProductVariant(id, row.variantId, buildVariantUpdatePayload(row))
-        await uploadPendingRowImages(row.variantId, row)
       }
 
       // Mark all product caches stale without refetching the edit page immediately before it
@@ -709,7 +619,10 @@ export function ProductEditPage() {
         message.error(t('products.edit.backendCategorySchemaError'))
       } else if (detail.includes('pricing is managed by variants')) {
         message.error(t('products.edit.variantPricingManagedByApi'))
-      } else if (detail.includes('Cannot delete the last active variant of a product')) {
+      } else if (
+        detail.includes('Cannot delete the last active variant of a product') ||
+        detail.includes('لا يمكن حذف آخر نوع نشط')
+      ) {
         message.error(t('products.variants.lastActiveRequired'))
       } else {
         message.error(detail || t('products.variants.syncErr'))
@@ -798,19 +711,18 @@ export function ProductEditPage() {
                   <Spin />
                 </div>
               ) : (
-                <ProductVariantsInlineSection
+                <ProductVariantsBuilder
                   variantRows={variantRows}
                   setVariantRows={setVariantRows}
-                  productColors={Array.isArray(form.colors) ? form.colors : []}
-                  productSizes={Array.isArray(form.sizes) ? form.sizes : []}
-                  showStatusColumn
-                  // Backend confirmed PATCH .../variants/{id} supports a full-replace of
-                  // `attributes` — color/size/custom options are editable on existing variants,
-                  // not just at creation. buildVariantUpdatePayload already sends the row's full
-                  // attribute set on every update, so no other change is needed here.
+                  basePrice={form.price}
+                  declaredColors={Array.isArray(form.colors) ? form.colors : []}
+                  declaredSizes={Array.isArray(form.sizes) ? form.sizes : []}
+                  onDeclaredOptionsChange={({ colors, sizes }) =>
+                    setForm((prev) => ({ ...prev, colors, sizes }))
+                  }
+                  // PATCH .../variants/{id} replaces `attributes` wholesale, so options stay
+                  // editable on saved variants; the batch sends each changed row's full set.
                   productId={id}
-                  onPersistedVariantRemove={handlePersistedVariantRemove}
-                  onCommitVariantStatus={commitVariantStatusToApi}
                   onRemoveVariantImage={handleRemoveVariantImage}
                 />
               )

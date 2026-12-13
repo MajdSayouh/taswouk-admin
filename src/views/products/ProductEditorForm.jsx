@@ -1,7 +1,6 @@
 // Shared create/edit product fields aligned with ProductCreateSchema / ProductUpdateSchema.
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Select, Spin, Switch, Tag } from 'antd'
+import { Select, Spin, Switch } from 'antd'
 import { DeleteOutlined, PlayCircleOutlined, UploadOutlined } from '@ant-design/icons'
 import { Input } from '../../components/ui/Input'
 import { RichTextEditor } from '../../components/ui/RichTextEditor.jsx'
@@ -23,8 +22,6 @@ export const PRODUCT_SIZE_OPTIONS = [
   })),
 ]
 
-const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i
-
 /**
  * @typedef {Object} ProductEditorFormValues
  * @property {string} storeId
@@ -34,8 +31,8 @@ const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i
  * @property {string} [subCategoryId]
  * @property {string} subCategory
  * @property {string[]} [extraCategoryIds] — categories besides the primary pair above
- * @property {string[]} sizes — selected size values
- * @property {string[]} colors — hex strings e.g. #RRGGBB
+ * @property {string[]} sizes — the product's size option values (kept in step by the variants builder)
+ * @property {string[]} colors — the product's color option values (kept in step by the variants builder)
  * @property {string} description
  * @property {string} price
  * @property {boolean} isOffer
@@ -103,9 +100,6 @@ export function ProductEditorForm({
   descriptionResetKey,
 }) {
   const { t } = useTranslation('pages')
-  // Preserve exactly what the user enters. A native color-picker selection stays a HEX value;
-  // typed customer-facing values remain unchanged as well.
-  const [colorDraft, setColorDraft] = useState('#000000')
 
   function handleChange(event) {
     const { name, value } = event.target
@@ -164,29 +158,6 @@ export function ProductEditorForm({
   })
 
   const imageFiles = Array.isArray(form.imageFiles) ? form.imageFiles : []
-
-  function addColorValue(value) {
-    const v = String(value ?? '').trim()
-    if (!v) return
-    setForm((prev) => {
-      const colors = Array.isArray(prev.colors) ? [...prev.colors] : []
-      if (colors.some((c) => String(c).trim().toLowerCase() === v.toLowerCase())) return prev
-      return { ...prev, colors: [...colors, v] }
-    })
-  }
-
-  function addColor() {
-    addColorValue(colorDraft)
-  }
-
-  function removeColor(name) {
-    setForm((prev) => ({
-      ...prev,
-      colors: (Array.isArray(prev.colors) ? prev.colors : []).filter((c) => c !== name),
-    }))
-  }
-
-  const colors = Array.isArray(form.colors) ? form.colors : []
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -313,105 +284,6 @@ export function ProductEditorForm({
         />
         <p className="text-xs text-slate-500 mt-1">{t('products.editor.extraCategoriesHint')}</p>
       </div>
-      <div className="md:col-span-2">
-        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-          {t('products.editor.sizes')}
-        </label>
-        <input
-          key={descriptionResetKey ?? 'static'}
-          type="text"
-          className="h-9 w-full max-w-xl rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7D29] focus-visible:ring-offset-2 focus-visible:ring-offset-white"
-          placeholder={t('products.editor.selectSizes')}
-          defaultValue={Array.isArray(form.sizes) ? form.sizes.join(', ') : ''}
-          onChange={(e) =>
-            setForm((prev) => ({
-              ...prev,
-              sizes: e.target.value
-                .split(',')
-                .map((s) => s.trim())
-                .filter(Boolean),
-            }))
-          }
-        />
-        <p className="text-xs text-slate-500 mt-1">{t('products.editor.sizesHint')}</p>
-      </div>
-      <div className="md:col-span-2 space-y-2">
-        <span className="block text-sm font-medium text-slate-700">{t('products.editor.colors')}</span>
-        <div className="flex flex-wrap gap-2 min-h-[32px]">
-          {colors.length === 0 ? (
-            <span className="text-sm text-slate-400">{t('products.editor.noColors')}</span>
-          ) : (
-            colors.map((name) => {
-              const swatch = HEX_COLOR_PATTERN.test(String(name).trim()) ? name : null
-              return (
-                <Tag
-                  key={name}
-                  closable
-                  onClose={() => removeColor(name)}
-                  className="!m-0 !flex !items-center gap-1.5 !rounded-md !border !border-slate-200 !px-2 !py-1 !text-xs"
-                >
-                  <span
-                    className="inline-block h-4 w-4 shrink-0 rounded-sm border border-slate-300"
-                    style={{ backgroundColor: swatch || '#e2e8f0' }}
-                    aria-hidden
-                  />
-                  {name}
-                </Tag>
-              )
-            })
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="color"
-            value={HEX_COLOR_PATTERN.test(colorDraft.trim()) ? colorDraft.trim() : '#000000'}
-            onChange={(e) => setColorDraft(e.target.value)}
-            className="h-9 w-12 cursor-pointer overflow-hidden rounded-md border border-slate-200 bg-white p-0.5 shrink-0"
-            title={t('products.editor.pickColor')}
-            aria-label={t('products.editor.pickColor')}
-          />
-          <input
-            type="text"
-            value={colorDraft}
-            onChange={(e) => setColorDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                addColor()
-              }
-            }}
-            placeholder={t('products.editor.colorValuePlaceholder')}
-            aria-label={t('products.editor.colorValue')}
-            className="h-9 w-44 rounded-md border border-slate-200 bg-white px-3 font-mono text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF7D29]"
-          />
-          <button
-            type="button"
-            onClick={addColor}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:border-[#FF7D29] hover:text-[#FF7D29] transition-colors"
-          >
-            {t('products.editor.addColor')}
-          </button>
-          <button
-            type="button"
-            onClick={() => addColorValue(t('products.editor.customColorValue'))}
-            title={t('products.editor.addCustomColorHint')}
-            className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:border-[#FF7D29] hover:text-[#FF7D29] transition-colors"
-          >
-            {t('products.editor.addCustomColor')}
-          </button>
-          <span className="text-xs text-slate-500">{t('products.editor.colorValueHint')}</span>
-        </div>
-      </div>
-
-      {variantsSlot ? (
-        <div
-          id="variants"
-          ref={variantsAnchorRef}
-          className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/90 p-4 scroll-mt-24"
-        >
-          {variantsSlot}
-        </div>
-      ) : null}
 
       <RichTextEditor
         label={t('products.editor.description')}
@@ -562,6 +434,16 @@ export function ProductEditorForm({
           </div>
         </div>
       </div>
+
+      {variantsSlot ? (
+        <div
+          id="variants"
+          ref={variantsAnchorRef}
+          className="md:col-span-2 rounded-xl border border-slate-200 bg-slate-50/90 p-4 scroll-mt-24"
+        >
+          {variantsSlot}
+        </div>
+      ) : null}
 
       <div className="md:col-span-2 flex justify-end gap-3 pt-2">{children}</div>
     </div>
