@@ -31,6 +31,8 @@ import { CancelReasonModal } from './CancelReasonModal.jsx'
 import { AddOrderItemsModal } from './AddOrderItemsModal.jsx'
 import { RecordDepositModal } from './RecordDepositModal.jsx'
 import { DeliveryFeeModal } from './DeliveryFeeModal.jsx'
+import { AddAdjustmentModal } from './AddAdjustmentModal.jsx'
+import { OrderAdjustmentsPanel } from './OrderAdjustmentsPanel.jsx'
 import { OrderDepositsPanel } from './OrderDepositsPanel.jsx'
 import { CustomerLink } from '../customers/CustomerLink.jsx'
 import { ExternalOrderTag } from './ExternalOrderTag.jsx'
@@ -42,6 +44,7 @@ import { rowsEmptiedByRemoval } from '../../utils/adminCancelReason.js'
 import { addableParts } from '../../utils/orderAddItems.js'
 import { depositParts } from '../../utils/orderDeposits.js'
 import { deliveryFeeParts, deliveryFeeSum } from '../../utils/orderDeliveryFee.js'
+import { adjustmentParts, adjustmentSum, signedMoney } from '../../utils/orderAdjustments.js'
 
 function buildMockDetailPayload(record) {
   return {
@@ -139,6 +142,9 @@ export function OrderDetailModal({
   // «قيمة التوصيل»: the store row the fee dialog is open for, kept the same way.
   const [feeTarget, setFeeTarget] = useState(/** @type {{ orderId: number, storeName: string } | null} */ (null))
   const [feeOpen, setFeeOpen] = useState(false)
+  // «مبلغ إضافي»: the store row the add dialog is open for, kept the same way.
+  const [adjustTarget, setAdjustTarget] = useState(/** @type {{ orderId: number, storeName: string } | null} */ (null))
+  const [adjustOpen, setAdjustOpen] = useState(false)
 
   const isMockPreview = Boolean(previewRecord?.isMock)
   const numericId = orderId != null ? Number(orderId) : NaN
@@ -337,6 +343,22 @@ export function OrderDetailModal({
   }
   // Read again after every refresh, so the dialog starts from the fee the server holds.
   const feeTargetPart = feeTarget != null ? feeParts.find((part) => part.orderId === feeTarget.orderId) : null
+
+  // «مبلغ إضافي» (owner, 2026-12-13): amounts on each store row's e-invoice for what was changed
+  // with the customer's consent, inside `total`; written and voided before delivery, on local
+  // stores (`canEdit`, the server's answer).
+  const adjustParts = useMemo(
+    () => (isMockPreview ? [] : adjustmentParts(detail, { isAdmin })),
+    [isMockPreview, detail, isAdmin],
+  )
+  const openAddAdjustment = (part) => {
+    setAdjustTarget({ orderId: part.orderId, storeName: part.storeName })
+    setAdjustOpen(true)
+  }
+  // Read again after every refresh, so the preview starts from what is due now.
+  const adjustTargetPart =
+    adjustTarget != null ? adjustParts.find((part) => part.orderId === adjustTarget.orderId) : null
+  const adjustTotal = adjustmentSum(adjustParts)
 
   const refreshOrders = () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
 
@@ -818,6 +840,36 @@ export function OrderDetailModal({
                 <span className="block text-xs text-slate-500">{t('orders.deliveryFee.rowHint')}</span>
               </Descriptions.Item>
             ) : null}
+            {adjustParts.length > 0 ? (
+              <Descriptions.Item label={t('orders.adjustments.label')} span={2}>
+                <span className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`font-semibold tabular-nums ${adjustTotal < 0 ? 'text-red-700' : 'text-slate-900'}`}
+                    dir="ltr"
+                  >
+                    {signedMoney(adjustTotal)} SYP
+                  </span>
+                  {adjustParts
+                    .filter((part) => part.canEdit)
+                    .map((part) => (
+                      <Button
+                        key={part.orderId}
+                        type="link"
+                        size="small"
+                        icon={<PlusOutlined />}
+                        className="!px-0"
+                        disabled={removing}
+                        onClick={() => openAddAdjustment(part)}
+                      >
+                        {adjustParts.length > 1
+                          ? t('orders.adjustments.actionTo', { store: part.storeName || t('shared.emDash') })
+                          : t('orders.adjustments.action')}
+                      </Button>
+                    ))}
+                </span>
+                <span className="block text-xs text-slate-500">{t('orders.adjustments.rowHint')}</span>
+              </Descriptions.Item>
+            ) : null}
             <Descriptions.Item label={t('orders.detail.total')} span={2}>
               <span className="font-semibold text-slate-900">{detail.total.toFixed(2)} SYP</span>
             </Descriptions.Item>
@@ -1059,6 +1111,20 @@ export function OrderDetailModal({
             />
           </div>
 
+          {adjustParts.length > 0 ? (
+            <div className="space-y-3">
+              {adjustParts.map((part) => (
+                <OrderAdjustmentsPanel
+                  key={part.orderId}
+                  part={part}
+                  showStoreName={(detail.parts?.length ?? 0) > 1}
+                  disabled={removing}
+                  onAdd={openAddAdjustment}
+                />
+              ))}
+            </div>
+          ) : null}
+
           {depositPartList.length > 0 ? (
             // Each part hides itself when it has no deposit and cannot take one now; with none
             // left, `empty:hidden` drops the wrapper too.
@@ -1153,6 +1219,14 @@ export function OrderDetailModal({
         currentFee={feeTargetPart?.fee ?? 0}
         total={feeTargetPart?.total ?? 0}
         onClose={() => setFeeOpen(false)}
+      />
+      <AddAdjustmentModal
+        key={`adjust-${adjustTarget?.orderId ?? 'none'}`}
+        open={adjustOpen}
+        orderId={adjustTarget?.orderId ?? null}
+        storeName={adjustParts.length > 1 ? adjustTarget?.storeName ?? '' : ''}
+        total={adjustTargetPart?.total ?? 0}
+        onClose={() => setAdjustOpen(false)}
       />
     </Modal>
   )

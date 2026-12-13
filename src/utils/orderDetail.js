@@ -2,6 +2,7 @@
  * Normalize order detail payloads (GET /api/orders/{id} and list rows).
  */
 import { normalizeCancellationReason } from './cancellationReason.js'
+import { normalizeAdjustments } from './orderAdjustments.js'
 import { isExternalOrderRaw } from './externalOrder.js'
 
 function firstNonEmpty(...candidates) {
@@ -85,6 +86,20 @@ function optionalNumber(value) {
   if (value == null || value === '') return null
   const n = Number(value)
   return Number.isFinite(n) ? n : null
+}
+
+/**
+ * «مبلغ إضافي» given to the merchant(s), from the invoice(s): a single row's own invoice, or the
+ * sum over a cart's parts. Null when no invoice says (a customer's view).
+ * @param {Record<string, any>} r
+ */
+function merchantAdjustmentsOf(r) {
+  const stores = Array.isArray(r.stores) ? r.stores : []
+  const parts = stores
+    .map((part) => optionalNumber(part?.invoice?.merchant_adjustments))
+    .filter((value) => value != null)
+  if (parts.length > 0) return Math.round(parts.reduce((sum, value) => sum + value * 100, 0)) / 100
+  return optionalNumber(r.invoice?.merchant_adjustments)
 }
 
 export function normalizeOrderDetail(raw) {
@@ -221,6 +236,13 @@ export function normalizeOrderDetail(raw) {
     // (a single row read with `?split=true`; a cart's parts carry their own).
     deliveryFee: optionalNumber(r.delivery_fee),
     deliveryFeeEditable: Boolean(r.delivery_fee_editable),
+    // «مبلغ إضافي» (owner, 2026-12-13): inside `total`. A single row (`?split=true`) carries its
+    // own list and switch; a cart, the sum here and each part's below. The merchant's part of it is
+    // the invoice's `merchant_adjustments` (inside «المستحق للتاجر»).
+    adjustmentAmount: optionalNumber(r.adjustment_amount),
+    merchantAdjustmentAmount: merchantAdjustmentsOf(r),
+    adjustments: normalizeAdjustments(r.adjustments),
+    adjustmentsEditable: Boolean(r.adjustments_editable),
     // Admin only («رسم الاشتراك»): the basket at store prices, the fee deducted from merchants and
     // Taswouk's take from the fee, before discounts. Null when the backend did not send them
     // (non-admin viewers, legacy mall rows).
@@ -262,6 +284,10 @@ export function normalizeOrderDetail(raw) {
       depositAmount: optionalNumber(part.deposit_amount),
       deliveryFee: optionalNumber(part.delivery_fee),
       deliveryFeeEditable: Boolean(part.delivery_fee_editable),
+      adjustmentAmount: optionalNumber(part.adjustment_amount),
+      merchantAdjustmentAmount: optionalNumber(part.invoice?.merchant_adjustments),
+      adjustments: normalizeAdjustments(part.adjustments),
+      adjustmentsEditable: Boolean(part.adjustments_editable),
       contractPercent: optionalNumber(part.contract_percent),
       contractAmount: optionalNumber(part.contract_amount),
       storeSubtotal: optionalNumber(part.store_subtotal),
