@@ -1257,7 +1257,15 @@
       "pinnedUntil": "حتى {{date}}",
       "pinExpired": "انتهى تثبيته",
       "recentOrders": "{{count}} طلب في 30 يوماً",
-      "allOrders": "{{count}} مسلّم كلياً"
+      "allOrders": "{{count}} مسلّم كلياً",
+      "sortLabel": "الترتيب",
+      "sort": {
+        "newest": "الأحدث أولاً",
+        "popular": "الأكثر طلباً",
+        "updated": "تم تعديله مؤخراً"
+      },
+      "addedAgo": "أُضيف: {{ago}}",
+      "updatedAgo": "عُدّل: {{ago}}"
     },
     "create": {
       "adminHint": "المسؤول: ينشئ متجراً لبائع موجود. اختر البائع من القائمة المنسدلة.",

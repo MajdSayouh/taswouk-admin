@@ -34,6 +34,7 @@ import { parseProductCount } from '../utils/storeProductCounts.js'
  * @property {number | null} recentDeliveredOrders — delivered orders in the ranking window (30 days); admin list only
  * @property {number | null} deliveredOrders — every delivered order; admin list only
  * @property {string} [createdAt]
+ * @property {string | null} updatedAt — the store's last change (`updated_at`); authenticated routes only
  */
 
 function parseExchangeRate(value) {
@@ -74,6 +75,7 @@ export function mapStoreFromApi(raw) {
       recentDeliveredOrders: null,
       deliveredOrders: null,
       createdAt: '',
+      updatedAt: null,
     }
   }
   const sid = raw.seller_id ?? raw.owner_id
@@ -114,5 +116,6 @@ export function mapStoreFromApi(raw) {
     recentDeliveredOrders: parseProductCount(raw.recent_delivered_orders),
     deliveredOrders: parseProductCount(raw.delivered_orders),
     createdAt: raw.created_at ?? '',
+    updatedAt: raw.updated_at ?? null,
   }
 }
