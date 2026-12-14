@@ -24,3 +24,6 @@ dist-ssr
 *.sln
 *.sw?
 dist.zip
+
+# Local before/after screenshots for PRs (attached by hand, not committed)
+screenshots/

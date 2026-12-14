@@ -12,18 +12,22 @@ import {
   CarryOutOutlined,
   CoffeeOutlined,
   ContactsOutlined,
+  CrownOutlined,
   GlobalOutlined,
   GiftOutlined,
-  IdcardOutlined,
   MedicineBoxOutlined,
   PictureOutlined,
   RiseOutlined,
+  RocketOutlined,
   SafetyCertificateOutlined,
   ShopOutlined,
   ShoppingOutlined,
+  SolutionOutlined,
   SwapOutlined,
   PhoneOutlined,
   TagOutlined,
+  TeamOutlined,
+  ThunderboltOutlined,
   UserAddOutlined,
   UserOutlined,
   UsergroupAddOutlined,
@@ -39,255 +43,88 @@ import { isAdminRole } from '../store/authStore.js'
  * @property {import('react').ComponentType<{ className?: string }>} Icon
  */
 
-/** Routes that exist in the app today (no dead links). */
-const MAIN_NAV = /** @type {NavItemDef[]} */ ([
-  {
-    key: 'dashboard',
-    to: '/home',
-    match: 'exact',
-    labelKey: 'nav.dashboard',
-    Icon: DashboardOutlined,
-  },
-  {
-    key: 'orders',
-    to: '/orders',
-    match: 'exact',
-    labelKey: 'nav.orders',
-    Icon: ShoppingOutlined,
-  },
-  {
-    key: 'drivers',
-    to: '/drivers',
-    match: 'exact',
-    labelKey: 'nav.drivers',
-    Icon: CarOutlined,
-  },
-  {
-    key: 'products',
-    to: '/products',
-    match: 'prefix',
-    labelKey: 'nav.products',
-    Icon: AppstoreOutlined,
-  },
-  {
-    key: 'categories',
-    to: '/categories',
-    match: 'prefix',
-    labelKey: 'nav.categories',
-    Icon: FolderOutlined,
-  },
-  {
-    key: 'stores',
-    to: '/stores',
-    match: 'prefix',
-    labelKey: 'nav.stores',
-    Icon: ShopOutlined,
-  },
-  {
-    key: 'coupons',
-    to: '/coupons',
-    match: 'prefix',
-    labelKey: 'nav.coupons',
-    Icon: TagOutlined,
-  },
-])
+/**
+ * @typedef {Object} NavGroupDef
+ * @property {string} key
+ * @property {string | null} labelKey — i18n key under common namespace; null = no heading
+ * @property {NavItemDef[]} items
+ */
 
-const ADMIN_ONLY_NAV = /** @type {NavItemDef[]} */ ([
+/** Every page in the menu, by key. Routes that exist in the app today (no dead links). */
+const ITEMS = /** @type {Record<string, NavItemDef>} */ ({
+  dashboard: { key: 'dashboard', to: '/home', match: 'exact', labelKey: 'nav.dashboard', Icon: DashboardOutlined },
+  orders: { key: 'orders', to: '/orders', match: 'exact', labelKey: 'nav.orders', Icon: ShoppingOutlined },
+  /** Admin-only (the API is): «تغييرات طلبات المتاجر السورية» (owner, 2026-12-03). */
+  orderChanges: { key: 'orderChanges', to: '/order-changes', match: 'exact', labelKey: 'nav.orderChanges', Icon: DiffOutlined },
+  externalInvoices: { key: 'externalInvoices', to: '/external-invoices', match: 'exact', labelKey: 'nav.externalInvoices', Icon: FileDoneOutlined },
+  drivers: { key: 'drivers', to: '/drivers', match: 'exact', labelKey: 'nav.drivers', Icon: CarOutlined },
+  /** Admin-only (the API is). */
+  liveDrivers: { key: 'liveDrivers', to: '/drivers/live', match: 'exact', labelKey: 'nav.liveDrivers', Icon: EnvironmentOutlined },
+  /** Admin-only (the API is): «جداول تسليم الطلبات» for local orders. */
+  deliveryRuns: { key: 'deliveryRuns', to: '/delivery-runs', match: 'exact', labelKey: 'nav.deliveryRuns', Icon: CarryOutOutlined },
+  products: { key: 'products', to: '/products', match: 'prefix', labelKey: 'nav.products', Icon: AppstoreOutlined },
+  moderation: { key: 'moderation', to: '/moderation', match: 'prefix', labelKey: 'nav.moderation', Icon: SafetyCertificateOutlined },
+  categories: { key: 'categories', to: '/categories', match: 'prefix', labelKey: 'nav.categories', Icon: FolderOutlined },
+  mallCategories: { key: 'mallCategories', to: '/mall-categories', match: 'prefix', labelKey: 'nav.mallCategories', Icon: FolderOutlined },
+  stores: { key: 'stores', to: '/stores', match: 'prefix', labelKey: 'nav.stores', Icon: ShopOutlined },
+  restaurants: { key: 'restaurants', to: '/restaurants', match: 'prefix', labelKey: 'nav.restaurants', Icon: CoffeeOutlined },
+  pharmacies: { key: 'pharmacies', to: '/pharmacies', match: 'prefix', labelKey: 'nav.pharmacies', Icon: MedicineBoxOutlined },
+  malls: { key: 'malls', to: '/malls', match: 'prefix', labelKey: 'nav.malls', Icon: BankOutlined },
+  externalShops: { key: 'externalShops', to: '/external-shops', match: 'prefix', labelKey: 'nav.externalShops', Icon: GlobalOutlined },
+  merchants: { key: 'merchants', to: '/merchants', match: 'exact', labelKey: 'nav.merchants', Icon: ContactsOutlined },
+  /** «إدارة البائعين»: create / edit / delete. `/users/sellers` is the read-only list by role. */
+  sellers: { key: 'sellers', to: '/sellers', match: 'prefix', labelKey: 'nav.sellers', Icon: UserAddOutlined },
+  coupons: { key: 'coupons', to: '/coupons', match: 'prefix', labelKey: 'nav.coupons', Icon: TagOutlined },
+  progressiveCoupons: { key: 'progressiveCoupons', to: '/progressive-coupons', match: 'prefix', labelKey: 'nav.progressiveCoupons', Icon: RiseOutlined },
+  banners: { key: 'banners', to: '/banners', match: 'exact', labelKey: 'nav.banners', Icon: PictureOutlined },
+  notifications: { key: 'notifications', to: '/notifications', match: 'prefix', labelKey: 'nav.notifications', Icon: BellOutlined },
+  points: { key: 'points', to: '/points', match: 'exact', labelKey: 'nav.points', Icon: GiftOutlined },
+  referrals: { key: 'referrals', to: '/referrals', match: 'exact', labelKey: 'nav.referrals', Icon: UsergroupAddOutlined },
+  usersCustomers: { key: 'usersCustomers', to: '/users/customers', match: 'prefix', labelKey: 'nav.usersCustomers', Icon: TeamOutlined },
+  usersActiveCustomers: { key: 'usersActiveCustomers', to: '/users/active-customers', match: 'exact', labelKey: 'nav.usersActiveCustomers', Icon: ThunderboltOutlined },
+  /** «حسابات البائعين»: view only. */
+  usersSellers: { key: 'usersSellers', to: '/users/sellers', match: 'exact', labelKey: 'nav.usersSellers', Icon: SolutionOutlined },
+  usersDelivery: { key: 'usersDelivery', to: '/users/delivery', match: 'exact', labelKey: 'nav.usersDelivery', Icon: RocketOutlined },
+  usersAdmins: { key: 'usersAdmins', to: '/users/admins', match: 'exact', labelKey: 'nav.usersAdmins', Icon: CrownOutlined },
+  finance: { key: 'finance', to: '/finance', match: 'exact', labelKey: 'nav.finance', Icon: AccountBookOutlined },
+  exchangeRate: { key: 'exchangeRate', to: '/exchange-rate', match: 'exact', labelKey: 'nav.exchangeRate', Icon: SwapOutlined },
+  contactChannels: { key: 'contactChannels', to: '/contact-channels', match: 'exact', labelKey: 'nav.contactChannels', Icon: PhoneOutlined },
+  profile: { key: 'profile', to: '/profile', match: 'exact', labelKey: 'nav.profile', Icon: UserOutlined },
+})
+
+/** Admin menu, by group (owner, 2026-12-14). Keys refer to ITEMS. */
+const ADMIN_GROUPS = [
+  { key: 'main', labelKey: null, items: ['dashboard'] },
   {
-    key: 'merchants',
-    to: '/merchants',
-    match: 'exact',
-    labelKey: 'nav.merchants',
-    Icon: ContactsOutlined,
+    key: 'ordersDelivery',
+    labelKey: 'nav.groups.ordersDelivery',
+    items: ['orders', 'orderChanges', 'externalInvoices', 'drivers', 'liveDrivers', 'deliveryRuns'],
+  },
+  { key: 'catalog', labelKey: 'nav.groups.catalog', items: ['products', 'moderation', 'categories', 'mallCategories'] },
+  {
+    key: 'storesPartners',
+    labelKey: 'nav.groups.storesPartners',
+    items: ['stores', 'restaurants', 'pharmacies', 'malls', 'externalShops', 'merchants', 'sellers'],
   },
   {
-    key: 'moderation',
-    to: '/moderation',
-    match: 'prefix',
-    labelKey: 'nav.moderation',
-    Icon: SafetyCertificateOutlined,
-  },
-  {
-    key: 'restaurants',
-    to: '/restaurants',
-    match: 'prefix',
-    labelKey: 'nav.restaurants',
-    Icon: CoffeeOutlined,
-  },
-  {
-    key: 'pharmacies',
-    to: '/pharmacies',
-    match: 'prefix',
-    labelKey: 'nav.pharmacies',
-    Icon: MedicineBoxOutlined,
-  },
-  {
-    key: 'progressiveCoupons',
-    to: '/progressive-coupons',
-    match: 'prefix',
-    labelKey: 'nav.progressiveCoupons',
-    Icon: RiseOutlined,
-  },
-  {
-    key: 'banners',
-    to: '/banners',
-    match: 'exact',
-    labelKey: 'nav.banners',
-    Icon: PictureOutlined,
-  },
-  {
-    key: 'points',
-    to: '/points',
-    match: 'exact',
-    labelKey: 'nav.points',
-    Icon: GiftOutlined,
-  },
-  {
-    key: 'referrals',
-    to: '/referrals',
-    match: 'exact',
-    labelKey: 'nav.referrals',
-    Icon: UsergroupAddOutlined,
-  },
-  {
-    key: 'exchangeRate',
-    to: '/exchange-rate',
-    match: 'exact',
-    labelKey: 'nav.exchangeRate',
-    Icon: SwapOutlined,
-  },
-  {
-    key: 'contactChannels',
-    to: '/contact-channels',
-    match: 'exact',
-    labelKey: 'nav.contactChannels',
-    Icon: PhoneOutlined,
+    key: 'marketing',
+    labelKey: 'nav.groups.marketing',
+    items: ['coupons', 'progressiveCoupons', 'banners', 'notifications', 'points', 'referrals'],
   },
   {
     key: 'users',
-    to: '/users',
-    match: 'prefix',
-    labelKey: 'nav.users',
-    Icon: IdcardOutlined,
-    children: [
-      {
-        key: 'usersCustomers',
-        to: '/users/customers',
-        match: 'prefix',
-        labelKey: 'nav.usersCustomers',
-      },
-      {
-        key: 'usersActiveCustomers',
-        to: '/users/active-customers',
-        match: 'exact',
-        labelKey: 'nav.usersActiveCustomers',
-      },
-      {
-        key: 'usersSellers',
-        to: '/users/sellers',
-        match: 'exact',
-        labelKey: 'nav.usersSellers',
-      },
-      {
-        key: 'usersDelivery',
-        to: '/users/delivery',
-        match: 'exact',
-        labelKey: 'nav.usersDelivery',
-      },
-      {
-        key: 'usersAdmins',
-        to: '/users/admins',
-        match: 'exact',
-        labelKey: 'nav.usersAdmins',
-      },
-    ],
+    labelKey: 'nav.groups.users',
+    items: ['usersCustomers', 'usersActiveCustomers', 'usersSellers', 'usersDelivery', 'usersAdmins'],
   },
   {
-    key: 'notifications',
-    to: '/notifications',
-    match: 'prefix',
-    labelKey: 'nav.notifications',
-    Icon: BellOutlined,
+    key: 'financeSettings',
+    labelKey: 'nav.groups.financeSettings',
+    items: ['finance', 'exchangeRate', 'contactChannels', 'profile'],
   },
-  {
-    key: 'malls',
-    to: '/malls',
-    match: 'prefix',
-    labelKey: 'nav.malls',
-    Icon: BankOutlined,
-  },
-  {
-    key: 'mallCategories',
-    to: '/mall-categories',
-    match: 'prefix',
-    labelKey: 'nav.mallCategories',
-    Icon: FolderOutlined,
-  },
-  {
-    key: 'externalShops',
-    to: '/external-shops',
-    match: 'prefix',
-    labelKey: 'nav.externalShops',
-    Icon: GlobalOutlined,
-  },
-  {
-    key: 'externalInvoices',
-    to: '/external-invoices',
-    match: 'exact',
-    labelKey: 'nav.externalInvoices',
-    Icon: FileDoneOutlined,
-  },
-  {
-    key: 'finance',
-    to: '/finance',
-    match: 'exact',
-    labelKey: 'nav.finance',
-    Icon: AccountBookOutlined,
-  },
-])
+]
 
-/** Admin-only (the API is), so it is slotted in right after "drivers" for admins. */
-const LIVE_DRIVERS_ITEM = /** @type {NavItemDef} */ ({
-  key: 'liveDrivers',
-  to: '/drivers/live',
-  match: 'exact',
-  labelKey: 'nav.liveDrivers',
-  Icon: EnvironmentOutlined,
-})
-
-/** Admin-only (the API is): «جداول تسليم الطلبات» for local orders, right after the live map. */
-const DELIVERY_RUNS_ITEM = /** @type {NavItemDef} */ ({
-  key: 'deliveryRuns',
-  to: '/delivery-runs',
-  match: 'exact',
-  labelKey: 'nav.deliveryRuns',
-  Icon: CarryOutOutlined,
-})
-
-/** Admin-only (the API is): «تغييرات طلبات المتاجر السورية», right after the orders (owner, 2026-12-03). */
-const ORDER_CHANGES_ITEM = /** @type {NavItemDef} */ ({
-  key: 'orderChanges',
-  to: '/order-changes',
-  match: 'exact',
-  labelKey: 'nav.orderChanges',
-  Icon: DiffOutlined,
-})
-
-const SELLERS_ITEM = /** @type {NavItemDef} */ ({
-  key: 'sellers',
-  to: '/sellers',
-  match: 'prefix',
-  labelKey: 'nav.sellers',
-  Icon: UserAddOutlined,
-})
-
-const PROFILE_ITEM = /** @type {NavItemDef} */ ({
-  key: 'profile',
-  to: '/profile',
-  match: 'exact',
-  labelKey: 'nav.profile',
-  Icon: UserOutlined,
-})
+/** Sellers have a short menu: one group, no heading. */
+const SELLER_ITEMS = ['dashboard', 'orders', 'drivers', 'products', 'categories', 'stores', 'coupons', 'profile']
 
 /**
  * Mall categories stay in the categories page after cut-over; the mall list
@@ -295,24 +132,34 @@ const PROFILE_ITEM = /** @type {NavItemDef} */ ({
  */
 const LEGACY_MALL_NAV_KEYS = new Set(['mallCategories'])
 
+/** Groups that start open on a first visit, besides the one holding the current page. */
+export const DEFAULT_OPEN_NAV_GROUPS = new Set(['ordersDelivery'])
+
 /**
+ * @param {{ role?: string } | null | undefined} user
+ * @param {{ mallCutover?: boolean }} [options] — from GET /api/features
+ * @returns {NavGroupDef[]}
+ */
+export function getDashboardNavGroups(user, options = {}) {
+  if (user && isAdminRole(user.role)) {
+    const hidden = options.mallCutover ? LEGACY_MALL_NAV_KEYS : new Set()
+    return ADMIN_GROUPS.map((group) => ({
+      key: group.key,
+      labelKey: group.labelKey,
+      items: group.items.filter((key) => !hidden.has(key)).map((key) => ITEMS[key]),
+    })).filter((group) => group.items.length > 0)
+  }
+  return [{ key: 'main', labelKey: null, items: SELLER_ITEMS.map((key) => ITEMS[key]) }]
+}
+
+/**
+ * The same menu as one flat list (group order).
  * @param {{ role?: string } | null | undefined} user
  * @param {{ mallCutover?: boolean }} [options] — from GET /api/features
  * @returns {NavItemDef[]}
  */
 export function getDashboardNavItems(user, options = {}) {
-  if (user && isAdminRole(user.role)) {
-    const adminNav = options.mallCutover
-      ? ADMIN_ONLY_NAV.filter((item) => !LEGACY_MALL_NAV_KEYS.has(item.key))
-      : ADMIN_ONLY_NAV
-    const mainNav = MAIN_NAV.flatMap((item) => {
-      if (item.key === 'orders') return [item, ORDER_CHANGES_ITEM]
-      if (item.key === 'drivers') return [item, LIVE_DRIVERS_ITEM, DELIVERY_RUNS_ITEM]
-      return [item]
-    })
-    return [...mainNav, ...adminNav, SELLERS_ITEM, PROFILE_ITEM]
-  }
-  return [...MAIN_NAV, PROFILE_ITEM]
+  return getDashboardNavGroups(user, options).flatMap((group) => group.items)
 }
 
 /**
@@ -325,4 +172,93 @@ export function isNavActive(pathname, to, match) {
     return pathname === to || pathname.startsWith(`${to}/`)
   }
   return pathname === to
+}
+
+/**
+ * Key of the group holding the current page, or null.
+ * @param {NavGroupDef[]} groups
+ * @param {string} pathname
+ */
+export function findActiveGroupKey(groups, pathname) {
+  const group = groups.find((g) => g.items.some((item) => isNavActive(pathname, item.to, item.match)))
+  return group ? group.key : null
+}
+
+/**
+ * Sum of the badge counts of a group's items (shown on a folded group's heading).
+ * @param {NavGroupDef} group
+ * @param {Record<string, number>} counts — by item key
+ */
+export function groupBadgeCount(group, counts) {
+  return group.items.reduce((sum, item) => {
+    const n = Number(counts[item.key])
+    return Number.isFinite(n) && n > 0 ? sum + n : sum
+  }, 0)
+}
+
+/**
+ * Lower-cases and folds the Arabic spellings people mix up, so «اداره» finds «إدارة».
+ * @param {unknown} text
+ */
+export function normalizeNavSearch(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[ً-ٰٟـ]/g, '') // tashkeel and tatweel
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** «الطلبات» → «طلبات», so «طلب» and «الطلب» both rank «الطلبات» first. */
+const withoutArticle = (text) => (text.startsWith('ال') && text.length > 3 ? text.slice(2) : text)
+
+/**
+ * @param {string[]} labels — normalized
+ * @param {string[]} tokens — normalized query words
+ * @returns {number} -1 = no match, 0 = a name starts with the query, 1 = matches elsewhere
+ */
+function matchRank(labels, tokens) {
+  const all = labels.join(' ')
+  if (!tokens.every((token) => all.includes(token))) return -1
+  const query = withoutArticle(tokens.join(' '))
+  return labels.some((label) => withoutArticle(label).startsWith(query)) ? 0 : 1
+}
+
+/**
+ * Pages whose name matches the query, best first, then in menu order.
+ * An empty query returns every page in menu order.
+ * @param {NavGroupDef[]} groups
+ * @param {string} query
+ * @param {(labelKey: string) => string[]} labelsFor — the page's name in every language
+ * @returns {{ item: NavItemDef, group: NavGroupDef }[]}
+ */
+export function searchNavItems(groups, query, labelsFor) {
+  const tokens = normalizeNavSearch(query).split(' ').filter(Boolean)
+  const rows = groups.flatMap((group) => group.items.map((item) => ({ item, group })))
+  if (tokens.length === 0) return rows
+  return rows
+    .map((row, index) => ({
+      row,
+      index,
+      rank: matchRank(labelsFor(row.item.labelKey).map(normalizeNavSearch), tokens),
+    }))
+    .filter((r) => r.rank >= 0)
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((r) => r.row)
+}
+
+/**
+ * The menu cut down to the pages matching the query, groups kept in order, empty ones dropped.
+ * @param {NavGroupDef[]} groups
+ * @param {string} query
+ * @param {(labelKey: string) => string[]} labelsFor
+ * @returns {NavGroupDef[]}
+ */
+export function filterNavGroups(groups, query, labelsFor) {
+  const matching = new Set(searchNavItems(groups, query, labelsFor).map((r) => r.item.key))
+  return groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => matching.has(item.key)) }))
+    .filter((group) => group.items.length > 0)
 }
