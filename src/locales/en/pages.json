@@ -370,7 +370,8 @@
         "link": "Link",
         "linkPrompt": "URL",
         "clear": "Clear formatting"
-      }
+      },
+      "storeRequired": "Choose the store."
     },
     "images": {
       "label": "Images",
@@ -388,7 +389,8 @@
       "removeNewAria": "Remove image",
       "removeSavedAria": "Remove saved image",
       "add": "Add",
-      "setting": "Setting…"
+      "setting": "Setting…",
+      "mainImage": "Main picture"
     },
     "variants": {
       "cardTitle": "Variants & pricing",
@@ -654,7 +656,38 @@
       "saveNote": "Status (on / stopped) is saved at once. Price, stock, images and other edits are saved with «Save» at the bottom of the page.",
       "addOneVariant": "Add one variant",
       "statusStopped": "Saved: stopped ({{count}})",
-      "statusStarted": "Saved: on ({{count}})"
+      "statusStarted": "Saved: on ({{count}})",
+      "selectRowsHint": "Select rows in the table to set their price, offer, stock or status at once."
+    },
+    "form": {
+      "sections": {
+        "basic": "Basic information",
+        "category": "Category",
+        "pricing": "Price & offer",
+        "media": "Pictures & video",
+        "variants": "Variants"
+      },
+      "status": {
+        "ok": "Complete",
+        "missing": "Required fields",
+        "warning": "Needs a look",
+        "optional": "Optional"
+      },
+      "indexLabel": "Form sections",
+      "required": "Required",
+      "categoryPath": "Path",
+      "discountTitle": "Discount",
+      "offerNotLower": "The offer price must be lower than the price.",
+      "preview": "Product card preview",
+      "previewName": "Product name",
+      "fixRequired": "Please fill in the required fields.",
+      "saveAndAddAnother": "Save and add another"
+    },
+    "leave": {
+      "title": "You have unsaved changes",
+      "content": "If you leave now, the changes you have not saved will be lost.",
+      "leave": "Leave without saving",
+      "stay": "Stay"
     }
   },
   "moderation": {

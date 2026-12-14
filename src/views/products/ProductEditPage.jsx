@@ -10,8 +10,16 @@ import { queryKeys } from '../../query/queryKeys.js'
 import { useCategoriesViewModel } from '../../viewmodels/useCategoriesViewModel.js'
 import { buildProductUpdatePayload } from '../../utils/productWritePayload.js'
 import { extraCategoryIdsFromApi } from '../../utils/productCategoryIds.js'
-import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
+import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard.js'
+import {
+  firstErrorField,
+  focusProductField,
+  productFormErrors,
+  productSectionStatuses,
+  scrollToProductSection,
+  variantRowsChangedBeyondStatus,
+} from './productFormSections.js'
 import { ProductEditorForm } from './ProductEditorForm.jsx'
 import { ProductVariantsBuilder } from '../../components/products/ProductVariantsBuilder.jsx'
 import {
@@ -345,6 +353,21 @@ export function ProductEditPage() {
 
   const existingImages = useMemo(() => mapExistingImages(raw?.images), [raw?.images])
 
+  // Unsaved changes: only what the user does counts (onUserEdit, the builder's rows), never loading
+  // the product, resolving its category or a background refetch — see the hydration effects below.
+  const { markDirty, markClean } = useUnsavedChangesGuard()
+  const setVariantRowsByUser = useCallback(
+    (update) =>
+      setVariantRows((prev) => {
+        const next = typeof update === 'function' ? update(prev) : update
+        // Switching a saved variant on/off is saved at once (handleCommitVariantStatus).
+        if (variantRowsChangedBeyondStatus(prev, next)) markDirty()
+        return next
+      }),
+    [markDirty],
+  )
+  const [showErrors, setShowErrors] = useState(false)
+
   async function handleRemoveExistingImage(imageId) {
     setRemovingImageIds((prev) => [...prev, imageId])
     try {
@@ -491,6 +514,13 @@ export function ProductEditPage() {
   async function handleSubmit(event) {
     event.preventDefault()
     if (submitInFlightRef.current) return
+    const missing = firstErrorField(productFormErrors(form, { mode: 'edit' }))
+    if (missing) {
+      setShowErrors(true)
+      message.error(t('products.form.fixRequired'))
+      focusProductField(missing)
+      return
+    }
     // Refuse to save while the existing variants haven't successfully loaded — without them in
     // `variantRows`, the create/delete diffing below treats the product as having zero variants
     // and would recreate every color/size combo instead of updating the real ones. See the
@@ -515,6 +545,7 @@ export function ProductEditPage() {
     const incompleteVariants = getIncompleteVariantRows(defaultedVariantRows)
     if (incompleteVariants.length > 0) {
       message.error(t('products.variants.priceRequiredForRow'))
+      scrollToProductSection('variants')
       return
     }
     const validVariants = getValidVariantRowsForSave(defaultedVariantRows)
@@ -526,10 +557,12 @@ export function ProductEditPage() {
       validVariants.some((row) => row.variantId == null && isActiveVariantRow(row))
     if (findDuplicateVariantCombo(validVariants)) {
       message.error(t('products.variants.duplicateCombo'))
+      scrollToProductSection('variants')
       return
     }
     if (validVariants.some(isVariantOfferPriceMissing)) {
       message.error(t('products.variants.offerPriceRequired'))
+      scrollToProductSection('variants')
       return
     }
     const optionsError = validVariants
@@ -537,10 +570,12 @@ export function ProductEditPage() {
       .find(Boolean)
     if (optionsError) {
       message.error(t(OPTION_ERROR_MESSAGE_KEYS[optionsError]))
+      scrollToProductSection('variants')
       return
     }
     if (validVariants.length > 0 && !hasActiveVariantAfterSave) {
       message.error(t('products.variants.lastActiveRequired'))
+      scrollToProductSection('variants')
       return
     }
 
@@ -626,6 +661,7 @@ export function ProductEditPage() {
         refetchType: 'none',
       })
       await queryClient.invalidateQueries({ queryKey: queryKeys.moderationQueue.root })
+      markClean()
       navigate(productsReturnTo, { state: location.state })
     } catch (err) {
       const detail = String(err?.message ?? '')
@@ -667,6 +703,18 @@ export function ProductEditPage() {
     )
   }
 
+  const errors = productFormErrors(form, { mode: 'edit' })
+  const statuses = productSectionStatuses({
+    form,
+    mode: 'edit',
+    imageCount: existingImages.length + (Array.isArray(form.imageFiles) ? form.imageFiles.length : 0),
+    variantCount: variantRows.length,
+    variantsIncomplete:
+      getIncompleteVariantRows(
+        withDefaultedVariantPrices(normalizeVariantRowAttributes(variantRows, form.sizes), form.price),
+      ).length > 0,
+  })
+
   return (
     <div className="space-y-6">
       {storesError ? <Alert type="warning" title={storesError} showIcon className="mb-2" /> : null}
@@ -675,14 +723,17 @@ export function ProductEditPage() {
         <Alert type="info" title={t('products.edit.pendingEditNotice')} showIcon />
       ) : null}
 
-      <Card title={t('products.edit.title', { id })}>
-        <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} noValidate>
           <ProductEditorForm
             stores={stores}
             storesLoading={storesLoading}
             storeSelectLocked
             form={form}
             setForm={setForm}
+            onUserEdit={markDirty}
+            errors={showErrors ? errors : {}}
+            statuses={statuses}
+            indexHeading={t('products.edit.title', { id })}
             categories={pickerCategories}
             subcategories={pickerSubcategories}
             categoriesLoading={categoriesLoading}
@@ -727,13 +778,14 @@ export function ProductEditPage() {
               ) : (
                 <ProductVariantsBuilder
                   variantRows={variantRows}
-                  setVariantRows={setVariantRows}
+                  setVariantRows={setVariantRowsByUser}
                   basePrice={form.price}
                   declaredColors={Array.isArray(form.colors) ? form.colors : []}
                   declaredSizes={Array.isArray(form.sizes) ? form.sizes : []}
-                  onDeclaredOptionsChange={({ colors, sizes }) =>
+                  onDeclaredOptionsChange={({ colors, sizes }) => {
                     setForm((prev) => ({ ...prev, colors, sizes }))
-                  }
+                    markDirty()
+                  }}
                   // PATCH .../variants/{id} replaces `attributes` wholesale, so options stay
                   // editable on saved variants; the batch sends each changed row's full set.
                   productId={id}
@@ -743,7 +795,14 @@ export function ProductEditPage() {
               )
             }
           >
-            <Button type="button" variant="ghost" as={Link} to={productsReturnTo} state={location.state}>
+            <Button
+              type="button"
+              variant="ghost"
+              as={Link}
+              to={productsReturnTo}
+              state={location.state}
+              className="me-auto"
+            >
               {t('products.edit.cancel')}
             </Button>
             <Button
@@ -755,8 +814,7 @@ export function ProductEditPage() {
               {productSaving || videoUploading ? t('products.edit.saving') : t('products.edit.submit')}
             </Button>
           </ProductEditorForm>
-        </form>
-      </Card>
+      </form>
     </div>
   )
 }

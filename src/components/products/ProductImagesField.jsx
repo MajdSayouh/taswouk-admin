@@ -203,6 +203,13 @@ export function ProductImagesField({
               className="object-cover block w-full h-full [&_.ant-image-img]:object-cover"
               preview
             />
+            {/* A new product's only picture is sent as its cover (featured_index 0); with several
+                the server picks, so nothing is promised then. Saved products mark theirs above. */}
+            {!productId && previewPairs.length === 1 ? (
+              <span className="pointer-events-none absolute bottom-1 inset-x-1 rounded bg-[#FF7D29] py-0.5 text-center text-[10px] font-medium text-white">
+                {t('products.images.mainImage')}
+              </span>
+            ) : null}
             {!disabled ? (
               <button
                 type="button"
