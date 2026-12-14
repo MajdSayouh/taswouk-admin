@@ -105,9 +105,11 @@ function I18nAntShell({ children }) {
     }
   }, [i18nInstance])
 
-  const locale = String(lng || 'ar').startsWith('ar') ? arEG : enUS
+  const isAr = String(lng || 'ar').startsWith('ar')
+  const locale = isAr ? arEG : enUS
   return (
-    <ConfigProvider locale={locale} theme={antTheme}>
+    // `direction` mirrors Ant Design components (Drawer, Modal, Select, Table, Tooltip…) with the page.
+    <ConfigProvider locale={locale} theme={antTheme} direction={isAr ? 'rtl' : 'ltr'}>
       <App message={{ top: 72, duration: 6, maxCount: 5 }} notification={{ placement: 'topRight', top: 72, duration: 6 }}>
         <DashboardFcmNotificationBridge />
         <UiStoreProvider>{children}</UiStoreProvider>
