@@ -614,6 +614,7 @@
       "bulkApplied": "{{count}} variants updated",
       "bulkOfferInvalid": "The offer price must be below the price of every selected variant.",
       "col": {
+        "variant": "Variant",
         "price": "Price",
         "offer": "Offer price",
         "stock": "Stock",
@@ -638,7 +639,22 @@
         "lastOption": "This product's variants need at least one option. To delete variants, select them in the table and delete.",
         "duplicateValue": "This value is already in the option.",
         "emptyValue": "A value can't be empty."
-      }
+      },
+      "noName": "No options yet",
+      "stoppedTag": "Stopped",
+      "openImages": "Images and details",
+      "removeRowConfirm": "Delete this variant?",
+      "removeOnSave": "It is removed from the store when you press «Save».",
+      "activeSavesNow": "Turning a variant on or off is saved at once",
+      "view": {
+        "cards": "Cards",
+        "table": "Table"
+      },
+      "searchPh": "Search: variant name, color, number or SKU",
+      "saveNote": "Status (on / stopped) is saved at once. Price, stock, images and other edits are saved with «Save» at the bottom of the page.",
+      "addOneVariant": "Add one variant",
+      "statusStopped": "Saved: stopped ({{count}})",
+      "statusStarted": "Saved: on ({{count}})"
     }
   },
   "moderation": {
@@ -854,6 +870,18 @@
       "submit": "Save",
       "success": "Delivery fee saved: {{amount}} SYP",
       "error": "Could not save the delivery fee."
+    },
+    "customerNote": {
+      "label": "Customer notes",
+      "none": "The customer left no note on this order.",
+      "instructionLabel": "If an item is missing",
+      "instruction": {
+        "cancel_item_and_proceed": "Cancel the item and carry on",
+        "replace_with_similar": "Replace it with a similar one",
+        "contact_me": "Call me"
+      },
+      "itemsLabel": "On items",
+      "itemNote": "Customer note: {{note}}"
     },
     "adjustments": {
       "label": "Extra amount",

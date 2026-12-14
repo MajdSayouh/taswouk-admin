@@ -504,3 +504,108 @@ export function sortRowsByOptions(rows, groups) {
   })
   return ranked.map((item) => item.row)
 }
+
+// ── Telling variants apart ───────────────────────────────────────────────────
+//
+// Staff open a product to find one variant (to stop it, change its stock …). A row reading
+// "#70A8AC / 2" is not findable: the color's name, the variant's number and its picture are.
+
+/**
+ * Readable names of the colors on these rows, by color value (lower case): the name the server
+ * stored next to each color code. A color added in this session has none until it is saved.
+ * @param {any[]} rows
+ * @returns {Map<string, string>}
+ */
+export function colorNameMap(rows) {
+  const names = new Map()
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const name = String(row?.colorName ?? '').trim()
+    if (!name) continue
+    for (const value of [row?.storedColor, row?.canonicalColor, row?.color]) {
+      const key = String(value ?? '').trim().toLowerCase()
+      if (key && !names.has(key)) names.set(key, name)
+    }
+  }
+  return names
+}
+
+/** A color as people read it: its stored name, else the value itself. */
+export function colorLabel(value, names) {
+  const text = String(value ?? '').trim()
+  return names?.get(text.toLowerCase()) ?? text
+}
+
+/**
+ * The variant's option values in order (color, size, then the other options), as people read them.
+ * @param {any} row @param {Map<string, string>} [names]
+ * @returns {string[]}
+ */
+export function rowDisplayParts(row, names) {
+  const parts = []
+  const color = String(row?.color ?? '').trim()
+  if (color) parts.push(colorLabel(color, names))
+  const size = String(row?.size ?? '').trim()
+  if (size) parts.push(size)
+  for (const attr of Array.isArray(row?.customAttributes) ? row.customAttributes : []) {
+    const value = String(attr?.value ?? '').trim()
+    if (value) parts.push(value)
+  }
+  return parts
+}
+
+/** "أزرق مخضر / 2" — empty when the row has no option value yet. */
+export function rowDisplayName(row, names) {
+  return rowDisplayParts(row, names).join(' / ')
+}
+
+function normalizeSearch(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[ً-ْ]/g, '')
+}
+
+/**
+ * Rows matching what was typed in the search box: every word must appear in the variant's name,
+ * color code, number (with or without «#») or SKU. Arabic letter forms (أ/ا, ة/ه, ى/ي) match each
+ * other, so «ازرق» finds «أزرق».
+ * @param {any[]} rows @param {string} query @param {Map<string, string>} [names]
+ */
+export function filterRowsByQuery(rows, query, names) {
+  const words = normalizeSearch(query).split(/\s+/).filter(Boolean)
+  if (words.length === 0) return rows
+  return rows.filter((row) => {
+    const id = row?.variantId != null ? String(row.variantId) : ''
+    const haystack = normalizeSearch(
+      [rowDisplayName(row, names), row?.color, row?.sku, id ? `#${id}` : ''].join(' '),
+    )
+    return words.every((word) => haystack.includes(word))
+  })
+}
+
+/**
+ * The option groups after rows were edited one by one (the cards view): a value or an option a
+ * row now carries is added, nothing is removed — a value no row uses yet stays offered.
+ * @param {OptionGroup[]} groups @param {any[]} rows @param {string} [lang]
+ * @returns {{ groups: OptionGroup[], changed: boolean }}
+ */
+export function syncGroupsWithRows(groups, rows, lang = 'ar') {
+  const next = (Array.isArray(groups) ? groups : []).map((g) => ({ ...g, values: [...g.values] }))
+  let changed = false
+  for (const derived of optionGroupsFromRows(rows, { lang })) {
+    const group = next.find((g) => g.key === derived.key)
+    if (!group) {
+      next.push(derived)
+      changed = true
+      continue
+    }
+    for (const value of derived.values) {
+      if (includesText(group.values, value)) continue
+      group.values.push(value)
+      changed = true
+    }
+  }
+  return { groups: changed ? next : groups, changed }
+}

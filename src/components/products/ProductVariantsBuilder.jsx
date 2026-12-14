@@ -8,24 +8,29 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
+  Segmented,
   Select,
   Switch,
   Table,
-  Tag,
   Tooltip,
   message,
 } from 'antd'
 import {
+  AppstoreOutlined,
   CheckOutlined,
   CloseOutlined,
   DeleteOutlined,
   EditOutlined,
   PictureOutlined,
   PlusOutlined,
+  SearchOutlined,
+  TableOutlined,
 } from '@ant-design/icons'
 import { Button } from '../ui/Button.jsx'
+import { ProductVariantCards } from './ProductVariantCards.jsx'
+import { VariantIdentity } from './VariantIdentity.jsx'
 import { VariantRowImagesField } from './VariantRowImagesField.jsx'
-import { variantIdentityKey } from '../../utils/productVariants.js'
+import { emptyVariantRow, isActiveVariantRow, variantIdentityKey } from '../../utils/productVariants.js'
 import {
   MAX_GENERATED_VARIANTS,
   MAX_OPTION_GROUPS,
@@ -34,9 +39,12 @@ import {
   addOptionGroup,
   addOptionValues,
   applyBulkChange,
+  colorLabel,
+  colorNameMap,
   combinationCount,
   declaredOptionsFromGroups,
   filterRowsByOptions,
+  filterRowsByQuery,
   isOfferNotBelowPrice,
   missingCombinations,
   optionGroupsFromRows,
@@ -50,8 +58,30 @@ import {
   rowsWithOptionValue,
   sortRowsByOptions,
   splitOptionValues,
+  syncGroupsWithRows,
   withRowOptionValue,
 } from '../../utils/variantBuilder.js'
+
+// Which layout this browser last used for the variants: the cards (the editor's original layout)
+// or the table. A per-viewer convenience only, so a blocked storage just means the default.
+const VIEW_STORAGE_KEY = 'taswouk.productVariants.view'
+
+function readStoredView() {
+  try {
+    const stored = window.localStorage.getItem(VIEW_STORAGE_KEY)
+    return stored === 'table' || stored === 'cards' ? stored : 'cards'
+  } catch {
+    return 'cards'
+  }
+}
+
+function storeView(view) {
+  try {
+    window.localStorage.setItem(VIEW_STORAGE_KEY, view)
+  } catch {
+    // Private window or blocked site data: the choice just isn't remembered.
+  }
+}
 
 const HEX = /^#[0-9a-f]{6}$/i
 const SEPARATORS = /[,،;؛\t\r\n]/
@@ -83,6 +113,9 @@ function numberOrNull(value) {
  *   onDeclaredOptionsChange?: (declared: { colors: string[], sizes: string[] }) => void
  *   productId?: string | number | null
  *   onRemoveVariantImage?: (row: any, image: { id: string | number, path: string }) => Promise<void>
+ *   onCommitStatus?: (rows: any[], status: 'active' | 'inactive') => Promise<void> — saves a status
+ *     change on saved variants at once (edit page), as the editor always did; without it the change
+ *     waits for «حفظ» like every other field
  * }} props
  */
 export function ProductVariantsBuilder({
@@ -94,6 +127,7 @@ export function ProductVariantsBuilder({
   onDeclaredOptionsChange,
   productId = null,
   onRemoveVariantImage,
+  onCommitStatus,
 }) {
   const { t, i18n } = useTranslation('pages')
   const lang = String(i18n.resolvedLanguage || i18n.language || 'ar').startsWith('ar') ? 'ar' : 'en'
@@ -119,6 +153,10 @@ export function ProductVariantsBuilder({
   const [bulkStock, setBulkStock] = useState(/** @type {number | null} */ (null))
   const [removingImageId, setRemovingImageId] = useState(/** @type {string | number | null} */ (null))
   const [focusGroupId, setFocusGroupId] = useState(/** @type {string | null} */ (null))
+  const [view, setView] = useState(readStoredView)
+  const [query, setQuery] = useState('')
+  const [expandedKeys, setExpandedKeys] = useState(/** @type {string[]} */ ([]))
+  const [statusSavingKeys, setStatusSavingKeys] = useState(() => new Set())
   const bulkImageInput = useRef(/** @type {HTMLInputElement | null} */ (null))
 
   const defaults = { price: basePrice, stock: defaultStock }
@@ -310,6 +348,94 @@ export function ProductVariantsBuilder({
     })
   }
 
+  /**
+   * Turn variants on or off. On saved variants this is saved at once (when the page allows it),
+   * the way staff always stopped a sold-out variant: open, switch off, done — no «حفظ» to forget.
+   * @param {string[]} keys @param {'active' | 'inactive'} status
+   */
+  async function changeStatus(keys, status) {
+    const wanted = new Set(keys)
+    // «تفعيل» brings back only what was switched off: a variant at 0 stock stays «نفد».
+    const targets = rows.filter(
+      (row) =>
+        wanted.has(row.key) &&
+        !statusSavingKeys.has(row.key) &&
+        (status === 'inactive' ? row.status !== 'inactive' : row.status === 'inactive'),
+    )
+    if (targets.length === 0) return
+    const changing = new Set(targets.map((row) => row.key))
+    const after = rows.map((row) => (changing.has(row.key) ? { ...row, status } : row))
+    if (status === 'inactive' && rows.some(isActiveVariantRow) && !after.some(isActiveVariantRow)) {
+      message.error(t('products.variants.lastActiveRequired'))
+      return
+    }
+    const previous = new Map(targets.map((row) => [row.key, row.status]))
+    setVariantRows((prev) => prev.map((row) => (changing.has(row.key) ? { ...row, status } : row)))
+
+    const saved = targets.filter((row) => row.variantId != null)
+    if (!onCommitStatus || saved.length === 0) {
+      if (keys.length > 1) message.success(t('products.builder.bulkApplied', { count: targets.length }))
+      return
+    }
+    const savingKeys = saved.map((row) => row.key)
+    setStatusSavingKeys((prev) => new Set([...prev, ...savingKeys]))
+    try {
+      await onCommitStatus(saved, status)
+      message.success(
+        t(status === 'inactive' ? 'products.builder.statusStopped' : 'products.builder.statusStarted', {
+          count: saved.length,
+        }),
+      )
+    } catch (err) {
+      setVariantRows((prev) =>
+        prev.map((row) => (previous.has(row.key) && row.variantId != null ? { ...row, status: previous.get(row.key) } : row)),
+      )
+      message.error(err?.message || t('products.variants.updateErr'))
+    } finally {
+      setStatusSavingKeys((prev) => {
+        const next = new Set(prev)
+        for (const key of savingKeys) next.delete(key)
+        return next
+      })
+    }
+  }
+
+  /**
+   * Fold values typed straight into a card (a new color, size or option) into the options above,
+   * so the table, the filters and the product's colors/sizes know them. `change` is the edit that
+   * fired it when that edit is not on the rows yet (picking from a list).
+   * @param {{ key: string, patch: Record<string, unknown> }} [change]
+   */
+  function syncOptions(change) {
+    const current = change
+      ? rows.map((row) => (row.key === change.key ? { ...row, ...change.patch } : row))
+      : rows
+    const next = syncGroupsWithRows(groups, current, lang)
+    if (!next.changed) return
+    setGroups(next.groups)
+    onDeclaredOptionsChange?.(declaredOptionsFromGroups(next.groups))
+  }
+
+  function switchView(next) {
+    if (next === view) return
+    syncOptions()
+    setView(next)
+    storeView(next)
+  }
+
+  function addManualRow() {
+    const row = { ...emptyVariantRow(), price: basePrice ? String(basePrice) : '' }
+    setVariantRows((prev) => [...prev, row])
+    setQuery('')
+    setFilters({})
+    // In the table a new variant has no option yet: open it to pick them.
+    if (view === 'table') setExpandedKeys((prev) => [...prev, row.key])
+  }
+
+  function toggleExpanded(key) {
+    setExpandedKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]))
+  }
+
   // ── Derived ────────────────────────────────────────────────────────────────
 
   const counts = useMemo(() => {
@@ -334,13 +460,20 @@ export function ProductVariantsBuilder({
     return new Set([...seen.values()].filter((keys) => keys.length > 1).flat())
   }, [rows])
 
+  const names = useMemo(() => colorNameMap(rows), [rows])
   const shownRows = useMemo(
-    () => sortRowsByOptions(filterRowsByOptions(rows, groups, filters), groups),
-    [rows, groups, filters],
+    () =>
+      sortRowsByOptions(
+        filterRowsByQuery(filterRowsByOptions(rows, groups, filters), query, names),
+        groups,
+      ),
+    [rows, groups, filters, query, names],
   )
+  const colorGroup = groups.find((g) => g.key === 'color')
+  const sizeGroup = groups.find((g) => g.key === 'size')
   const missingCount = useMemo(() => missingCombinations({ rows, groups }).length, [rows, groups])
   const filledGroups = groups.filter((g) => g.values.length > 0)
-  const hasFilters = Object.values(filters).some(Boolean)
+  const hasFilters = Object.values(filters).some(Boolean) || query.trim() !== ''
   const nameSuggestions = OPTION_NAME_SUGGESTIONS.filter(
     (s) => !groups.some((g) => g.key === s.key),
   ).map((s) => (lang === 'ar' ? s.ar : s.en))
@@ -352,21 +485,20 @@ export function ProductVariantsBuilder({
   // ── Table ──────────────────────────────────────────────────────────────────
 
   const columns = [
-    ...groups.map((group) => ({
-      title: group.name,
-      key: `opt-${group.id}`,
-      render: (_, row) => {
-        const value = rowOptionValue(row, group)
-        return value ? (
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            {group.key === 'color' ? <Swatch value={value} /> : null}
-            {value}
-          </span>
-        ) : (
-          <span className="text-amber-600">{t('products.builder.noValue')}</span>
-        )
-      },
-    })),
+    {
+      title: t('products.builder.col.variant'),
+      key: 'variant',
+      render: (_, row) => (
+        <VariantIdentity
+          row={row}
+          names={names}
+          productId={productId}
+          duplicate={duplicateKeys.has(row.key)}
+          onThumbClick={() => toggleExpanded(row.key)}
+          thumbTitle={t('products.builder.openImages')}
+        />
+      ),
+    },
     {
       title: t('products.builder.col.price'),
       key: 'price',
@@ -431,68 +563,44 @@ export function ProductVariantsBuilder({
       ),
     },
     {
-      title: t('products.builder.col.active'),
-      key: 'active',
-      width: 110,
-      render: (_, row) => (
-        <span className="inline-flex items-center gap-1.5">
-          <Switch
-            size="small"
-            checked={row.status !== 'inactive'}
-            onChange={(on) => updateRow(row.key, { status: on ? 'active' : 'inactive' })}
-          />
-          {row.status === 'out_of_stock' && !(Number(row.stock_quantity) > 0) ? (
-            <Tag color="orange" className="!m-0 !text-[11px]">
-              {t('products.builder.soldOut')}
-            </Tag>
-          ) : null}
-        </span>
+      title: (
+        <Tooltip title={onCommitStatus ? t('products.builder.activeSavesNow') : null}>
+          <span>{t('products.builder.col.active')}</span>
+        </Tooltip>
       ),
-    },
-    {
-      title: '',
-      key: 'tags',
-      width: 120,
-      render: (_, row) => {
-        const imageCount = (row.existingImages?.length ?? 0) + (row.imageFiles?.length ?? 0)
-        return (
-          <span className="inline-flex flex-wrap items-center gap-1">
-            {row.variantId == null ? (
-              <Tag color="green" className="!m-0 !text-[11px]">
-                {t('products.builder.newTag')}
-              </Tag>
-            ) : null}
-            {duplicateKeys.has(row.key) ? (
-              <Tag color="red" className="!m-0 !text-[11px]">
-                {t('products.builder.duplicateTag')}
-              </Tag>
-            ) : null}
-            {imageCount > 0 ? (
-              <Tooltip title={t('products.builder.imagesCount', { count: imageCount })}>
-                <span className="inline-flex items-center gap-0.5 text-xs text-slate-500">
-                  <PictureOutlined /> {imageCount}
-                </span>
-              </Tooltip>
-            ) : null}
-          </span>
-        )
-      },
+      key: 'active',
+      width: 90,
+      render: (_, row) => (
+        <Switch
+          size="small"
+          checked={row.status !== 'inactive'}
+          loading={statusSavingKeys.has(row.key)}
+          onChange={(on) => changeStatus([row.key], on ? 'active' : 'inactive')}
+        />
+      ),
     },
     {
       title: '',
       key: 'remove',
       width: 44,
       render: (_, row) => (
-        <Tooltip title={t('products.builder.removeRow')}>
+        <Popconfirm
+          title={t('products.builder.removeRowConfirm')}
+          description={row.variantId != null ? t('products.builder.removeOnSave') : undefined}
+          okText={t('products.builder.confirmOk')}
+          cancelText={t('products.builder.confirmCancel')}
+          okButtonProps={{ danger: true }}
+          onConfirm={() => removeRows([row.key])}
+        >
           <button
             type="button"
-            onClick={() => removeRows([row.key])}
             className="inline-flex h-7 w-7 items-center justify-center rounded text-rose-600 hover:bg-rose-50"
             aria-label={t('products.builder.removeRow')}
+            title={t('products.builder.removeRow')}
           >
             <DeleteOutlined />
           </button>
-        </Tooltip>
+        </Popconfirm>
       ),
     },
   ]
@@ -509,7 +617,10 @@ export function ProductVariantsBuilder({
                 className="w-full"
                 value={rowOptionValue(row, group) || undefined}
                 placeholder={t('products.builder.noValue')}
-                options={group.values.map((v) => ({ value: v, label: v }))}
+                options={group.values.map((v) => ({
+                  value: v,
+                  label: group.key === 'color' ? colorLabel(v, names) : v,
+                }))}
                 onChange={(v) => setRowOption(row.key, group, v)}
               />
             </div>
@@ -665,12 +776,12 @@ export function ProductVariantsBuilder({
                       <button
                         type="button"
                         className="inline-flex items-center gap-1"
-                        title={t('products.builder.valueCountTitle', { count })}
+                        title={`${group.key === 'color' && names.has(value.toLowerCase()) ? `${value} · ` : ''}${t('products.builder.valueCountTitle', { count })}`}
                         aria-pressed={active}
                         onClick={() => toggleFilter(group.id, value)}
                       >
                         {group.key === 'color' ? <Swatch value={value} /> : null}
-                        <span>{value}</span>
+                        <span>{group.key === 'color' ? colorLabel(value, names) : value}</span>
                         <span className="text-[10px] text-slate-400">{count}</span>
                       </button>
                       <button
@@ -827,31 +938,66 @@ export function ProductVariantsBuilder({
         ) : null}
       </div>
 
-      {/* Variants table */}
-      {rows.length > 0 ? (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            {filledGroups.map((group) => (
-              <Select
-                key={group.id}
-                size="small"
-                allowClear
-                showSearch
-                className="min-w-[150px]"
-                placeholder={t('products.builder.filterAll', { name: group.name })}
-                value={filters[group.id] || undefined}
-                options={group.values.map((v) => ({ value: v, label: `${group.name}: ${v}` }))}
-                onChange={(v) => setFilters((prev) => ({ ...prev, [group.id]: v ?? '' }))}
-              />
-            ))}
-            {hasFilters ? (
-              <button type="button" className="text-xs text-slate-500 hover:text-slate-800" onClick={() => setFilters({})}>
-                {t('products.builder.clearFilters')}
-              </button>
-            ) : null}
+      {/* Variants: cards (the original layout) or the table */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented
+            size="small"
+            value={view}
+            onChange={switchView}
+            options={[
+              { value: 'cards', label: t('products.builder.view.cards'), icon: <AppstoreOutlined /> },
+              { value: 'table', label: t('products.builder.view.table'), icon: <TableOutlined /> },
+            ]}
+          />
+          {rows.length > 0 ? (
+            <Input
+              size="small"
+              allowClear
+              className="!w-80 max-w-full"
+              prefix={<SearchOutlined className="text-slate-400" />}
+              placeholder={t('products.builder.searchPh')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          ) : null}
+          {rows.length > 0
+            ? filledGroups.map((group) => (
+                <Select
+                  key={group.id}
+                  size="small"
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  className="min-w-[150px]"
+                  placeholder={t('products.builder.filterAll', { name: group.name })}
+                  value={filters[group.id] || undefined}
+                  options={group.values.map((v) => ({
+                    value: v,
+                    label: `${group.name}: ${group.key === 'color' ? colorLabel(v, names) : v}`,
+                  }))}
+                  onChange={(v) => setFilters((prev) => ({ ...prev, [group.id]: v ?? '' }))}
+                />
+              ))
+            : null}
+          {hasFilters ? (
+            <button
+              type="button"
+              className="text-xs text-slate-500 hover:text-slate-800"
+              onClick={() => {
+                setFilters({})
+                setQuery('')
+              }}
+            >
+              {t('products.builder.clearFilters')}
+            </button>
+          ) : null}
+          {rows.length > 0 ? (
             <span className="ms-auto text-xs text-slate-500">
               {t('products.builder.showing', { shown: shownRows.length, total: rows.length })}
             </span>
+          ) : null}
+          {view === 'table' && rows.length > 0 ? (
             <button
               type="button"
               className="text-xs font-medium text-[#c2541a] hover:underline"
@@ -859,8 +1005,42 @@ export function ProductVariantsBuilder({
             >
               {t('products.builder.selectShown', { count: shownRows.length })}
             </button>
-          </div>
+          ) : null}
+        </div>
+        {onCommitStatus && rows.some((row) => row.variantId != null) ? (
+          <p className="text-[11px] text-slate-500">{t('products.builder.saveNote')}</p>
+        ) : null}
 
+        {view === 'cards' ? (
+          <>
+            {rows.length > 0 && shownRows.length === 0 ? (
+              <p className="py-4 text-center text-sm text-slate-500">{t('products.builder.noMatch')}</p>
+            ) : (
+              <ProductVariantCards
+                rows={shownRows}
+                names={names}
+                duplicateKeys={duplicateKeys}
+                productId={productId}
+                colorValues={colorGroup?.values ?? []}
+                sizeValues={sizeGroup?.values ?? []}
+                statusSavingKeys={statusSavingKeys}
+                removingImageId={removingImageId}
+                onUpdateRow={updateRow}
+                onRemoveRow={(key) => removeRows([key])}
+                onStatusChange={(key, status) => changeStatus([key], status)}
+                onOptionsTouched={syncOptions}
+                onRemoveExistingImage={removeExistingImage}
+              />
+            )}
+            <Button type="button" variant="secondary" onClick={addManualRow}>
+              <PlusOutlined className="me-1" />
+              {t('products.builder.addOneVariant')}
+            </Button>
+          </>
+        ) : null}
+
+        {view === 'table' && rows.length > 0 ? (
+        <div className="space-y-2">
           {selectedKeys.length > 0 ? (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-orange-200 bg-orange-50/70 p-2.5 text-xs">
               <span className="font-semibold text-slate-800">
@@ -895,10 +1075,10 @@ export function ProductVariantsBuilder({
                 </Button>
               </span>
               <span className="inline-flex items-center gap-1">
-                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" onClick={() => bulk({ status: 'active' })}>
+                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" onClick={() => changeStatus(selectedKeys, 'active')}>
                   {t('products.builder.activate')}
                 </Button>
-                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" onClick={() => bulk({ status: 'inactive' })}>
+                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" onClick={() => changeStatus(selectedKeys, 'inactive')}>
                   {t('products.builder.deactivate')}
                 </Button>
               </span>
@@ -943,8 +1123,18 @@ export function ProductVariantsBuilder({
               onChange: (keys) => setSelectedKeys(keys.map(String)),
               preserveSelectedRowKeys: true,
             }}
-            expandable={{ expandedRowRender: renderExpanded }}
-            rowClassName={(row) => (row.variantId == null ? '[&>td]:!bg-emerald-50/50' : '')}
+            expandable={{
+              expandedRowRender: renderExpanded,
+              expandedRowKeys: expandedKeys,
+              onExpand: (_, row) => toggleExpanded(row.key),
+            }}
+            rowClassName={(row) =>
+              row.variantId == null
+                ? '[&>td]:!bg-emerald-50/50'
+                : row.status === 'inactive'
+                  ? '[&>td]:!bg-slate-50'
+                  : ''
+            }
             pagination={{
               defaultPageSize: 50,
               showSizeChanger: true,
@@ -954,9 +1144,18 @@ export function ProductVariantsBuilder({
             locale={{ emptyText: t('products.builder.noMatch') }}
           />
         </div>
-      ) : groups.length > 0 ? (
-        <p className="text-sm text-slate-500">{t('products.builder.empty')}</p>
-      ) : null}
+        ) : null}
+
+        {view === 'table' && rows.length === 0 ? (
+          <div className="flex flex-wrap items-center gap-3">
+            {groups.length > 0 ? <p className="text-sm text-slate-500">{t('products.builder.empty')}</p> : null}
+            <Button type="button" variant="secondary" onClick={addManualRow}>
+              <PlusOutlined className="me-1" />
+              {t('products.builder.addOneVariant')}
+            </Button>
+          </div>
+        ) : null}
+      </div>
     </div>
   )
 }

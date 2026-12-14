@@ -614,6 +614,7 @@
       "bulkApplied": "عُدّل {{count}} نوع",
       "bulkOfferInvalid": "سعر العرض يجب أن يكون أقل من سعر كل نوع محدد.",
       "col": {
+        "variant": "النوع",
         "price": "السعر",
         "offer": "سعر العرض",
         "stock": "الكمية",
@@ -638,7 +639,22 @@
         "lastOption": "أنواع هذا المنتج تحتاج خياراً واحداً على الأقل. لحذف أنواع حدّدها في الجدول واحذفها.",
         "duplicateValue": "هذه القيمة موجودة في الخيار.",
         "emptyValue": "القيمة لا تكون فارغة."
-      }
+      },
+      "noName": "بلا خيارات بعد",
+      "stoppedTag": "موقوف",
+      "openImages": "الصور والتفاصيل",
+      "removeRowConfirm": "حذف هذا النوع؟",
+      "removeOnSave": "يُحذف من المتجر عند الضغط على «حفظ».",
+      "activeSavesNow": "تشغيل النوع أو إيقافه يُحفظ فوراً",
+      "view": {
+        "cards": "بطاقات",
+        "table": "جدول"
+      },
+      "searchPh": "ابحث: اسم النوع، اللون، الرقم أو SKU",
+      "saveNote": "الحالة (مفعّل / موقوف) تُحفظ فوراً. السعر والكمية والصور وباقي التعديلات تُحفظ بزر «حفظ» أسفل الصفحة.",
+      "addOneVariant": "إضافة نوع واحد",
+      "statusStopped": "حُفظ: موقوف ({{count}})",
+      "statusStarted": "حُفظ: مفعّل ({{count}})"
     }
   },
   "moderation": {
@@ -854,6 +870,18 @@
       "submit": "حفظ",
       "success": "حُفظت قيمة التوصيل: {{amount}} SYP",
       "error": "تعذّر حفظ قيمة التوصيل."
+    },
+    "customerNote": {
+      "label": "ملاحظات العميل",
+      "none": "لم يكتب العميل أي ملاحظة على هذا الطلب.",
+      "instructionLabel": "إذا نقص صنف",
+      "instruction": {
+        "cancel_item_and_proceed": "ألغوا الصنف وتابعوا",
+        "replace_with_similar": "بدّلوه بشبيه",
+        "contact_me": "اتصلوا بي"
+      },
+      "itemsLabel": "على الأصناف",
+      "itemNote": "ملاحظة العميل: {{note}}"
     },
     "adjustments": {
       "label": "مبلغ إضافي",

@@ -4,6 +4,7 @@
 import { normalizeCancellationReason } from './cancellationReason.js'
 import { normalizeAdjustments } from './orderAdjustments.js'
 import { isExternalOrderRaw } from './externalOrder.js'
+import { normalizeCustomerNote } from './customerNotes.js'
 
 function firstNonEmpty(...candidates) {
   for (const c of candidates) {
@@ -167,6 +168,8 @@ export function normalizeOrderDetail(raw) {
       // direct link to the item on the external site (e.g. AliExpress) instead.
       productSource: firstNonEmpty(row.product_source, row.productSource) || null,
       productExternalUrl: firstNonEmpty(row.product_external_url, row.productExternalUrl) || null,
+      // The customer's note on this line («بدون كتشب») — restaurant items only. '' when none.
+      note: normalizeCustomerNote(row.note),
     }
   })
 
@@ -250,6 +253,10 @@ export function normalizeOrderDetail(raw) {
     contractAmount: optionalNumber(r.contract_amount),
     merchantFee: optionalNumber(r.merchant_fee),
     addressText: String(r.address_text ?? r.address ?? '—'),
+    // «ملاحظات العميل»: what the customer wrote at checkout, and their choice for a missing item
+    // (a `DELIVERY_INSTRUCTIONS` code). '' when they said nothing.
+    note: normalizeCustomerNote(r.note),
+    deliveryInstruction: normalizeCustomerNote(r.delivery_instruction),
     destination: coordsFromLatLng(r),
     deliveryUserId:
       deliveryRaw != null && String(deliveryRaw).trim() !== '' ? String(deliveryRaw) : null,

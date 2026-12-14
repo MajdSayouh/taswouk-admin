@@ -49,6 +49,7 @@ import { addableParts } from '../../utils/orderAddItems.js'
 import { depositParts } from '../../utils/orderDeposits.js'
 import { deliveryFeeParts, deliveryFeeSum } from '../../utils/orderDeliveryFee.js'
 import { adjustmentParts, adjustmentSum, signedMoney } from '../../utils/orderAdjustments.js'
+import { customerNotes, DELIVERY_INSTRUCTIONS } from '../../utils/customerNotes.js'
 
 function buildMockDetailPayload(record) {
   return {
@@ -207,6 +208,8 @@ export function OrderDetailDrawer({
   const showContract = contract != null
   // Why the customer cancelled — also the backend's to send to the admin only.
   const cancelReasons = useMemo(() => cancellationReasons(detail), [detail])
+  // «ملاحظات العميل»: what the customer wrote or chose at checkout.
+  const notes = useMemo(() => customerNotes(detail), [detail])
 
   // Only store lines carry `order_id`, so a mall order (whose id may collide with an
   // unrelated store order) never asks.
@@ -510,10 +513,17 @@ export function OrderDetailDrawer({
           const content = (
             <>
               {thumbnail}
-              <ExternalOrderProductCell
-                name={value}
-                isExternal={Boolean(detail?.isExternal)}
-              />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <ExternalOrderProductCell
+                  name={value}
+                  isExternal={Boolean(detail?.isExternal)}
+                />
+                {row.note ? (
+                  <span className="whitespace-pre-wrap break-words text-xs font-medium text-amber-800" dir="auto">
+                    {t('orders.customerNote.itemNote', { note: row.note })}
+                  </span>
+                ) : null}
+              </span>
             </>
           )
           return productUrl ? (
@@ -739,6 +749,41 @@ export function OrderDetailDrawer({
                     </Descriptions.Item>
                     <Descriptions.Item label={t('orders.detail.address')} span="filled">
                       {detail.addressText}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('orders.customerNote.label')} span="filled">
+                      {notes.any ? (
+                        <div className="space-y-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-slate-900">
+                          {notes.note ? (
+                            <p className="!m-0 whitespace-pre-wrap break-words font-medium" dir="auto">
+                              {notes.note}
+                            </p>
+                          ) : null}
+                          {notes.deliveryInstruction ? (
+                            <p className="!m-0 text-sm">
+                              <span className="text-slate-600">{t('orders.customerNote.instructionLabel')}: </span>
+                              <Tag color="orange" className="!m-0">
+                                {DELIVERY_INSTRUCTIONS.includes(notes.deliveryInstruction)
+                                  ? t(`orders.customerNote.instruction.${notes.deliveryInstruction}`)
+                                  : notes.deliveryInstruction}
+                              </Tag>
+                            </p>
+                          ) : null}
+                          {notes.items.length > 0 ? (
+                            <div className="text-sm">
+                              <span className="text-slate-600">{t('orders.customerNote.itemsLabel')}:</span>
+                              <ul className="!m-0 list-disc ps-5">
+                                {notes.items.map((item) => (
+                                  <li key={item.key} className="whitespace-pre-wrap break-words" dir="auto">
+                                    <span className="font-medium">{item.productName || t('shared.emDash')}</span>: {item.note}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <span className="text-slate-500">{t('orders.customerNote.none')}</span>
+                      )}
                     </Descriptions.Item>
                     {Array.isArray(detail.parts) && detail.parts.length > 1 ? (
                       // One basket, several sellers: the lines below are all of them
