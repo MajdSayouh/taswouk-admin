@@ -138,7 +138,36 @@
       "hint": "Includes hidden and unapproved products."
     },
     "merchantsButton": "Merchants",
-    "merchantsButtonSub": "Every merchant and their follow-up"
+    "merchantsButtonSub": "Every merchant and their follow-up",
+    "keyNumbers": "Key numbers",
+    "allOrders": "All orders",
+    "openOrder": "Open order {{order}}",
+    "analytics": "Analytics",
+    "attention": {
+      "title": "Needs your attention",
+      "pendingOrders": "New orders to accept",
+      "awaitingDriver": "Confirmed orders without a driver",
+      "moderation": "Products awaiting review",
+      "externalInvoices": "Global orders missing a price",
+      "none": "Nothing right now",
+      "open": "{{label}}: {{count}}"
+    },
+    "quick": {
+      "title": "Quick actions",
+      "newProduct": "New product",
+      "newStore": "New store",
+      "newCoupon": "New coupon",
+      "sendNotification": "Send notification",
+      "merchants": "Merchants"
+    },
+    "mostOrdered": {
+      "title": "Most ordered",
+      "basisAdmin": "By quantity ordered in the loaded orders, cancelled orders left out.",
+      "basisSeller": "Your products only, by quantity ordered in your loaded orders, cancelled orders left out.",
+      "quantity": "{{count}} pcs",
+      "inOrders": "in {{count}} orders",
+      "empty": "No orders yet."
+    }
   },
   "products": {
     "list": {
@@ -758,7 +787,8 @@
     },
     "advancedFilters": {
       "title": "Advanced filters",
-      "clear": "Clear filters"
+      "clear": "Clear filters",
+      "noDriver": "Without a driver only"
     },
     "actions": {
       "more": "More actions for order {{order}}",

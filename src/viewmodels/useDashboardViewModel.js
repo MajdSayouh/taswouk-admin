@@ -14,6 +14,8 @@ import { queryKeys } from '../query/queryKeys.js'
 import { useAuthStore, isAdminRole } from '../store/authStore.js'
 import { FULFILLMENT_PIPELINE } from '../utils/orderFulfillment.js'
 
+const NO_LINE_STATS = []
+
 function startOfTodayMs() {
   const d = new Date()
   d.setHours(0, 0, 0, 0)
@@ -246,8 +248,8 @@ export function useDashboardViewModel() {
   const productTotal = normalizeProductsQueryTotal(productsQuery.data)
   const orderRows = normalizeOrdersQueryData(ordersQuery.data)
 
-  const topProducts = useMemo(() => productRows.slice(0, 3), [productRows])
-  const recentOrders = useMemo(() => orderRows.slice(0, 3), [orderRows])
+  // «آخر الطلبات» (owner, 2026-12-14: five, with a link to the list).
+  const recentOrders = useMemo(() => orderRows.slice(0, 5), [orderRows])
   const productCount = productTotal || productRows.length
   const orderCount = orderRows.length
   const pendingOrdersCount = useMemo(
@@ -278,7 +280,11 @@ export function useDashboardViewModel() {
   return {
     stats,
     recentOrders,
-    topProducts,
+    // The rows themselves, for what the page works out from them («بانتظار سائق», sellers' products).
+    orderRows,
+    productRows,
+    // «الأكثر طلباً», worked out by fetchOrdersList from the same response.
+    lineStats: Array.isArray(ordersQuery.data?.lineStats) ? ordersQuery.data.lineStats : NO_LINE_STATS,
     chartByStatus: orderAggregates.chartByStatus,
     pipelineMix: orderAggregates.pipelineMix,
     pieByStatus: orderAggregates.pieByStatus,

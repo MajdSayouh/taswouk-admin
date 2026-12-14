@@ -26,6 +26,7 @@ export const ORDERS_PAGE_SIZE_KEY = 'dashboard.orders.pageSize'
  * @property {string} order — «فلاتر متقدمة»: order number contains
  * @property {string} customer — «فلاتر متقدمة»: customer name contains
  * @property {string} total — «فلاتر متقدمة»: amount contains
+ * @property {'' | 'none'} driver — «فلاتر متقدمة»: 'none' = only orders with no driver
  * @property {number} page
  */
 
@@ -37,6 +38,7 @@ export const EMPTY_ORDERS_FILTERS = {
   order: '',
   customer: '',
   total: '',
+  driver: '',
   page: 1,
 }
 
@@ -65,6 +67,7 @@ export function parseOrdersListParams(params) {
     order: get('order'),
     customer: get('customer'),
     total: get('total'),
+    driver: get('driver') === 'none' ? 'none' : '',
     page: Number.isInteger(page) && page > 1 ? page : 1,
   }
 }
@@ -83,13 +86,15 @@ export function buildOrdersListParams(filters) {
   if (f.order.trim()) params.set('order', f.order.trim())
   if (f.customer.trim()) params.set('customer', f.customer.trim())
   if (f.total.trim()) params.set('total', f.total.trim())
+  if (f.driver === 'none') params.set('driver', 'none')
   if (f.page > 1) params.set('page', String(f.page))
   return params
 }
 
 /** How many «فلاتر متقدمة» are set (for the badge on its button). */
 export function countAdvancedFilters(filters) {
-  return [filters.statuses.length > 0, filters.order, filters.customer, filters.total].filter(Boolean).length
+  return [filters.statuses.length > 0, filters.order, filters.customer, filters.total, filters.driver].filter(Boolean)
+    .length
 }
 
 /**
@@ -97,11 +102,13 @@ export function countAdvancedFilters(filters) {
  * name or phone, the amount, and still everything it found before (store, product, status…).
  * @param {Record<string, any>[]} orders
  * @param {OrdersListFilters} filters
+ * @param {{ driverIdOf?: (order: Record<string, any>) => string | null }} [ctx] — for «بدون سائق»
  */
-export function filterOrders(orders, filters) {
+export function filterOrders(orders, filters, { driverIdOf = () => null } = {}) {
   const order = filters.order.toLowerCase()
   const customer = filters.customer.toLowerCase()
   return orders.filter((o) => {
+    if (filters.driver === 'none' && driverIdOf(o)) return false
     if (!matchesStatusMultiFilter(filters.statuses, o.status)) return false
     if (
       !rowMatchesSearch(
@@ -157,6 +164,19 @@ export function presentOrderStatuses(orders) {
   const found = ORDER_STATUSES.filter((s) => present.has(s))
   return found.length ? found : ORDER_STATUSES
 }
+
+/**
+ * «بانتظار سائق»: accepted (confirmed) and no driver yet — assigning one moves it to «قيد التحضير».
+ * The dashboard's card counts these; its link opens exactly them (AWAITING_DRIVER_FILTERS).
+ * @param {Record<string, any>[]} orders
+ * @param {(order: Record<string, any>) => string | null} driverIdOf
+ */
+export function ordersAwaitingDriver(orders, driverIdOf) {
+  return orders.filter((o) => status(o) === 'confirmed' && !driverIdOf(o))
+}
+
+/** The orders list filters that show exactly ordersAwaitingDriver(). */
+export const AWAITING_DRIVER_FILTERS = Object.freeze({ tab: 'in_progress', statuses: ['confirmed'], driver: 'none' })
 
 /** @param {number} total @param {number} pageSize @param {number} page */
 export function clampPage(total, pageSize, page) {

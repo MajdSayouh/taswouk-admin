@@ -3,6 +3,7 @@ import { createOrder } from '../../models/Order.js'
 import { normalizeCancellationReason } from '../../utils/cancellationReason.js'
 import { isExternalOrderRaw, summarizePrimaryProductName } from '../../utils/externalOrder.js'
 import { orderDriverFromApi } from './orderDriverFields.js'
+import { aggregateOrderLines } from './orderLineStats.js'
 
 export function normalizeOrderListItem(raw) {
   if (raw == null || typeof raw !== 'object') {
@@ -95,9 +96,13 @@ export function normalizeOrderListItem(raw) {
   }
 }
 
-/** Shared GET /api/orders/ list fetch — one cache entry for dashboard + orders page. */
+/**
+ * Shared GET /api/orders/ list fetch — one cache entry for dashboard + orders page.
+ * `lineStats`: the dashboard's «الأكثر طلباً», from the same response (see orderLineStats.js).
+ * @returns {Promise<{ rows: ReturnType<typeof normalizeOrderListItem>[], lineStats: import('./orderLineStats.js').ProductOrderStat[] }>}
+ */
 export async function fetchOrdersList({ signal } = {}) {
   const data = await orderService.getOrders({ signal })
   const list = Array.isArray(data) ? data : []
-  return list.map(normalizeOrderListItem)
+  return { rows: list.map(normalizeOrderListItem), lineStats: aggregateOrderLines(list) }
 }

@@ -49,6 +49,7 @@ import {
   pickableDrivers,
   resolveAssignedDriver,
   sellerDriverText,
+  effectiveDriverId as driverIdOfOrder,
 } from './driverOptions.js'
 import { OrderActionCell } from './OrderActionCell.jsx'
 import { OrdersAdvancedFilters } from './OrdersAdvancedFilters.jsx'
@@ -115,7 +116,16 @@ export function OrdersListPage() {
   )
   const [pageSize, setPageSize] = useState(() => readOrdersPageSize())
 
-  const searched = useMemo(() => filterOrders(orders, filters), [orders, filters])
+  /** The driver on an order (shared with the dashboard's «بانتظار سائق», see driverOptions.js). */
+  const effectiveDriverId = useCallback(
+    (record) => driverIdOfOrder(record, { isAdmin, localDriverId: getDriverId }),
+    [getDriverId, isAdmin],
+  )
+
+  const searched = useMemo(
+    () => filterOrders(orders, filters, { driverIdOf: effectiveDriverId }),
+    [orders, filters, effectiveDriverId],
+  )
   const tabCounts = useMemo(() => countOrdersByTab(searched), [searched])
   const displayData = useMemo(() => ordersInTab(searched, filters.tab), [searched, filters.tab])
   const displayTotal = displayData.length
@@ -169,21 +179,6 @@ export function OrdersListPage() {
   const driverOptions = useMemo(
     () => buildDriverSelectOptions(apiDrivers, assignments, t, { allowMock: ALLOW_MOCK_DRIVERS }),
     [apiDrivers, assignments, t],
-  )
-
-  /**
-   * The driver on the order: the API's, else (admins) this browser's mirror of an assign it made.
-   * Sellers cannot assign (POST /api/delivery/assign is admin only), so their mirror is ignored.
-   */
-  const effectiveDriverId = useCallback(
-    (record) => {
-      const api = record?.deliveryUserId
-      if (api != null && String(api).trim() !== '') return String(api)
-      if (!isAdmin) return null
-      const local = getDriverId(record.id)
-      return local != null && String(local).trim() !== '' ? String(local) : null
-    },
-    [getDriverId, isAdmin],
   )
 
   /**
@@ -681,7 +676,12 @@ export function OrdersListPage() {
               onChange={(e) => updateFilters({ q: e.target.value })}
               className="w-full max-w-md"
             />
-            <OrdersAdvancedFilters filters={filters} statuses={statusChoices} onChange={updateFilters} />
+            <OrdersAdvancedFilters
+              filters={filters}
+              statuses={statusChoices}
+              showDriverFilter={isAdmin}
+              onChange={updateFilters}
+            />
           </div>
 
           <p className="hidden text-xs text-slate-500 mb-3 md:block">
