@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { Segmented } from 'antd'
-import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
+import { LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore, isAdminRole } from '../../store/authStore.js'
 import { useUiStore } from '../../store/uiStore.jsx'
@@ -128,8 +128,11 @@ export function Topbar({ title }) {
         </div>
       </div>
 
+      {/* Below sm the row must fit 375px: the language switch lives in the mobile menu there
+          (MobileNav), and sign-out is an icon. */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <Segmented
+          className="!hidden sm:!inline-block"
           size="small"
           value={langValue}
           options={[
@@ -141,8 +144,16 @@ export function Topbar({ title }) {
           }}
         />
         {token ? (
-          <Button type="button" variant="ghost" onClick={() => void handleSignOut()}>
-            {t('topbar.signOut')}
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => void handleSignOut()}
+            aria-label={t('topbar.signOut')}
+            title={t('topbar.signOut')}
+            className="max-sm:!px-2"
+          >
+            <LogoutOutlined className="sm:!hidden text-base" aria-hidden />
+            <span className="hidden sm:inline">{t('topbar.signOut')}</span>
           </Button>
         ) : (
           <Button as={Link} to="/login" variant="ghost">
