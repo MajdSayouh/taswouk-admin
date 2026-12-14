@@ -9,7 +9,7 @@ import { ArrowLeftOutlined, ArrowRightOutlined, ShopOutlined, UserOutlined } fro
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
-import { OrderDetailModal } from '../../components/orders/OrderDetailModal.jsx'
+import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { queryKeys } from '../../query/queryKeys.js'
 import { getCustomerProfile } from '../../services/customerService.js'
 import { customerPath } from '../../utils/customerProfile.js'
@@ -464,7 +464,7 @@ function CustomerDetail({ id }) {
         onOpen={setOpenOrder}
       />
 
-      <OrderDetailModal
+      <OrderDetailDrawer
         open={Boolean(openOrder)}
         orderId={openOrder ? String(openOrder.id) : null}
         previewRecord={

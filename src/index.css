@@ -207,3 +207,24 @@
 .rich-html-content mark {
   padding: 0 0.1em;
 }
+
+/* Orders list: an order that just arrived glows brand orange for a few seconds (FRESH_ROW_MS). */
+@keyframes orders-row-fresh {
+  from {
+    background-color: rgb(255 125 41 / 0.18);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.orders-row-fresh > td,
+article.orders-row-fresh {
+  animation: orders-row-fresh 6s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orders-row-fresh > td,
+  article.orders-row-fresh {
+    animation: none;
+    background-color: rgb(255 125 41 / 0.08);
+  }
+}

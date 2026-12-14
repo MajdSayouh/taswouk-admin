@@ -723,7 +723,35 @@
     "cardTitle": "الطلبات ({{suffix}})",
     "suffixFiltered": "{{shown}} معروض · {{total}} الإجمالي",
     "suffixCount": "{{total}}",
-    "searchPlaceholder": "بحث برقم الطلب، العميل، المتجر، المنتج، الحالة، الإجمالي…",
+    "searchPlaceholder": "بحث برقم الطلب، اسم العميل أو هاتفه، المبلغ…",
+    "colAction": "الإجراء",
+    "tabs": {
+      "all": "الكل",
+      "pending": "جديد",
+      "in_progress": "قيد التنفيذ",
+      "delivered": "تم التوصيل",
+      "cancelled": "ملغي"
+    },
+    "empty": {
+      "all": "لا توجد طلبات بعد.",
+      "pending": "لا توجد طلبات جديدة الآن.",
+      "in_progress": "لا توجد طلبات قيد التنفيذ الآن.",
+      "delivered": "لا توجد طلبات مُسلَّمة بعد.",
+      "cancelled": "لا توجد طلبات ملغاة.",
+      "filtered": "لا توجد طلبات تطابق البحث أو الفلاتر."
+    },
+    "advancedFilters": {
+      "title": "فلاتر متقدمة",
+      "clear": "مسح الفلاتر"
+    },
+    "actions": {
+      "more": "إجراءات أخرى للطلب {{order}}",
+      "deliverDirect": "تم التسليم مباشرةً"
+    },
+    "sortByDeliveredAt": "ترتيب حسب وقت التسليم",
+    "noDriversAvailable": "لا يوجد سائقون متاحون",
+    "driverById": "سائق #{{id}}",
+    "driverAdminOnly": "تعيين السائق من صلاحيات المشرف فقط.",
     "filterByStatus": "تصفية حسب الحالة",
     "statusesPlaceholder": "الحالات",
     "colOrder": "الطلب",
@@ -964,6 +992,12 @@
     "mockBadge": "تجريبي",
     "externalBadge": "خارجي",
     "detail": {
+      "tabs": {
+        "summary": "ملخص",
+        "items": "المنتجات",
+        "payment": "الدفع والتعديلات",
+        "tracking": "التتبع والملاحظات"
+      },
       "title": "الطلب {{order}}",
       "titleLoading": "تفاصيل الطلب",
       "loadError": "تعذر تحميل تفاصيل الطلب.",

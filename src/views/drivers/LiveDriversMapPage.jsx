@@ -8,7 +8,7 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { LiveDriversMap } from '../../components/maps/LiveDriversMap.jsx'
 import { RouteDrawer } from '../../components/maps/RouteDrawer.jsx'
-import { OrderDetailModal } from '../../components/orders/OrderDetailModal.jsx'
+import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { useLiveDriversViewModel } from '../../viewmodels/useLiveDriversViewModel.js'
 import { driverState, elapsedParts, stateMatchesFilter } from '../../utils/liveDrivers.js'
 import { rowMatchesSearch } from '../../utils/tableFilters.js'
@@ -208,13 +208,16 @@ export function LiveDriversMapPage() {
       </Card>
 
       <RouteDrawer assignment={routeFor} onClose={() => setRouteFor(null)} />
-      <OrderDetailModal
+      {/* From the drivers-list side and without a mask: the map stays in view, usable and live. */}
+      <OrderDetailDrawer
         open={Boolean(orderFor)}
         orderId={orderFor?.order_id ?? null}
         previewRecord={orderFor ? { orderType: orderFor.order_kind } : null}
         deliveryUserId={null}
         driverName={null}
         onClose={() => setOrderFor(null)}
+        placement="start"
+        mask={false}
       />
     </div>
   )
