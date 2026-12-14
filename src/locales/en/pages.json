@@ -826,6 +826,18 @@
       "success": "Delivery fee saved: {{amount}} SYP",
       "error": "Could not save the delivery fee."
     },
+    "customerNote": {
+      "label": "Customer notes",
+      "none": "The customer left no note on this order.",
+      "instructionLabel": "If an item is missing",
+      "instruction": {
+        "cancel_item_and_proceed": "Cancel the item and carry on",
+        "replace_with_similar": "Replace it with a similar one",
+        "contact_me": "Call me"
+      },
+      "itemsLabel": "On items",
+      "itemNote": "Customer note: {{note}}"
+    },
     "adjustments": {
       "label": "Extra amount",
       "rowHint": "Amounts the admin wrote on the invoice for a change the customer agreed to (a substitute at another price, an extra request). All of them are inside what the customer owes; those for the merchant are inside the merchant’s due too. Remove a product with the delete button on its line.",
