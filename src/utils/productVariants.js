@@ -430,6 +430,9 @@ export function mapApiVariantToRow(v, lang = 'ar') {
     variantId: vid,
     productId: Number.isFinite(pid) && pid > 0 ? pid : null,
     color,
+    // The readable name the server keeps next to a color code (`#70A8AC` → «أزرق مخضر»): display
+    // only, never sent back — the server derives it again from the code on every save.
+    colorName: colorNameFromApi(attrs, color),
     storedColor: color,
     canonicalColor: color,
     size,
@@ -450,6 +453,23 @@ export function mapApiVariantToRow(v, lang = 'ar') {
 }
 
 const HEX_COLOR_VALUE_PATTERN = /^#[0-9a-f]{6}$/i
+
+/**
+ * The color's readable name from an API variant's attributes: its `value_ar` (where the server
+ * writes the name it derives from a color code), when that differs from the color value itself.
+ *
+ * @param {Record<string, unknown>[] | undefined} attrs
+ * @param {string} color — the color value the row keeps (`value_en`)
+ */
+function colorNameFromApi(attrs, color) {
+  if (!Array.isArray(attrs)) return ''
+  const hit = attrs.find(
+    (a) => String(a?.attribute_key ?? a?.key ?? '').trim().toLowerCase() === 'color',
+  )
+  const name = String(hit?.value_ar ?? '').trim()
+  if (!name || HEX_COLOR_VALUE_PATTERN.test(name)) return ''
+  return name.toLowerCase() === String(color ?? '').trim().toLowerCase() ? '' : name
+}
 
 /**
  * The product owns the canonical selectable color list. Older/imported variants may still return

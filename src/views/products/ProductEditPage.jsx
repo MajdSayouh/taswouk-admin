@@ -321,6 +321,20 @@ export function ProductEditPage() {
     return () => cancelAnimationFrame(raf)
   }, [location.hash, raw])
 
+  // Switching a saved variant on/off is saved at once (one batch request, status only), as the
+  // editor always did; everything else still waits for «حفظ».
+  const handleCommitVariantStatus = useCallback(
+    async (rows, status) => {
+      await productService.saveProductVariantsBatch(id, {
+        create: [],
+        update: rows.map((row) => ({ id: Number(row.variantId), status })),
+        delete: [],
+      })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.products.root, refetchType: 'none' })
+    },
+    [id, queryClient],
+  )
+
   const handleRemoveVariantImage = useCallback(
     async (row, image) => {
       if (row.variantId == null || image?.id == null) return
@@ -724,6 +738,7 @@ export function ProductEditPage() {
                   // editable on saved variants; the batch sends each changed row's full set.
                   productId={id}
                   onRemoveVariantImage={handleRemoveVariantImage}
+                  onCommitStatus={handleCommitVariantStatus}
                 />
               )
             }
