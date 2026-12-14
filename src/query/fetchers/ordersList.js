@@ -2,6 +2,7 @@ import * as orderService from '../../services/orderService.js'
 import { createOrder } from '../../models/Order.js'
 import { normalizeCancellationReason } from '../../utils/cancellationReason.js'
 import { isExternalOrderRaw, summarizePrimaryProductName } from '../../utils/externalOrder.js'
+import { orderDriverFromApi } from './orderDriverFields.js'
 
 export function normalizeOrderListItem(raw) {
   if (raw == null || typeof raw !== 'object') {
@@ -47,8 +48,12 @@ export function normalizeOrderListItem(raw) {
       r.assignment?.delivery_user_id ??
       undefined,
   })
+  const driver = orderDriverFromApi(r)
   return {
     ...base,
+    // Only if the API sends them (see orderDriverFields.js).
+    deliveryUserName: driver.name,
+    deliveryUserPhone: driver.phone,
     orderType,
     storeName,
     mallId,

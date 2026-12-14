@@ -751,6 +751,7 @@
     "sortByDeliveredAt": "ترتيب حسب وقت التسليم",
     "noDriversAvailable": "لا يوجد سائقون متاحون",
     "driverById": "سائق #{{id}}",
+    "driverNotAssignedYet": "لم يُعيَّن سائق بعد",
     "driverAdminOnly": "تعيين السائق من صلاحيات المشرف فقط.",
     "filterByStatus": "تصفية حسب الحالة",
     "statusesPlaceholder": "الحالات",

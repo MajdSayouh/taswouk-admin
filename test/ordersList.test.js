@@ -21,7 +21,9 @@ import {
   buildDriverSelectOptions,
   pickableDrivers,
   resolveAssignedDriver,
+  sellerDriverText,
 } from '../src/views/orders/driverOptions.js'
+import { orderDriverFromApi } from '../src/query/fetchers/orderDriverFields.js'
 
 const order = (id, status, extra = {}) => ({
   id: String(id),
@@ -198,4 +200,34 @@ test('API drivers come first; the busy and the disabled cannot be picked', () =>
   }
   assert.deepEqual(resolveAssignedDriver(71, API_DRIVERS), { name: 'سامر', phone: '0944' })
   assert.equal(resolveAssignedDriver(null, API_DRIVERS), null)
+})
+
+test('the driver the API sends with an order, in whichever shape it comes', () => {
+  assert.deepEqual(orderDriverFromApi({}), { id: null, name: null, phone: null })
+  assert.deepEqual(orderDriverFromApi(null), { id: null, name: null, phone: null })
+  assert.deepEqual(orderDriverFromApi({ delivery_user_id: 71 }), { id: '71', name: null, phone: null })
+  assert.deepEqual(
+    orderDriverFromApi({ delivery_user: { id: 71, first_name: 'سامر', last_name: 'حداد', phone: '0944' } }),
+    { id: '71', name: 'سامر حداد', phone: '0944' },
+  )
+  assert.deepEqual(
+    orderDriverFromApi({ delivery_user_id: 72, delivery_user_name: ' علي ', delivery_user_phone: '0955' }),
+    { id: '72', name: 'علي', phone: '0955' },
+  )
+  assert.equal(orderDriverFromApi({ driver_name: 'رامي', delivery_user_name: '' }).name, 'رامي')
+})
+
+test('a seller sees the driver\'s name when it comes, else the id, else «لم يُعيَّن سائق بعد»', () => {
+  assert.deepEqual(sellerDriverText({ deliveryUserId: '71', deliveryUserName: 'سامر حداد' }, t), { text: 'سامر حداد', assigned: true })
+  assert.deepEqual(sellerDriverText({ deliveryUserId: '71' }, t), { text: 'orders.driverById:{"id":"71"}', assigned: true })
+  assert.deepEqual(sellerDriverText({}, t), { text: 'orders.driverNotAssignedYet', assigned: false })
+  assert.deepEqual(sellerDriverText({ deliveryUserId: '  ', deliveryUserName: ' ' }, t), { text: 'orders.driverNotAssignedYet', assigned: false })
+})
+
+test('admins: a name sent with the order fills in for a driver missing from the list', () => {
+  const known = { name: 'سامر حداد', phone: '0944' }
+  assert.deepEqual(resolveAssignedDriver('99', API_DRIVERS, { known }), { name: 'سامر حداد', phone: '0944' })
+  assert.deepEqual(resolveAssignedDriver('71', API_DRIVERS, { known: { name: 'غيره' } }), { name: 'سامر', phone: '0944' })
+  assert.deepEqual(resolveAssignedDriver(null, API_DRIVERS, { known }), { name: 'سامر حداد', phone: '0944' })
+  assert.deepEqual(resolveAssignedDriver('99', API_DRIVERS, { known: { name: null } }), { name: '#99', phone: '—' })
 })

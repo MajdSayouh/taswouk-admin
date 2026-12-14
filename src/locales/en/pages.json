@@ -751,6 +751,7 @@
     "sortByDeliveredAt": "Sort by delivery time",
     "noDriversAvailable": "No drivers available",
     "driverById": "Driver #{{id}}",
+    "driverNotAssignedYet": "No driver assigned yet",
     "driverAdminOnly": "Only admins can assign drivers.",
     "filterByStatus": "Filter by status",
     "statusesPlaceholder": "Statuses",

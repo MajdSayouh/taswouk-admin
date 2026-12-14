@@ -270,14 +270,19 @@ export function OrderDetailDrawer({
     retry: false,
   })
 
+  // The name the API sent with the order, if any (see query/fetchers/orderDriverFields.js): the only
+  // way a seller can learn it, since the driver list is admin only.
+  const orderDriverName = previewRecord?.deliveryUserName ? String(previewRecord.deliveryUserName) : null
+
   const resolvedDriverName = useMemo(() => {
     if (driverName) return driverName
+    if (orderDriverName) return orderDriverName
     if (effectiveDriverId == null) return null
     const driver = normalizeUserDirectory(driverDirectoryQuery.data).find(
       (candidate) => String(candidate?.id ?? candidate?.user_id ?? candidate?.pk ?? '') === String(effectiveDriverId),
     )
     return driver ? deliveryUserDisplayName(driver) : null
-  }, [driverName, effectiveDriverId, driverDirectoryQuery.data])
+  }, [driverName, orderDriverName, effectiveDriverId, driverDirectoryQuery.data])
 
   const driverLocation = useMemo(() => {
     if (detail?.driverLocation) return detail.driverLocation
@@ -790,11 +795,17 @@ export function OrderDetailDrawer({
                           resolvedDriverName
                         ) : driverDirectoryQuery.isFetching ? (
                           <Spin size="small" />
-                        ) : (
+                        ) : isAdmin ? (
                           t('orders.driverOrphan', { id: effectiveDriverId })
+                        ) : (
+                          t('orders.driverById', { id: effectiveDriverId })
                         )
-                      ) : (
+                      ) : resolvedDriverName ? (
+                        resolvedDriverName
+                      ) : isAdmin ? (
                         t('orders.unassigned')
+                      ) : (
+                        t('orders.driverNotAssignedYet')
                       )}
                     </Descriptions.Item>
                   </Descriptions>

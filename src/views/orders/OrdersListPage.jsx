@@ -44,7 +44,12 @@ import {
   writeOrdersPageSize,
 } from './ordersListQuery.js'
 import { ASSIGN_DRIVER_STATUSES, isRealOrder } from './orderNextAction.js'
-import { buildDriverSelectOptions, pickableDrivers, resolveAssignedDriver } from './driverOptions.js'
+import {
+  buildDriverSelectOptions,
+  pickableDrivers,
+  resolveAssignedDriver,
+  sellerDriverText,
+} from './driverOptions.js'
 import { OrderActionCell } from './OrderActionCell.jsx'
 import { OrdersAdvancedFilters } from './OrdersAdvancedFilters.jsx'
 
@@ -181,10 +186,23 @@ export function OrdersListPage() {
     [getDriverId, isAdmin],
   )
 
+  /**
+   * The assigned driver's name and phone: from the driver list (admins), else from the order when
+   * the API sends them (see orderDriverFields.js). Null when there is no name to show.
+   */
+  const driverDisplay = useCallback(
+    (record) => {
+      const known = { name: record.deliveryUserName, phone: record.deliveryUserPhone }
+      if (!isAdmin) return known.name ? { name: known.name, phone: known.phone || '—' } : null
+      return resolveAssignedDriver(effectiveDriverId(record), apiDrivers, { allowMock: ALLOW_MOCK_DRIVERS, known })
+    },
+    [apiDrivers, effectiveDriverId, isAdmin],
+  )
+
   const openOrderDetail = useCallback(
     (record) => {
       const drvId = effectiveDriverId(record)
-      const drv = isAdmin ? resolveAssignedDriver(drvId, apiDrivers, { allowMock: ALLOW_MOCK_DRIVERS }) : null
+      const drv = driverDisplay(record)
       setDetailOrder({
         id: String(record.id),
         record: /** @type {Record<string, unknown>} */ (record),
@@ -192,7 +210,7 @@ export function OrdersListPage() {
         driverName: drv?.name ?? null,
       })
     },
-    [apiDrivers, effectiveDriverId, isAdmin],
+    [driverDisplay, effectiveDriverId],
   )
 
   const openDriverPicker = useCallback((record) => {
@@ -441,16 +459,22 @@ export function OrdersListPage() {
 
     // Sellers see who has the order, never a picker: only admins can assign.
     if (!isAdmin) {
+      const { text, assigned } = sellerDriverText(record, t)
       return (
         <Tooltip title={t('orders.driverAdminOnly')}>
-          <span className={savedId ? 'text-sm text-slate-800' : 'text-sm text-slate-400'}>
-            {savedId ? t('orders.driverById', { id: savedId }) : t('orders.unassigned')}
-          </span>
+          <div className={assigned ? 'text-sm text-slate-800' : 'text-sm text-slate-400'}>
+            {text}
+            {assigned && record.deliveryUserPhone ? (
+              <div className="text-xs text-slate-500 tabular-nums">
+                <span dir="ltr">{record.deliveryUserPhone}</span>
+              </div>
+            ) : null}
+          </div>
         </Tooltip>
       )
     }
 
-    const drv = resolveAssignedDriver(savedId, apiDrivers, { allowMock: ALLOW_MOCK_DRIVERS })
+    const drv = driverDisplay(record)
     const canAssign = ASSIGN_DRIVER_STATUSES.has(status) && isRealOrder(record)
     const readOnly = Boolean(savedId) && DRIVER_ASSIGNED_READONLY_STATUSES.has(status)
 
@@ -687,9 +711,7 @@ export function OrdersListPage() {
               expandable={{
                 expandedRowRender: (record) => {
                   const drvId = effectiveDriverId(record)
-                  const drv = isAdmin
-                    ? resolveAssignedDriver(drvId, apiDrivers, { allowMock: ALLOW_MOCK_DRIVERS })
-                    : null
+                  const drv = driverDisplay(record)
                   return (
                     <div className="space-y-3 max-w-4xl">
                       {record.isExternal ? (
@@ -721,7 +743,9 @@ export function OrdersListPage() {
                         ) : drvId ? (
                           <span className="font-medium text-slate-800">{t('orders.driverById', { id: drvId })}</span>
                         ) : (
-                          <span className="text-slate-400">{t('orders.unassigned')}</span>
+                          <span className="text-slate-400">
+                            {isAdmin ? t('orders.unassigned') : t('orders.driverNotAssignedYet')}
+                          </span>
                         )}
                       </div>
                       <OrderFulfillmentStepper status={record.status} />

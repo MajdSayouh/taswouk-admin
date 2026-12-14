@@ -54,18 +54,37 @@ export function buildDriverSelectOptions(apiDrivers, assignments, t, config = {}
 }
 
 /**
- * Name and phone of the assigned driver, for showing it.
+ * Name and phone of the assigned driver, for showing it: from the driver list, else from what the
+ * order itself carries (`known`), else just the id.
  * @param {string | number | null | undefined} driverId
  * @param {DriverRow[]} apiDrivers
- * @param {DriverOptionsConfig} [config]
+ * @param {DriverOptionsConfig & { known?: { name?: string | null, phone?: string | null } }} [config]
  * @returns {{ name: string, phone: string } | null}
  */
-export function resolveAssignedDriver(driverId, apiDrivers, { allowMock = false } = {}) {
-  if (driverId == null || driverId === '') return null
+export function resolveAssignedDriver(driverId, apiDrivers, { allowMock = false, known } = {}) {
+  if (driverId == null || driverId === '') {
+    return known?.name ? { name: known.name, phone: known.phone || '—' } : null
+  }
   const id = String(driverId)
   const api = apiDrivers.find((d) => String(d.id) === id)
   if (api) return { name: api.name, phone: api.phone ?? '—' }
+  if (known?.name) return { name: known.name, phone: known.phone || '—' }
   const mock = allowMock ? getMockDriverById(driverId) : null
   if (mock) return { name: mock.name, phone: mock.phone }
   return { name: `#${id}`, phone: '—' }
+}
+
+/**
+ * What a seller sees in the driver column (owner, 2026-12-14): the name when the API sends it with
+ * the order, the id when only that comes, else «لم يُعيَّن سائق بعد». Sellers cannot assign.
+ * @param {{ deliveryUserId?: unknown, deliveryUserName?: string | null }} order
+ * @param {(key: string, values?: Record<string, unknown>) => string} t
+ * @returns {{ text: string, assigned: boolean }}
+ */
+export function sellerDriverText(order, t) {
+  const name = String(order?.deliveryUserName ?? '').trim()
+  if (name) return { text: name, assigned: true }
+  const id = order?.deliveryUserId != null ? String(order.deliveryUserId).trim() : ''
+  if (id) return { text: t('orders.driverById', { id }), assigned: true }
+  return { text: t('orders.driverNotAssignedYet'), assigned: false }
 }
