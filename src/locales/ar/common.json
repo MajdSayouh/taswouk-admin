@@ -20,11 +20,11 @@
     "users": "المستخدمون",
     "usersCustomers": "العملاء",
     "usersActiveCustomers": "العملاء النشطون",
-    "usersSellers": "البائعون",
+    "usersSellers": "حسابات البائعين",
     "usersDelivery": "التوصيل",
     "usersAdmins": "المشرفون",
     "notifications": "الإشعارات",
-    "sellers": "البائعون",
+    "sellers": "إدارة البائعين",
     "malls": "الماركتات",
     "mallCategories": "فئات الماركت",
     "externalShops": "المتاجر الخارجية",
@@ -34,7 +34,23 @@
     "deliveryRuns": "جداول التسليم",
     "externalInvoices": "أسعار الطلبات العالمية",
     "finance": "المالية",
-    "contactChannels": "أرقام التواصل"
+    "contactChannels": "أرقام التواصل",
+    "groups": {
+      "ordersDelivery": "الطلبات والتوصيل",
+      "catalog": "الكتالوج",
+      "storesPartners": "المتاجر والشركاء",
+      "marketing": "التسويق",
+      "users": "المستخدمون",
+      "financeSettings": "المالية والإعدادات",
+      "badgeTitle": "{{count}} بانتظار المتابعة"
+    },
+    "search": {
+      "placeholder": "ابحث عن صفحة…",
+      "title": "الانتقال إلى صفحة",
+      "open": "بحث عن صفحة",
+      "empty": "لا توجد صفحة بهذا الاسم",
+      "hint": "↑ ↓ للتنقل · Enter للفتح · Esc للإغلاق"
+    }
   },
   "mobile": {
     "menu": "القائمة",

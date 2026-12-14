@@ -20,11 +20,11 @@
     "users": "Users",
     "usersCustomers": "Customers",
     "usersActiveCustomers": "Active customers",
-    "usersSellers": "Sellers",
+    "usersSellers": "Seller accounts",
     "usersDelivery": "Delivery",
     "usersAdmins": "Admins",
     "notifications": "Notifications",
-    "sellers": "Sellers",
+    "sellers": "Manage sellers",
     "malls": "Malls",
     "mallCategories": "Mall categories",
     "externalShops": "External shops",
@@ -34,7 +34,23 @@
     "deliveryRuns": "Delivery runs",
     "externalInvoices": "Global order prices",
     "finance": "Finance",
-    "contactChannels": "Contact numbers"
+    "contactChannels": "Contact numbers",
+    "groups": {
+      "ordersDelivery": "Orders & delivery",
+      "catalog": "Catalog",
+      "storesPartners": "Stores & partners",
+      "marketing": "Marketing",
+      "users": "Users",
+      "financeSettings": "Finance & settings",
+      "badgeTitle": "{{count}} need attention"
+    },
+    "search": {
+      "placeholder": "Search pages…",
+      "title": "Go to page",
+      "open": "Search pages",
+      "empty": "No page matches",
+      "hint": "↑ ↓ to move · Enter to open · Esc to close"
+    }
   },
   "mobile": {
     "menu": "Menu",
