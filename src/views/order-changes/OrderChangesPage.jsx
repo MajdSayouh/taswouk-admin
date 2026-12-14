@@ -1,13 +1,13 @@
 // «تغييرات طلبات المتاجر السورية» (owner, 2026-12-03): every change note written on a local
 // order, newest first, by the day it was written and the order's store. Read-only here — notes
-// are written on the order itself (OrderDetailModal). Their amounts are for reference only.
+// are written on the order itself (OrderDetailDrawer). Their amounts are for reference only.
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Button, DatePicker, Empty, Segmented, Select, Table } from 'antd'
 import dayjs from 'dayjs'
 import { Card } from '../../components/ui/Card'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
-import { OrderDetailModal } from '../../components/orders/OrderDetailModal.jsx'
+import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { ChangeNoteAmount } from '../../components/orders/OrderChangeNotesPanel.jsx'
 import {
   DASHBOARD_TABLE_PROPS,
@@ -174,7 +174,7 @@ export function OrderChangesPage() {
         />
       </Card>
 
-      <OrderDetailModal
+      <OrderDetailDrawer
         open={openOrderId != null}
         orderId={openOrderId != null ? String(openOrderId) : null}
         previewRecord={openOrderId != null ? { orderType: 'store' } : null}

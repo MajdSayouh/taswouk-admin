@@ -1,5 +1,8 @@
-// View: orders — toolbar + column filter dropdowns + expandable fulfillment stepper.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+// View: orders — status tabs, one search box, «فلاتر متقدمة», and per row the next step as one
+// button (the rest in «⋯»). Filters live in the link (?status=pending&q=…&page=2). Clicking a row
+// opens the order in a side drawer; expanding it shows the fulfillment stepper.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { useOrdersViewModel } from '../../viewmodels/useOrdersViewModel'
 import {
@@ -9,137 +12,63 @@ import {
 } from '../../services/orderService.js'
 import { queryClient } from '../../query/queryClient.js'
 import { queryKeys } from '../../query/queryKeys.js'
-import { DashboardTableToolbar } from '../../components/tables/DashboardTableToolbar.jsx'
-import { ColumnTextFilterDropdown } from '../../components/tables/ColumnTextFilterDropdown.jsx'
-import { matchesStatusMultiFilter, rowMatchesSearch } from '../../utils/tableFilters.js'
 import { OrderFulfillmentStepper } from '../../components/orders/OrderFulfillmentStepper.jsx'
-import { OrderDetailModal } from '../../components/orders/OrderDetailModal.jsx'
-import { OrderDeliveryStatusButton } from '../../components/orders/OrderDeliveryStatusButton.jsx'
+import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { CancelReasonModal } from '../../components/orders/CancelReasonModal.jsx'
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from '../../components/orders/ExternalOrderProductCell.jsx'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import { CancellationReasonText } from '../../components/orders/CancellationReasonText.jsx'
 import { DeliveryTimeCell } from '../../components/orders/DeliveryTimeCell.jsx'
-import { cancellationReasons } from '../../utils/cancellationReason.js'
 import { deliveredAtSortValue } from '../../utils/deliveryTime.js'
 import { useOrderDriverAssignments } from '../../hooks/useOrderDriverAssignments.js'
-import { getMockDriverById, MOCK_DRIVERS } from '../../mock/driversAndOrdersMock.js'
 import { useDriversViewModel } from '../../viewmodels/useDriversViewModel.js'
 import { useAuthStore, isAdminRole } from '../../store/authStore.js'
 import { Card } from '../../components/ui/Card'
-import {
-  Table,
-  Tag,
-  Button,
-  Space,
-  Alert,
-  Spin,
-  Select,
-  Button as AntButton,
-  message,
-  Tooltip,
-  Pagination,
-  Empty,
-} from 'antd'
+import { Table, Tag, Button, Alert, Spin, Select, Tabs, Input, message, Tooltip, Pagination, Empty } from 'antd'
 import { canAdminCancelOrder } from '../../utils/orderFulfillment.js'
 import { buildDashboardPagination, DASHBOARD_TABLE_PROPS } from '../../components/tables/tableDefaults.js'
-
-const ORDER_STATUSES = [
-  'pending',
-  'confirmed',
-  'preparing',
-  'out_for_delivery',
-  'delivered',
-  'cancelled',
-]
-
-/** Aligns with AssignDeliverySchema: admin may assign while order is pending / confirmed / preparing. */
-const ASSIGN_DRIVER_STATUSES = new Set(['pending', 'confirmed', 'preparing'])
+import {
+  ORDER_STATUSES,
+  ORDER_TABS,
+  buildOrdersListParams,
+  clampPage,
+  countAdvancedFilters,
+  countOrdersByTab,
+  filterOrders,
+  newOrderIds,
+  ordersInTab,
+  parseOrdersListParams,
+  presentOrderStatuses,
+  readOrdersPageSize,
+  writeOrdersPageSize,
+} from './ordersListQuery.js'
+import { ASSIGN_DRIVER_STATUSES, isRealOrder } from './orderNextAction.js'
+import {
+  buildDriverSelectOptions,
+  pickableDrivers,
+  resolveAssignedDriver,
+  sellerDriverText,
+} from './driverOptions.js'
+import { OrderActionCell } from './OrderActionCell.jsx'
+import { OrdersAdvancedFilters } from './OrdersAdvancedFilters.jsx'
 
 /** Show driver name (read-only) instead of assign UI once pipeline passes preparation / delivery. */
 const DRIVER_ASSIGNED_READONLY_STATUSES = new Set(['preparing', 'out_for_delivery', 'delivered'])
 
-const DEFAULT_PAGE_SIZE = 50
+/** How long a row that just arrived stays highlighted (matches the CSS animation). */
+const FRESH_ROW_MS = 6000
 
-/**
- * @param {{ name: string; active: boolean; available?: boolean }} d
- * @param {import('i18next').TFunction} t
- */
-function driverOptionLabel(d, t) {
-  if (!d.active) return `${d.name} (${t('drivers.inactive')})`
-  if (d.available === false) return `${d.name} (${t('orders.driverUnavailable')})`
-  return d.name
-}
+/** Demo drivers (src/mock) fill an empty driver list in local development only. */
+const ALLOW_MOCK_DRIVERS = Boolean(import.meta.env.DEV)
 
-/**
- * API delivery rows first; if none, demo mock drivers. Always include any locally assigned id.
- * Options for drivers the backend won't currently accept (inactive or unavailable) are marked
- * `disabled` so admins can't pick one and hit the assign-time rejection — the backend's
- * `is_available` toggle (busy/off-shift) is separate from `is_active` (account enabled), and
- * only surfaced for real API drivers, not the demo mock list.
- *
- * @param {Array<{ id: string; name: string; active: boolean; available?: boolean }>} apiDrivers
- * @param {Record<string, string>} assignments
- */
-function buildDriverSelectOptions(apiDrivers, assignments, t) {
-  /** @type {{ id: string; name: string; active: boolean; available?: boolean }[]} */
-  const primaryRows =
-    apiDrivers.length > 0
-      ? apiDrivers.map((d) => ({ id: d.id, name: d.name, active: d.active, available: d.available }))
-      : MOCK_DRIVERS.map((d) => ({
-          id: d.id,
-          name: d.name,
-          active: d.active,
-        }))
-
-  const options = primaryRows.map((d) => ({
-    value: d.id,
-    label: driverOptionLabel(d, t),
-    disabled: !d.active || d.available === false,
-  }))
-
-  const map = new Map(options.map((o) => [String(o.value), o]))
-  const assignedIds = [...new Set(Object.values(assignments).filter(Boolean).map(String))]
-  for (const aid of assignedIds) {
-    if (map.has(aid)) continue
-    const api = apiDrivers.find((d) => String(d.id) === aid)
-    const mock = getMockDriverById(aid)
-    let label
-    if (api) label = driverOptionLabel(api, t)
-    else if (mock) label = driverOptionLabel({ name: mock.name, active: mock.active }, t)
-    else label = t('orders.driverOrphan', { id: aid })
-    // Already-assigned drivers stay selectable even if since gone unavailable, so the admin can
-    // still see/clear the existing assignment — only block *new* picks of an unavailable driver.
-    map.set(aid, { value: aid, label })
-  }
-  return [...map.values()].sort((a, b) => a.label.localeCompare(b.label))
-}
-
-/**
- * @param {string | number | null | undefined} drvId
- * @param {Array<{ id: string; name: string; phone: string }>} apiDrivers
- */
-function resolveAssignedDriverDisplay(drvId, apiDrivers) {
-  if (drvId == null || drvId === '') return null
-  const sid = String(drvId)
-  const api = apiDrivers.find((d) => String(d.id) === sid)
-  if (api) return { name: api.name, phone: api.phone }
-  const mock = getMockDriverById(drvId)
-  if (mock) return { name: mock.name, phone: mock.phone }
-  return { name: `#${sid}`, phone: '—' }
-}
-
-/**
- * Prefer API delivery user id on the order; fall back to mirrored localStorage after assign.
- * @param {{ deliveryUserId?: string }} record
- * @param {(id: string | number) => string | null} getDriverId
- */
-function getEffectiveDriverId(record, getDriverId) {
-  const api = record?.deliveryUserId
-  if (api != null && String(api).trim() !== '') return String(api)
-  const local = getDriverId(record.id)
-  return local != null && String(local).trim() !== '' ? String(local) : null
+const STATUS_TAG_COLORS = {
+  pending: 'gold',
+  confirmed: 'blue',
+  preparing: 'geekblue',
+  out_for_delivery: 'cyan',
+  delivered: 'green',
+  cancelled: 'red',
 }
 
 function orderTypeLabel(record, t) {
@@ -150,47 +79,11 @@ function orderTypeLabel(record, t) {
   return type ? type.replace(/_/g, ' ') : t('shared.emDash')
 }
 
-/** @param {{ options: { value: string; label: string }[]; value: string[] | null | undefined; onApply: (v: string[] | null) => void; confirm: () => void; t: import('i18next').TFunction }} props */
-function StatusColumnFilter({ options, value, onApply, confirm, t }) {
-  const [local, setLocal] = useState(value || [])
-  useEffect(() => {
-    setLocal(value || [])
-  }, [value])
-  return (
-    <div className="p-2 w-56" onKeyDown={(e) => e.stopPropagation()}>
-      <Select
-        mode="multiple"
-        allowClear
-        placeholder={t('orders.statusesPlaceholder')}
-        className="w-full mb-2"
-        value={local}
-        onChange={setLocal}
-        options={options}
-      />
-      <Space className="w-full justify-end">
-        <AntButton
-          size="small"
-          type="primary"
-          onClick={() => {
-            onApply(local.length ? local : null)
-            confirm()
-          }}
-        >
-          {t('shared.apply')}
-        </AntButton>
-        <AntButton
-          size="small"
-          onClick={() => {
-            setLocal([])
-            onApply(null)
-            confirm()
-          }}
-        >
-          {t('shared.reset')}
-        </AntButton>
-      </Space>
-    </div>
-  )
+/** «وقت التسليم» under the status tag, when there is something to say. */
+function showsDeliveryTime(record) {
+  const status = String(record?.status ?? '').toLowerCase()
+  const parts = Array.isArray(record?.parts) ? record.parts : []
+  return Boolean(record?.deliveredAt) || status === 'out_for_delivery' || (status !== 'cancelled' && parts.length > 1)
 }
 
 export function OrdersListPage() {
@@ -203,6 +96,54 @@ export function OrdersListPage() {
     fetchOnMount: isAdmin,
   })
 
+  // ── Filters, in the link ────────────────────────────────────────────────────────────────────
+  const [searchParams, setSearchParams] = useSearchParams()
+  const filters = useMemo(() => parseOrdersListParams(searchParams), [searchParams])
+  /** Typing replaces the history entry; a tab or page change adds one, so Back returns to it. */
+  const updateFilters = useCallback(
+    (patch, { push = false } = {}) => {
+      setSearchParams(
+        (prev) => {
+          const next = { ...parseOrdersListParams(prev), ...patch }
+          if (!('page' in patch)) next.page = 1
+          return buildOrdersListParams(next)
+        },
+        { replace: !push },
+      )
+    },
+    [setSearchParams],
+  )
+  const [pageSize, setPageSize] = useState(() => readOrdersPageSize())
+
+  const searched = useMemo(() => filterOrders(orders, filters), [orders, filters])
+  const tabCounts = useMemo(() => countOrdersByTab(searched), [searched])
+  const displayData = useMemo(() => ordersInTab(searched, filters.tab), [searched, filters.tab])
+  const displayTotal = displayData.length
+  const page = clampPage(displayTotal, pageSize, filters.page)
+  const statusChoices = useMemo(() => presentOrderStatuses(orders), [orders])
+  const filtering = filters.q.trim() !== '' || countAdvancedFilters(filters) > 0
+
+  // ── Rows that just arrived (the list polls; NewOrderAlerts also refreshes it) ───────────────
+  const [lastOrders, setLastOrders] = useState(orders)
+  const [knownIds, setKnownIds] = useState(() =>
+    orders.length ? new Set(orders.map((o) => String(o.id))) : null,
+  )
+  const [freshIds, setFreshIds] = useState(() => new Set())
+  if (orders !== lastOrders) {
+    setLastOrders(orders)
+    if (orders.length || knownIds) {
+      const fresh = newOrderIds(knownIds, orders)
+      setKnownIds(new Set(orders.map((o) => String(o.id))))
+      if (fresh.size) setFreshIds(fresh)
+    }
+  }
+  useEffect(() => {
+    if (!freshIds.size) return undefined
+    const timer = setTimeout(() => setFreshIds(new Set()), FRESH_ROW_MS)
+    return () => clearTimeout(timer)
+  }, [freshIds])
+
+  // ── Drivers ─────────────────────────────────────────────────────────────────────────────────
   /** Pending driver selection per order (`null` = user cleared select; `undefined` = no draft). */
   const [pendingDriverEdits, setPendingDriverEdits] = useState(
     /** @type {Record<string, string | null | undefined>} */ ({}),
@@ -210,18 +151,58 @@ export function OrdersListPage() {
   const [assigningOrderId, setAssigningOrderId] = useState(/** @type {string | null} */ (null))
   const [acceptingOrderId, setAcceptingOrderId] = useState(/** @type {string | null} */ (null))
   const [cancellingOrderId, setCancellingOrderId] = useState(/** @type {string | null} */ (null))
+  /** The row whose driver list «تعيين سائق» opened. */
+  const [driverPickerFor, setDriverPickerFor] = useState(/** @type {string | null} */ (null))
+  const driverSelectRefs = useRef(/** @type {Record<string, { focus?: () => void } | null>} */ ({}))
   // The order whose cancel reason is being asked for.
   const [cancelTarget, setCancelTarget] = useState(/** @type {Record<string, unknown> | null} */ (null))
   const [detailOrder, setDetailOrder] = useState(
     /** @type {{ id: string; record: Record<string, unknown>; deliveryUserId: string | null; driverName: string | null } | null} */ (
       null
-    )
+    ),
+  )
+
+  const pickable = useMemo(
+    () => pickableDrivers(apiDrivers, { allowMock: ALLOW_MOCK_DRIVERS }),
+    [apiDrivers],
+  )
+  const driverOptions = useMemo(
+    () => buildDriverSelectOptions(apiDrivers, assignments, t, { allowMock: ALLOW_MOCK_DRIVERS }),
+    [apiDrivers, assignments, t],
+  )
+
+  /**
+   * The driver on the order: the API's, else (admins) this browser's mirror of an assign it made.
+   * Sellers cannot assign (POST /api/delivery/assign is admin only), so their mirror is ignored.
+   */
+  const effectiveDriverId = useCallback(
+    (record) => {
+      const api = record?.deliveryUserId
+      if (api != null && String(api).trim() !== '') return String(api)
+      if (!isAdmin) return null
+      const local = getDriverId(record.id)
+      return local != null && String(local).trim() !== '' ? String(local) : null
+    },
+    [getDriverId, isAdmin],
+  )
+
+  /**
+   * The assigned driver's name and phone: from the driver list (admins), else from the order when
+   * the API sends them (see orderDriverFields.js). Null when there is no name to show.
+   */
+  const driverDisplay = useCallback(
+    (record) => {
+      const known = { name: record.deliveryUserName, phone: record.deliveryUserPhone }
+      if (!isAdmin) return known.name ? { name: known.name, phone: known.phone || '—' } : null
+      return resolveAssignedDriver(effectiveDriverId(record), apiDrivers, { allowMock: ALLOW_MOCK_DRIVERS, known })
+    },
+    [apiDrivers, effectiveDriverId, isAdmin],
   )
 
   const openOrderDetail = useCallback(
     (record) => {
-      const drvId = getEffectiveDriverId(record, getDriverId)
-      const drv = drvId ? resolveAssignedDriverDisplay(drvId, apiDrivers) : null
+      const drvId = effectiveDriverId(record)
+      const drv = driverDisplay(record)
       setDetailOrder({
         id: String(record.id),
         record: /** @type {Record<string, unknown>} */ (record),
@@ -229,14 +210,19 @@ export function OrdersListPage() {
         driverName: drv?.name ?? null,
       })
     },
-    [apiDrivers, getDriverId],
+    [driverDisplay, effectiveDriverId],
   )
+
+  const openDriverPicker = useCallback((record) => {
+    const idKey = String(record.id)
+    setDriverPickerFor(idKey)
+    driverSelectRefs.current[idKey]?.focus?.()
+  }, [])
 
   const handleAcceptOrder = useCallback(
     async (record) => {
       const idKey = String(record.id)
-      const orderNum = Number(record.id)
-      if (!Number.isInteger(orderNum) || orderNum <= 0 || record.isMock) return
+      if (!isRealOrder(record)) return
       try {
         setAcceptingOrderId(idKey)
         await updateOrderStatusForRecord(record, 'confirmed')
@@ -259,8 +245,7 @@ export function OrdersListPage() {
   const handleCancelOrder = useCallback(
     async (record, reason) => {
       const idKey = String(record.id)
-      const orderNum = Number(record.id)
-      if (!Number.isInteger(orderNum) || orderNum <= 0 || record.isMock) return
+      if (!isRealOrder(record)) return
       if (!canAdminCancelOrder(record.status)) return
       try {
         setCancellingOrderId(idKey)
@@ -281,58 +266,43 @@ export function OrdersListPage() {
     [t],
   )
 
+  const clearPendingDriver = useCallback((idKey) => {
+    setPendingDriverEdits((p) => {
+      const n = { ...p }
+      delete n[idKey]
+      return n
+    })
+  }, [])
+
+  /** Admins only: the select is not offered to sellers. */
   const handleApplyDriver = useCallback(
     async (record) => {
       const idKey = String(record.id)
       const pending = pendingDriverEdits[idKey]
       if (pending === undefined) return
 
-      const saved = getEffectiveDriverId(record, getDriverId)
+      const saved = effectiveDriverId(record)
       const target = pending === null ? null : String(pending)
 
       if (String(saved ?? '') === String(target ?? '')) {
-        setPendingDriverEdits((p) => {
-          const n = { ...p }
-          delete n[idKey]
-          return n
-        })
-        return
-      }
-
-      if (!isAdmin) {
-        assign(record.id, target)
-        setPendingDriverEdits((p) => {
-          const n = { ...p }
-          delete n[idKey]
-          return n
-        })
-        message.success(t('orders.assignSuccess'))
+        clearPendingDriver(idKey)
         return
       }
 
       if (target === null || target === '') {
         assign(record.id, null)
-        setPendingDriverEdits((p) => {
-          const n = { ...p }
-          delete n[idKey]
-          return n
-        })
+        clearPendingDriver(idKey)
         message.success(t('orders.assignClearedLocal'))
         return
       }
 
       const orderNum = Number(record.id)
       const driverNum = Number(target)
-      const orderOk = Number.isInteger(orderNum) && orderNum > 0
       const driverOk = Number.isInteger(driverNum) && driverNum > 0
 
-      if (!orderOk || record.isMock) {
+      if (!isRealOrder(record)) {
         assign(record.id, target)
-        setPendingDriverEdits((p) => {
-          const n = { ...p }
-          delete n[idKey]
-          return n
-        })
+        clearPendingDriver(idKey)
         message.warning(t('orders.assignDemoLocal'))
         return
       }
@@ -361,21 +331,13 @@ export function OrdersListPage() {
         if (liveStatus && !ASSIGN_DRIVER_STATUSES.has(liveStatus)) {
           await queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
           message.warning(t('orders.assignStatusChanged', { status: liveStatus }))
-          setPendingDriverEdits((p) => {
-            const n = { ...p }
-            delete n[idKey]
-            return n
-          })
+          clearPendingDriver(idKey)
           return
         }
 
         await assignDeliveryOrderForType(orderNum, driverNum, record.orderType)
         assign(record.id, String(driverNum))
-        setPendingDriverEdits((p) => {
-          const n = { ...p }
-          delete n[idKey]
-          return n
-        })
+        clearPendingDriver(idKey)
         await queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
         message.success(t('orders.assignSuccess'))
       } catch (err) {
@@ -388,454 +350,248 @@ export function OrdersListPage() {
         setAssigningOrderId(null)
       }
     },
-    [assign, getDriverId, isAdmin, pendingDriverEdits, t],
+    [assign, clearPendingDriver, effectiveDriverId, pendingDriverEdits, t],
   )
 
-  const driverOptions = useMemo(
-    () => buildDriverSelectOptions(apiDrivers, assignments, t),
-    [apiDrivers, assignments, t],
-  )
-  const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
-  const [search, setSearch] = useState('')
-  /** @type {string[]} */
-  const [statusFilter, setStatusFilter] = useState([])
+  // ── Cells ───────────────────────────────────────────────────────────────────────────────────
+  const renderThumb = (record) =>
+    record.productImageUrl ? (
+      <img
+        src={record.productImageUrl}
+        alt=""
+        className="h-10 w-10 shrink-0 rounded-md border border-slate-200 object-cover"
+      />
+    ) : (
+      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs text-slate-400">
+        —
+      </span>
+    )
 
-  const [colOrder, setColOrder] = useState('')
-  const [colCustomer, setColCustomer] = useState('')
-  const [colTotal, setColTotal] = useState('')
-  /** @type {string[] | null} */
-  const [colStatus, setColStatus] = useState(null)
+  const renderCoupon = (record) => {
+    if (record.progressiveCouponCode) {
+      return (
+        <Tag color="purple" className="!m-0" title={t('orders.detail.progressiveCoupon')}>
+          {record.progressiveCouponCode}
+          {record.progressiveTierApplied != null
+            ? ` · ${t('orders.detail.progressiveTier')} ${record.progressiveTierApplied}`
+            : ''}
+        </Tag>
+      )
+    }
+    if (record.couponCode) {
+      return (
+        <Tag color="blue" className="!m-0">
+          {record.couponCode}
+        </Tag>
+      )
+    }
+    return null
+  }
 
-  const statusOptions = useMemo(() => {
-    const present = new Set(orders.map((o) => String(o.status || '').toLowerCase()))
-    return ORDER_STATUSES.filter((s) => present.has(s)).map((s) => ({
-      value: s,
-      label: t(`orders.status.${s}`),
-    }))
-  }, [orders, t])
-
-  const displayData = useMemo(() => {
-    return orders.filter((o) => {
-      if (!matchesStatusMultiFilter(statusFilter, o.status)) return false
-      if (!rowMatchesSearch(
-        search,
-        o.number,
-        o.customerName,
-        o.id,
-        o.status,
-        o.total,
-        o.orderType,
-        o.storeName,
-        o.mallName,
-        o.orderSourceName,
-        o.primaryProductName,
-        ...cancellationReasons(o).map(({ reason }) => reason),
-      )) return false
-      if (colOrder && !String(o.number ?? '').toLowerCase().includes(colOrder.toLowerCase())) {
-        return false
-      }
-      if (
-        colCustomer &&
-        !String(o.customerName ?? '').toLowerCase().includes(colCustomer.toLowerCase())
-      ) {
-        return false
-      }
-      if (colTotal && !String(o.total ?? '').includes(colTotal)) return false
-      if (colStatus && colStatus.length && !colStatus.includes(String(o.status || '').toLowerCase())) {
-        return false
-      }
-      return true
-    })
-  }, [orders, search, statusFilter, colOrder, colCustomer, colTotal, colStatus])
-
-  const summary = useMemo(
-    () => ({
-      total: displayData.length,
-      pending: displayData.filter((o) => o.status === 'pending').length,
-      inProgress: displayData.filter((o) =>
-        ['confirmed', 'preparing', 'out_for_delivery'].includes(o.status),
-      ).length,
-      delivered: displayData.filter((o) => o.status === 'delivered').length,
-    }),
-    [displayData],
-  )
-
-  const displayTotal = displayData.length
-
-  useEffect(() => {
-    setPage(1)
-  }, [search, statusFilter, colOrder, colCustomer, colTotal, colStatus])
-
-  useEffect(() => {
-    const maxPage = Math.max(1, Math.ceil(displayTotal / pageSize) || 1)
-    if (page > maxPage) setPage(maxPage)
-  }, [displayTotal, pageSize, page])
-
-  const fallbackStatusOptions = useMemo(
-    () =>
-      ORDER_STATUSES.map((s) => ({
-        value: s,
-        label: t(`orders.status.${s}`),
-      })),
-    [t],
-  )
-
-  const columns = useMemo(
-    () => [
-      {
-        title: t('orders.colOrder'),
-        dataIndex: 'number',
-        key: 'number',
-        align: 'left',
-        filteredValue: colOrder ? [colOrder] : null,
-        filterDropdown: ({ confirm }) => (
-          <ColumnTextFilterDropdown
-            placeholder={t('orders.filterOrder')}
-            value={colOrder}
-            onApply={setColOrder}
-            onReset={() => setColOrder('')}
-            confirm={confirm}
-          />
-        ),
-        render: (value, record) => (
-          <span className="font-medium text-slate-900 inline-flex items-center gap-2 flex-wrap group-hover:text-[#FF7D29]">
-            {value}
+  /** «الطلب»: image, number, type and source, coupon — what used to be four columns. */
+  const renderOrderCell = (record) => {
+    const sourceName = record.orderSourceName || record.mallName || record.storeName
+    return (
+      <div className="flex min-w-0 items-center gap-3">
+        {renderThumb(record)}
+        <div className="min-w-0 space-y-1">
+          <div className="inline-flex flex-wrap items-center gap-2 font-medium text-slate-900">
+            {record.number}
             {record.isExternal ? <ExternalOrderTag /> : null}
             {record.isMock ? (
               <Tag color="orange" bordered={false} className="!m-0 !text-[10px]">
                 {t('orders.mockBadge')}
               </Tag>
             ) : null}
-          </span>
-        ),
-      },
-      {
-        title: t('orders.colOrderType'),
-        dataIndex: 'orderType',
-        key: 'orderType',
-        align: 'left',
-        ellipsis: true,
-        render: (_, record) => {
-          const sourceName = record.orderSourceName || record.mallName || record.storeName
-          return (
-            <span className="inline-flex items-center gap-2 flex-wrap text-slate-700">
-              <Tag color={record.orderType === 'mall' ? 'purple' : undefined} className="!m-0">
-                {orderTypeLabel(record, t)}
-              </Tag>
-              {sourceName ? <span>{sourceName}</span> : null}
-            </span>
-          )
-        },
-      },
-      {
-        title: t('orders.colImage'),
-        dataIndex: 'productImageUrl',
-        key: 'productImageUrl',
-        width: 64,
-        align: 'center',
-        render: (value) =>
-          value ? (
-            <img
-              src={value}
-              alt=""
-              className="h-10 w-10 rounded-md border border-slate-200 object-cover"
-            />
-          ) : (
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-slate-100 text-xs text-slate-400">
-              —
-            </span>
-          ),
-      },
-      {
-        title: t('orders.colCustomer'),
-        dataIndex: 'customerName',
-        key: 'customerName',
-        align: 'left',
-        filteredValue: colCustomer ? [colCustomer] : null,
-        filterDropdown: ({ confirm }) => (
-          <ColumnTextFilterDropdown
-            placeholder={t('orders.filterCustomer')}
-            value={colCustomer}
-            onApply={setColCustomer}
-            onReset={() => setColCustomer('')}
-            confirm={confirm}
-          />
-        ),
-        render: (value, record) => (
-          <CustomerLink id={record.isMock ? null : record.customerId} name={value} />
-        ),
-      },
-      {
-        title: t('orders.colTotal'),
-        dataIndex: 'total',
-        key: 'total',
-        align: 'left',
-        filteredValue: colTotal ? [colTotal] : null,
-        filterDropdown: ({ confirm }) => (
-          <ColumnTextFilterDropdown
-            placeholder={t('orders.filterTotal')}
-            value={colTotal}
-            onApply={setColTotal}
-            onReset={() => setColTotal('')}
-            confirm={confirm}
-          />
-        ),
-        render: (value) => (
-          <span className="tabular-nums text-slate-900">{Number(value).toFixed(2)}</span>
-        ),
-      },
-      {
-        title: t('orders.colCoupon'),
-        key: 'coupon',
-        align: 'left',
-        width: 160,
-        render: (_, record) => {
-          if (record.progressiveCouponCode) {
-            return (
-              <Tag color="purple" title={t('orders.detail.progressiveCoupon')}>
-                {record.progressiveCouponCode}
-                {record.progressiveTierApplied != null
-                  ? ` · ${t('orders.detail.progressiveTier')} ${record.progressiveTierApplied}`
-                  : ''}
-              </Tag>
-            )
-          }
-          if (record.couponCode) {
-            return <Tag color="blue">{record.couponCode}</Tag>
-          }
-          return <span className="text-slate-400">{t('shared.emDash')}</span>
-        },
-      },
-      {
-        title: t('orders.driver'),
-        key: 'driver',
-        width: 280,
-        align: 'left',
-        render: (_, record) => {
-          const idKey = String(record.id)
-          const saved = getEffectiveDriverId(record, getDriverId)
-          const pending = pendingDriverEdits[idKey]
-          const selectValue =
-            pending !== undefined ? (pending === null ? undefined : pending) : (saved ?? undefined)
-          const dirty =
-            pending !== undefined && String(pending ?? '') !== String(saved ?? '')
-          const statusLower = String(record.status || '').toLowerCase()
-          const isPendingStatus = statusLower === 'pending'
-          const orderNum = Number(record.id)
-          const validApiOrderId = Number.isInteger(orderNum) && orderNum > 0
-          const showAccept = isPendingStatus && !record.isMock && validApiOrderId
-          const showCancel =
-            isAdmin &&
-            !record.isMock &&
-            validApiOrderId &&
-            canAdminCancelOrder(statusLower)
-          const canAssignDriver =
-            ASSIGN_DRIVER_STATUSES.has(statusLower) && validApiOrderId && !record.isMock
-          const effectiveDriverId = saved
-          const showDriverReadOnly =
-            Boolean(effectiveDriverId) && DRIVER_ASSIGNED_READONLY_STATUSES.has(statusLower)
-          const showAssignControls = canAssignDriver && !showDriverReadOnly
-          const selectPlaceholder = t('orders.assignDriver')
-          const selectNode = (
-            <Select
-              size="small"
-              showSearch
-              optionFilterProp="label"
-              className="w-full"
-              placeholder={selectPlaceholder}
-              allowClear
-              disabled={!showAssignControls}
-              loading={isAdmin && driversLoading}
-              value={selectValue}
-              onChange={(v) => {
-                setPendingDriverEdits((prev) => ({
-                  ...prev,
-                  [idKey]: v === undefined ? null : String(v),
-                }))
-              }}
-              options={driverOptions}
-            />
-          )
-          const drvDisplay =
-            effectiveDriverId != null
-              ? resolveAssignedDriverDisplay(effectiveDriverId, apiDrivers)
-              : null
-          return (
-            <div
-              className="flex flex-col items-stretch gap-1 min-w-[200px] max-w-[280px]"
-              onClick={(e) => e.stopPropagation()}
-              role="presentation"
-            >
-              {showAccept ? (
-                <AntButton
-                  size="small"
-                  type="primary"
-                  block
-                  loading={acceptingOrderId === idKey}
-                  onClick={() => void handleAcceptOrder(record)}
-                >
-                  {t('orders.acceptOrder')}
-                </AntButton>
-              ) : null}
-              {showCancel ? (
-                <AntButton
-                  size="small"
-                  danger
-                  block
-                  loading={cancellingOrderId === idKey}
-                  disabled={acceptingOrderId === idKey}
-                  onClick={() => setCancelTarget(record)}
-                >
-                  {t('orders.cancelOrder')}
-                </AntButton>
-              ) : null}
-              <OrderDeliveryStatusButton order={record} block />
-              {showDriverReadOnly && drvDisplay ? (
-                <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/90 px-3 py-2">
-                  <p className="text-sm font-semibold text-slate-900 leading-snug">{drvDisplay.name}</p>
-                  <p className="text-xs text-slate-600 tabular-nums mt-0.5">{drvDisplay.phone}</p>
-                </div>
-              ) : showAssignControls ? (
-                selectNode
-              ) : (
-                <Tooltip
-                  title={
-                    !validApiOrderId || record.isMock
-                      ? t('orders.assignDemoLocal')
-                      : t('orders.assignNotAllowedStatus')
-                  }
-                >
-                  <span className="block w-full">
-                    <Select
-                      size="small"
-                      showSearch
-                      optionFilterProp="label"
-                      className="w-full"
-                      placeholder={t('orders.assignDriver')}
-                      disabled
-                      options={driverOptions}
-                    />
-                  </span>
-                </Tooltip>
-              )}
-              {dirty && showAssignControls ? (
-                <AntButton
-                  size="small"
-                  type="primary"
-                  block
-                  loading={assigningOrderId === idKey}
-                  onClick={() => void handleApplyDriver(record)}
-                >
-                  {t('shared.apply')}
-                </AntButton>
-              ) : null}
-            </div>
-          )
-        },
-      },
-      {
-        title: t('orders.colStatus'),
-        dataIndex: 'status',
-        key: 'status',
-        align: 'left',
-        filteredValue: colStatus && colStatus.length ? colStatus : null,
-        filterDropdown: ({ confirm }) => (
-          <StatusColumnFilter
-            options={statusOptions.length ? statusOptions : fallbackStatusOptions}
-            value={colStatus}
-            onApply={setColStatus}
-            confirm={confirm}
-            t={t}
-          />
-        ),
-        render: (status, record) => {
-          const s = String(status || '').replace(/_/g, ' ')
-          const key = String(status || '').toLowerCase()
-          const label =
-            ORDER_STATUSES.includes(key) ? t(`orders.status.${key}`) : s || t('shared.emDash')
-          switch (status) {
-            case 'pending':
-              return (
-                <Tag color="gold" style={{ marginInlineEnd: 0, borderRadius: 999 }}>
-                  {label}
-                </Tag>
-              )
-            case 'confirmed':
-              return (
-                <Tag color="blue" style={{ marginInlineEnd: 0, borderRadius: 999 }}>
-                  {label}
-                </Tag>
-              )
-            case 'preparing':
-              return (
-                <Tag color="geekblue" style={{ marginInlineEnd: 0, borderRadius: 999 }}>
-                  {label}
-                </Tag>
-              )
-            case 'out_for_delivery':
-              return (
-                <Tag color="cyan" style={{ marginInlineEnd: 0, borderRadius: 999 }}>
-                  {label}
-                </Tag>
-              )
-            case 'delivered':
-              return (
-                <Tag color="green" style={{ marginInlineEnd: 0, borderRadius: 999 }}>
-                  {label}
-                </Tag>
-              )
-            case 'cancelled':
-              return (
-                <div>
-                  <Tag color="red" style={{ marginInlineEnd: 0, borderRadius: 999 }}>
-                    {label}
-                  </Tag>
-                  <CancellationReasonText order={record} />
-                </div>
-              )
-            default:
-              return (
-                <Tag style={{ marginInlineEnd: 0, borderRadius: 999 }}>
-                  {label}
-                </Tag>
-              )
-          }
-        },
-      },
-      {
-        // «وقت التسليم»: stamped by the server when the driver confirms the
-        // delivery in the delivery app (status → delivered).
-        title: t('orders.colDeliveredAt'),
-        dataIndex: 'deliveredAt',
-        key: 'deliveredAt',
-        align: 'left',
-        width: 190,
-        sorter: (a, b) => deliveredAtSortValue(a.deliveredAt) - deliveredAtSortValue(b.deliveredAt),
-        render: (_, record) => <DeliveryTimeCell order={record} />,
-      },
-    ],
-    [
-      t,
-      colOrder,
-      colCustomer,
-      colTotal,
-      colStatus,
-      statusOptions,
-      fallbackStatusOptions,
-      getDriverId,
-      apiDrivers,
-      pendingDriverEdits,
-      driverOptions,
-      isAdmin,
-      driversLoading,
-      assigningOrderId,
-      acceptingOrderId,
-      handleApplyDriver,
-      handleAcceptOrder,
-      cancellingOrderId,
-    ],
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
+            <Tag color={record.orderType === 'mall' ? 'purple' : undefined} className="!m-0">
+              {orderTypeLabel(record, t)}
+            </Tag>
+            {sourceName ? <span className="truncate">{sourceName}</span> : null}
+            {renderCoupon(record)}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const renderCustomerCell = (record) => (
+    <div className="min-w-0">
+      <CustomerLink id={record.isMock ? null : record.customerId} name={record.customerName} />
+      {record.customerPhone ? (
+        // The line keeps the page's alignment; only the number reads left to right.
+        <div className="text-xs text-slate-500 tabular-nums">
+          <span dir="ltr">{record.customerPhone}</span>
+        </div>
+      ) : null}
+    </div>
   )
+
+  const renderStatusTag = (record) => {
+    const key = String(record.status || '').toLowerCase()
+    const label = ORDER_STATUSES.includes(key)
+      ? t(`orders.status.${key}`)
+      : String(record.status || '').replace(/_/g, ' ') || t('shared.emDash')
+    return (
+      <Tag color={STATUS_TAG_COLORS[key]} style={{ marginInlineEnd: 0, borderRadius: 999 }}>
+        {label}
+      </Tag>
+    )
+  }
+
+  const renderStatusCell = (record) => (
+    <div className="space-y-1">
+      {renderStatusTag(record)}
+      {record.status === 'cancelled' ? <CancellationReasonText order={record} /> : null}
+      {showsDeliveryTime(record) ? (
+        <div className="text-xs">
+          <DeliveryTimeCell order={record} />
+        </div>
+      ) : null}
+    </div>
+  )
+
+  const renderDriverCell = (record) => {
+    const idKey = String(record.id)
+    const status = String(record.status || '').toLowerCase()
+    const savedId = effectiveDriverId(record)
+
+    // Sellers see who has the order, never a picker: only admins can assign.
+    if (!isAdmin) {
+      const { text, assigned } = sellerDriverText(record, t)
+      return (
+        <Tooltip title={t('orders.driverAdminOnly')}>
+          <div className={assigned ? 'text-sm text-slate-800' : 'text-sm text-slate-400'}>
+            {text}
+            {assigned && record.deliveryUserPhone ? (
+              <div className="text-xs text-slate-500 tabular-nums">
+                <span dir="ltr">{record.deliveryUserPhone}</span>
+              </div>
+            ) : null}
+          </div>
+        </Tooltip>
+      )
+    }
+
+    const drv = driverDisplay(record)
+    const canAssign = ASSIGN_DRIVER_STATUSES.has(status) && isRealOrder(record)
+    const readOnly = Boolean(savedId) && DRIVER_ASSIGNED_READONLY_STATUSES.has(status)
+
+    if ((readOnly || !canAssign) && drv) {
+      return (
+        <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/90 px-3 py-2">
+          <p className="text-sm font-semibold text-slate-900 leading-snug">{drv.name}</p>
+          <p className="text-xs text-slate-600 tabular-nums mt-0.5">{drv.phone}</p>
+        </div>
+      )
+    }
+    if (!canAssign) {
+      return (
+        <Tooltip title={isRealOrder(record) ? t('orders.assignNotAllowedStatus') : t('orders.assignDemoLocal')}>
+          <span className="text-sm text-slate-400">{t('orders.unassigned')}</span>
+        </Tooltip>
+      )
+    }
+    if (!driversLoading && pickable.length === 0) {
+      return <span className="text-sm text-slate-500">{t('orders.noDriversAvailable')}</span>
+    }
+
+    const pending = pendingDriverEdits[idKey]
+    const selectValue = pending !== undefined ? (pending === null ? undefined : pending) : (savedId ?? undefined)
+    const dirty = pending !== undefined && String(pending ?? '') !== String(savedId ?? '')
+    return (
+      <div className="flex min-w-[180px] max-w-[260px] flex-col items-stretch gap-1" onClick={(e) => e.stopPropagation()} role="presentation">
+        <Select
+          ref={(node) => {
+            driverSelectRefs.current[idKey] = node
+          }}
+          size="small"
+          showSearch
+          optionFilterProp="label"
+          className="w-full"
+          placeholder={t('orders.assignDriver')}
+          allowClear
+          loading={driversLoading}
+          open={driverPickerFor === idKey}
+          onOpenChange={(open) => setDriverPickerFor(open ? idKey : null)}
+          value={selectValue}
+          onChange={(v) => {
+            setPendingDriverEdits((prev) => ({
+              ...prev,
+              [idKey]: v === undefined ? null : String(v),
+            }))
+          }}
+          options={driverOptions}
+        />
+        {dirty ? (
+          <Button
+            size="small"
+            type="primary"
+            block
+            loading={assigningOrderId === idKey}
+            onClick={() => void handleApplyDriver(record)}
+          >
+            {t('shared.apply')}
+          </Button>
+        ) : null}
+      </div>
+    )
+  }
+
+  const renderActionCell = (record, block = false) => (
+    <OrderActionCell
+      order={record}
+      isAdmin={isAdmin}
+      block={block}
+      accepting={acceptingOrderId === String(record.id)}
+      cancelling={cancellingOrderId === String(record.id)}
+      onAccept={(r) => void handleAcceptOrder(r)}
+      onAssignDriver={openDriverPicker}
+      onCancel={setCancelTarget}
+      onOpenDetail={openOrderDetail}
+    />
+  )
+
+  const columns = [
+    {
+      title: t('orders.colOrder'),
+      key: 'order',
+      render: (_, record) => renderOrderCell(record),
+    },
+    {
+      title: t('orders.colCustomer'),
+      key: 'customer',
+      render: (_, record) => renderCustomerCell(record),
+    },
+    {
+      title: t('orders.colTotal'),
+      dataIndex: 'total',
+      key: 'total',
+      render: (value) => <span className="tabular-nums text-slate-900">{Number(value).toFixed(2)}</span>,
+    },
+    {
+      title: t('orders.driver'),
+      key: 'driver',
+      width: 240,
+      render: (_, record) => renderDriverCell(record),
+    },
+    {
+      // «وقت التسليم» sits under the tag now; the column sorts by it, as its own column did.
+      title: t('orders.colStatus'),
+      key: 'status',
+      width: 190,
+      sorter: (a, b) => deliveredAtSortValue(a.deliveredAt) - deliveredAtSortValue(b.deliveredAt),
+      showSorterTooltip: { title: t('orders.sortByDeliveredAt') },
+      render: (_, record) => renderStatusCell(record),
+    },
+    {
+      title: t('orders.colAction'),
+      key: 'action',
+      width: 200,
+      render: (_, record) => renderActionCell(record),
+    },
+  ]
 
   const listTitle =
     displayTotal !== orders.length
@@ -844,13 +600,17 @@ export function OrdersListPage() {
         })
       : t('orders.cardTitle', { suffix: t('shared.count', { count: displayTotal }) })
 
-  const mobilePageData = displayData.slice((page - 1) * pageSize, page * pageSize)
+  const emptyText = filtering ? t('orders.empty.filtered') : t(`orders.empty.${filters.tab}`)
+  const pageRows = displayData.slice((page - 1) * pageSize, page * pageSize)
 
-  function renderOrderColumn(columnKey, record) {
-    const column = columns.find((candidate) => candidate.key === columnKey)
-    if (!column) return t('shared.emDash')
-    const value = column.dataIndex ? record[column.dataIndex] : undefined
-    return typeof column.render === 'function' ? column.render(value, record) : value
+  const changePage = (p, ps) => {
+    if (ps && ps !== pageSize) {
+      setPageSize(ps)
+      writeOrdersPageSize(ps)
+      updateFilters({ page: 1 })
+      return
+    }
+    updateFilters({ page: p }, { push: true })
   }
 
   return (
@@ -886,53 +646,48 @@ export function OrdersListPage() {
         />
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card title={t('orders.totalFiltered')}>
-          <p className="text-2xl font-semibold text-slate-900">
-            {summary.total.toLocaleString()}
-          </p>
-        </Card>
-        <Card title={t('orders.pending')}>
-          <p className="text-2xl font-semibold text-amber-600">
-            {summary.pending.toLocaleString()}
-          </p>
-        </Card>
-        <Card title={t('orders.inProgress')}>
-          <p className="text-2xl font-semibold text-[#FF7D29]">
-            {summary.inProgress.toLocaleString()}
-          </p>
-        </Card>
-        <Card title={t('orders.delivered')}>
-          <p className="text-2xl font-semibold text-emerald-600">
-            {summary.delivered.toLocaleString()}
-          </p>
-        </Card>
-      </div>
-
       <Card title={listTitle}>
         <Spin spinning={loading}>
+          <Tabs
+            activeKey={filters.tab}
+            onChange={(key) => updateFilters({ tab: key }, { push: true })}
+            items={ORDER_TABS.map((tab) => {
+              const count = tabCounts[tab.key] ?? 0
+              const highlight = tab.key === 'pending' && count > 0
+              return {
+                key: tab.key,
+                label: (
+                  <span className="inline-flex items-center gap-1.5">
+                    {t(`orders.tabs.${tab.key}`)}
+                    <span
+                      className={[
+                        'min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums',
+                        highlight ? 'bg-[#FF7D29] text-white' : 'bg-slate-100 text-slate-600',
+                      ].join(' ')}
+                    >
+                      {count.toLocaleString()}
+                    </span>
+                  </span>
+                ),
+              }
+            })}
+          />
+
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <Input.Search
+              allowClear
+              placeholder={t('orders.searchPlaceholder')}
+              value={filters.q}
+              onChange={(e) => updateFilters({ q: e.target.value })}
+              className="w-full max-w-md"
+            />
+            <OrdersAdvancedFilters filters={filters} statuses={statusChoices} onChange={updateFilters} />
+          </div>
+
           <p className="hidden text-xs text-slate-500 mb-3 md:block">
             {t('orders.expandHint')} {t('orders.clickRowHint')}
           </p>
-          <p className="text-xs text-slate-500 mb-3 md:hidden">
-            {t('orders.mobileHint')}
-          </p>
-          <DashboardTableToolbar
-            searchPlaceholder={t('orders.searchPlaceholder')}
-            searchValue={search}
-            onSearchChange={setSearch}
-            filterSlot={
-              <Select
-                mode="multiple"
-                allowClear
-                placeholder={t('orders.filterByStatus')}
-                value={statusFilter}
-                onChange={setStatusFilter}
-                className="min-w-[200px] max-w-full"
-                options={statusOptions.length ? statusOptions : fallbackStatusOptions}
-              />
-            }
-          />
+
           <div className="hidden md:block">
             <Table
               rowKey="id"
@@ -943,6 +698,8 @@ export function OrdersListPage() {
                 offsetHeader: 0,
                 getContainer: () => document.getElementById('dashboard-scroll-container') ?? window,
               }}
+              locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} /> }}
+              rowClassName={(record) => (freshIds.has(String(record.id)) ? 'orders-row-fresh' : '')}
               onRow={(record) => ({
                 onClick: (e) => {
                   const el = /** @type {HTMLElement} */ (e.target)
@@ -953,8 +710,8 @@ export function OrdersListPage() {
               })}
               expandable={{
                 expandedRowRender: (record) => {
-                  const drvId = getEffectiveDriverId(record, getDriverId)
-                  const drv = drvId ? resolveAssignedDriverDisplay(drvId, apiDrivers) : null
+                  const drvId = effectiveDriverId(record)
+                  const drv = driverDisplay(record)
                   return (
                     <div className="space-y-3 max-w-4xl">
                       {record.isExternal ? (
@@ -983,8 +740,12 @@ export function OrdersListPage() {
                               {drv.phone}
                             </span>
                           </span>
+                        ) : drvId ? (
+                          <span className="font-medium text-slate-800">{t('orders.driverById', { id: drvId })}</span>
                         ) : (
-                          <span className="text-slate-400">{t('orders.unassigned')}</span>
+                          <span className="text-slate-400">
+                            {isAdmin ? t('orders.unassigned') : t('orders.driverNotAssignedYet')}
+                          </span>
                         )}
                       </div>
                       <OrderFulfillmentStepper status={record.status} />
@@ -997,79 +758,76 @@ export function OrdersListPage() {
                 pageSize,
                 total: displayTotal,
                 showTotal: (total) => t('orders.pagination', { count: total }),
-                onChange: (p, ps) => {
-                  setPage(p)
-                  setPageSize(ps)
-                },
+                onChange: changePage,
               })}
               size={DASHBOARD_TABLE_PROPS.size}
             />
           </div>
 
           <div className="space-y-3 md:hidden">
-            {mobilePageData.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            {pageRows.length === 0 ? (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} />
             ) : (
-              mobilePageData.map((record) => (
+              pageRows.map((record) => (
                 <article
                   key={record.id}
-                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                  className={[
+                    'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm',
+                    freshIds.has(String(record.id)) ? 'orders-row-fresh' : '',
+                  ].join(' ')}
                 >
                   <div className="h-1 bg-gradient-to-r from-[#FF7D29] via-orange-300 to-amber-200" />
                   <div className="space-y-4 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="shrink-0">{renderOrderColumn('productImageUrl', record)}</div>
-                        <div className="min-w-0 space-y-1">
-                          {renderOrderColumn('number', record)}
-                          <div className="truncate text-sm text-slate-600">
-                            <ExternalOrderProductCell
-                              name={record.primaryProductName}
-                              isExternal={record.isExternal}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                      <div className="shrink-0">{renderOrderColumn('status', record)}</div>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      className="flex w-full cursor-pointer items-start justify-between gap-3 rounded-lg text-start outline-none focus-visible:ring-2 focus-visible:ring-[#FF7D29]/35"
+                      onClick={() => openOrderDetail(record)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          openOrderDetail(record)
+                        }
+                      }}
+                      aria-label={t('orders.viewDetails')}
+                    >
+                      {renderOrderCell(record)}
+                      <div className="shrink-0">{renderStatusTag(record)}</div>
                     </div>
 
                     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-slate-100 py-3 text-sm">
                       <div className="min-w-0">
-                        <dt className="text-xs text-slate-500">{t('orders.colOrderType')}</dt>
-                        <dd className="mt-1 truncate font-medium text-slate-800">
-                          {renderOrderColumn('orderType', record)}
-                        </dd>
-                      </div>
-                      <div className="min-w-0">
                         <dt className="text-xs text-slate-500">{t('orders.colCustomer')}</dt>
-                        <dd className="mt-1 truncate font-medium text-slate-800">
-                          {renderOrderColumn('customerName', record)}
-                        </dd>
+                        <dd className="mt-1 truncate font-medium text-slate-800">{renderCustomerCell(record)}</dd>
                       </div>
                       <div className="min-w-0">
                         <dt className="text-xs text-slate-500">{t('orders.colTotal')}</dt>
-                        <dd className="mt-1 font-semibold text-slate-900">
-                          {renderOrderColumn('total', record)}
+                        <dd className="mt-1 font-semibold text-slate-900 tabular-nums">
+                          {Number(record.total).toFixed(2)}
                         </dd>
                       </div>
-                      <div className="min-w-0">
-                        <dt className="text-xs text-slate-500">{t('orders.colCoupon')}</dt>
-                        <dd className="mt-1 truncate">{renderOrderColumn('coupon', record)}</dd>
-                      </div>
-                      <div className="col-span-2 min-w-0">
-                        <dt className="text-xs text-slate-500">{t('orders.colDeliveredAt')}</dt>
-                        <dd className="mt-1">{renderOrderColumn('deliveredAt', record)}</dd>
-                      </div>
+                      {record.status === 'cancelled' || showsDeliveryTime(record) ? (
+                        <div className="col-span-2 min-w-0">
+                          <dt className="text-xs text-slate-500">
+                            {record.status === 'cancelled' ? t('orders.cancellationReason') : t('orders.colDeliveredAt')}
+                          </dt>
+                          <dd className="mt-1">
+                            {record.status === 'cancelled' ? (
+                              <CancellationReasonText order={record} />
+                            ) : (
+                              <DeliveryTimeCell order={record} />
+                            )}
+                          </dd>
+                        </div>
+                      ) : null}
                     </dl>
 
                     <div className="space-y-2">
                       <p className="text-xs font-medium text-slate-500">{t('orders.driver')}</p>
-                      {renderOrderColumn('driver', record)}
+                      {renderDriverCell(record)}
                     </div>
 
-                    <AntButton type="primary" block onClick={() => openOrderDetail(record)}>
-                      {t('orders.viewDetails')}
-                    </AntButton>
+                    {renderActionCell(record, true)}
                   </div>
                 </article>
               ))
@@ -1084,7 +842,7 @@ export function OrdersListPage() {
                   pageSize={pageSize}
                   total={displayTotal}
                   showSizeChanger={false}
-                  onChange={setPage}
+                  onChange={(p) => changePage(p)}
                 />
               </div>
             ) : null}
@@ -1092,7 +850,7 @@ export function OrdersListPage() {
         </Spin>
       </Card>
 
-      <OrderDetailModal
+      <OrderDetailDrawer
         open={Boolean(detailOrder)}
         orderId={detailOrder?.id ?? null}
         previewRecord={detailOrder?.record ?? null}

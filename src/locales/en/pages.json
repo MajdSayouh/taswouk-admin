@@ -739,7 +739,36 @@
     "cardTitle": "Orders ({{suffix}})",
     "suffixFiltered": "{{shown}} shown · {{total}} total",
     "suffixCount": "{{total}}",
-    "searchPlaceholder": "Search order #, customer, store, product, status, total…",
+    "searchPlaceholder": "Search by order #, customer name or phone, amount…",
+    "colAction": "Action",
+    "tabs": {
+      "all": "All",
+      "pending": "New",
+      "in_progress": "In progress",
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
+    },
+    "empty": {
+      "all": "No orders yet.",
+      "pending": "No new orders right now.",
+      "in_progress": "No orders in progress right now.",
+      "delivered": "No delivered orders yet.",
+      "cancelled": "No cancelled orders.",
+      "filtered": "No orders match the search or filters."
+    },
+    "advancedFilters": {
+      "title": "Advanced filters",
+      "clear": "Clear filters"
+    },
+    "actions": {
+      "more": "More actions for order {{order}}",
+      "deliverDirect": "Mark delivered now"
+    },
+    "sortByDeliveredAt": "Sort by delivery time",
+    "noDriversAvailable": "No drivers available",
+    "driverById": "Driver #{{id}}",
+    "driverNotAssignedYet": "No driver assigned yet",
+    "driverAdminOnly": "Only admins can assign drivers.",
     "filterByStatus": "Filter by status",
     "statusesPlaceholder": "Statuses",
     "colOrder": "Order",
@@ -992,6 +1021,12 @@
     "mockBadge": "Demo",
     "externalBadge": "External",
     "detail": {
+      "tabs": {
+        "summary": "Summary",
+        "items": "Products",
+        "payment": "Payment & adjustments",
+        "tracking": "Tracking & notes"
+      },
       "title": "Order {{order}}",
       "titleLoading": "Order details",
       "loadError": "Could not load order details.",
