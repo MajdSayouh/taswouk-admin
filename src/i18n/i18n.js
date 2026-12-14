@@ -5,25 +5,16 @@ import ar from '../locales/ar/common.json'
 import en from '../locales/en/common.json'
 import arPages from '../locales/ar/pages.json'
 import enPages from '../locales/en/pages.json'
+import { i18nOptions } from './i18nOptions.js'
 
 void i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
+    ...i18nOptions,
     resources: {
       ar: { common: ar, pages: arPages },
       en: { common: en, pages: enPages },
-    },
-    lng: 'ar',
-    fallbackLng: 'ar',
-    supportedLngs: ['ar', 'en'],
-    defaultNS: 'common',
-    ns: ['common', 'pages'],
-    interpolation: { escapeValue: false },
-    detection: {
-      order: ['localStorage'],
-      caches: ['localStorage'],
-      lookupLocalStorage: 'i18nextLng',
     },
   })
 
