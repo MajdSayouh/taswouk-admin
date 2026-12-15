@@ -337,7 +337,7 @@ function WalletKpi({ customer }) {
         {t('customer.walletBalance')}
       </p>
       <p className="mt-1 text-xl font-semibold tabular-nums text-[#FF7D29]">
-        {formatSyp(customer.walletBalance)}
+        {customer.walletBalance == null ? t('shared.emDash') : formatSyp(customer.walletBalance)}
       </p>
       <p className="mt-0.5 text-xs text-[#FF7D29] group-hover:underline">{t('customer.walletOpen')}</p>
     </Link>

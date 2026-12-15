@@ -2341,6 +2341,7 @@
       "title": "Customer balance",
       "intro": "The app balance (Taswouk wallet), not cash payments: where each amount that went into the wallet came from, and how much of it is still in the balance. Spending takes the oldest source first, and cancelling an order paid from the balance gives the money back to the sources it was taken from.",
       "loadError": "Could not load the customer's balance",
+      "backendMissing": "The balance sources are not available yet: the server update behind them has not been deployed.",
       "backToCustomer": "Customer page",
       "balance": "Current balance",
       "credited": "Total put into the wallet",

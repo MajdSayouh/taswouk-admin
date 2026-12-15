@@ -15,7 +15,7 @@ import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx
 import { queryKeys } from '../../query/queryKeys.js'
 import { getCustomerWallet } from '../../services/customerService.js'
 import { customerPath } from '../../utils/customerProfile.js'
-import { referralSummary, sourceState } from '../../utils/customerWallet.js'
+import { isWalletRouteMissing, referralSummary, sourceState } from '../../utils/customerWallet.js'
 import { parseInstant } from '../../utils/deliveryTime.js'
 import { formatSyp } from '../../utils/externalOrder.js'
 import { ORDER_STATUS_COLORS } from '../../utils/topStores.js'
@@ -409,6 +409,7 @@ function CustomerWallet({ id }) {
     retry: (failures, err) => err?.status !== 404 && failures < 1,
   })
   const wallet = query.data
+  const routeMissing = query.isError && isWalletRouteMissing(query.error)
   const BackIcon = i18n.dir() === 'rtl' ? ArrowRightOutlined : ArrowLeftOutlined
 
   function goBack() {
@@ -424,6 +425,14 @@ function CustomerWallet({ id }) {
     </Button>
   )
 
+  if (routeMissing) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <Alert type="info" showIcon title={t('customer.wallet.backendMissing')} />
+      </div>
+    )
+  }
   if (!valid || (query.isError && query.error?.status === 404)) {
     return (
       <div className="space-y-6">

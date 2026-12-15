@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   customerWalletPath,
+  isWalletRouteMissing,
   mapCustomerWallet,
   referralSummary,
   sourceState,
@@ -129,7 +130,16 @@ test('an empty answer maps to an empty wallet', () => {
 
 test('the customer page carries the balance, and the order its wallet payment', () => {
   assert.equal(mapCustomerProfile({ id: 1, wallet_balance: 1400 }).walletBalance, 1400)
-  assert.equal(mapCustomerProfile({ id: 1 }).walletBalance, 0)
+  // An older backend sends no balance: shown as unknown, never as 0.
+  assert.equal(mapCustomerProfile({ id: 1 }).walletBalance, null)
+  assert.equal(mapCustomerProfile({ id: 1, wallet_balance: 0 }).walletBalance, 0)
   assert.equal(normalizeOrderDetail({ id: 3, wallet_amount_applied: 250 }).walletAmountApplied, 250)
   assert.equal(normalizeOrderDetail({ id: 3 }).walletAmountApplied, 0)
+})
+
+test('a server without the wallet route is told apart from an unknown customer', () => {
+  assert.equal(isWalletRouteMissing({ status: 404, data: '<!doctype html><h1>Not Found</h1>' }), true)
+  assert.equal(isWalletRouteMissing({ status: 404, data: { detail: 'العميل غير موجود' } }), false)
+  assert.equal(isWalletRouteMissing({ status: 500, data: '' }), false)
+  assert.equal(isWalletRouteMissing(null), false)
 })

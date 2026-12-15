@@ -39,6 +39,15 @@ const num = (value) => {
 const cents = (value) => Math.round(num(value) * 100) / 100
 
 /**
+ * A 404 that is not the backend's «العميل غير موجود» (JSON `detail`) but a server without the
+ * wallet route at all — the dashboard published before mjgrouptech/taswouk-v2.0.0#193 was deployed.
+ * @param {any} err
+ */
+export function isWalletRouteMissing(err) {
+  return err?.status === 404 && !(err?.data && typeof err.data === 'object' && err.data.detail)
+}
+
+/**
  * How much of a source is left: 'full' (untouched), 'partial', or 'spent'.
  * @param {{ amount: number, remaining: number }} source
  */
