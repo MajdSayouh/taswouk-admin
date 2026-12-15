@@ -6,6 +6,7 @@
 import { cloneElement, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Drawer, Descriptions, Grid, Table, Tabs, Tag, Spin, Alert, Button, Dropdown, Popconfirm, Tooltip, message } from 'antd'
 import { DeleteOutlined, DownOutlined, EditOutlined, PlusOutlined, WalletOutlined } from '@ant-design/icons'
 import { DeliveryTimeCell } from './DeliveryTimeCell.jsx'
@@ -50,6 +51,7 @@ import { depositParts } from '../../utils/orderDeposits.js'
 import { deliveryFeeParts, deliveryFeeSum } from '../../utils/orderDeliveryFee.js'
 import { adjustmentParts, adjustmentSum, signedMoney } from '../../utils/orderAdjustments.js'
 import { customerNotes, DELIVERY_INSTRUCTIONS } from '../../utils/customerNotes.js'
+import { customerWalletPath } from '../../utils/customerWallet.js'
 
 function buildMockDetailPayload(record) {
   return {
@@ -1045,6 +1047,33 @@ export function OrderDetailDrawer({
                             </span>
                           </span>
                         </span>
+                      </Descriptions.Item>
+                    ) : null}
+                    {detail.walletAmountApplied > 0 ? (
+                      // «رصيد التطبيق» (owner, 2026-12-15): the customer's Taswouk balance, not cash —
+                      // linked, for the admin, to where that balance came from.
+                      <Descriptions.Item label={t('orders.detail.walletAmount')} span="filled">
+                        {isAdmin && !isMockPreview && customerWalletPath(detail.customerId) ? (
+                          <Link
+                            to={customerWalletPath(detail.customerId)}
+                            title={t('customer.walletOpen')}
+                            className="inline-flex items-center gap-1 font-semibold text-[#FF7D29] hover:underline"
+                            onClick={(e) => {
+                              // A new tab leaves the drawer open here.
+                              if (!e.ctrlKey && !e.metaKey && !e.shiftKey) onClose?.()
+                            }}
+                          >
+                            <WalletOutlined />
+                            <span className="tabular-nums" dir="ltr">
+                              {detail.walletAmountApplied.toFixed(2)} SYP
+                            </span>
+                          </Link>
+                        ) : (
+                          <span className="font-semibold tabular-nums" dir="ltr">
+                            {detail.walletAmountApplied.toFixed(2)} SYP
+                          </span>
+                        )}
+                        <span className="block text-xs text-slate-500">{t('orders.detail.walletAmountHint')}</span>
                       </Descriptions.Item>
                     ) : null}
                     {feeParts.length > 0 ? (

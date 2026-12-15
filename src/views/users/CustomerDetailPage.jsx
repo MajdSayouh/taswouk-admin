@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert, Avatar, Descriptions, Empty, Segmented, Skeleton, Table, Tag } from 'antd'
-import { ArrowLeftOutlined, ArrowRightOutlined, ShopOutlined, UserOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, ArrowRightOutlined, ShopOutlined, UserOutlined, WalletOutlined } from '@ant-design/icons'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
@@ -13,6 +13,7 @@ import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx
 import { queryKeys } from '../../query/queryKeys.js'
 import { getCustomerProfile } from '../../services/customerService.js'
 import { customerPath } from '../../utils/customerProfile.js'
+import { customerWalletPath } from '../../utils/customerWallet.js'
 import { parseInstant } from '../../utils/deliveryTime.js'
 import { formatSyp } from '../../utils/externalOrder.js'
 import { resolvePublicMediaUrl } from '../../utils/mediaUrl.js'
@@ -321,6 +322,28 @@ function Kpi({ label, value, tone, className = '' }) {
   )
 }
 
+/** «رصيد العميل» (owner, 2026-12-15): the Taswouk wallet now, linked to where it came from. */
+function WalletKpi({ customer }) {
+  const { t } = useTranslation('pages')
+  const path = customerWalletPath(customer.id)
+  return (
+    <Link
+      to={path ?? '#'}
+      title={t('customer.walletOpen')}
+      className="group block rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-3 shadow-sm shadow-slate-200/60 transition hover:border-[#FF7D29] hover:bg-orange-50"
+    >
+      <p className="flex items-center gap-1.5 text-xs text-slate-600">
+        <WalletOutlined />
+        {t('customer.walletBalance')}
+      </p>
+      <p className="mt-1 text-xl font-semibold tabular-nums text-[#FF7D29]">
+        {formatSyp(customer.walletBalance)}
+      </p>
+      <p className="mt-0.5 text-xs text-[#FF7D29] group-hover:underline">{t('customer.walletOpen')}</p>
+    </Link>
+  )
+}
+
 function CustomerDetail({ id }) {
   const { t, i18n } = useTranslation('pages')
   const navigate = useNavigate()
@@ -423,7 +446,7 @@ function CustomerDetail({ id }) {
         {header}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Kpi
           label={t('customer.ordersCount')}
           value={customer.ordersCount.toLocaleString()}
@@ -448,8 +471,8 @@ function CustomerDetail({ id }) {
           label={t('customer.deliveredAmount')}
           value={formatSyp(customer.deliveredAmount)}
           tone="text-slate-900"
-          className="col-span-2 lg:col-span-1"
         />
+        <WalletKpi customer={customer} />
       </div>
 
       <div className="grid items-start gap-6 xl:grid-cols-2">

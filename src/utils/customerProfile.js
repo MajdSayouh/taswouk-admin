@@ -44,6 +44,8 @@ export function mapCustomerProfile(raw) {
     openCount: Number(raw?.open_count ?? 0),
     cancelledCount: Number(raw?.cancelled_count ?? 0),
     deliveredAmount: Number(raw?.delivered_amount ?? 0),
+    // «رصيد العميل»: the Taswouk wallet now; its sources are on the wallet page.
+    walletBalance: Number(raw?.wallet_balance ?? 0),
     firstOrderAt: raw?.first_order_at ?? null,
     lastOrderAt: raw?.last_order_at ?? null,
     statuses: ORDER_STATUS_KEYS.map((status) => {
