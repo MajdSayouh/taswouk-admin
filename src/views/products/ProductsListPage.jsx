@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Table, Space, Alert, Spin, message, Select, Button as AntButton, Switch, Modal, Progress } from 'antd'
-import * as storeService from '../../services/storeService.js'
 import * as productService from '../../services/productService.js'
 import {
   emptyProductVariantMigrationProgress,
@@ -24,7 +23,7 @@ import { TableRowActions } from '../../components/tables/TableRowActions.jsx'
 import { DashboardAddLinkButton } from '../../components/tables/DashboardAddButton.jsx'
 import { buildDashboardPagination, DASHBOARD_TABLE_PROPS } from '../../components/tables/tableDefaults.js'
 import { matchesActiveTriState } from '../../utils/tableFilters.js'
-import { mapStoreFromApi } from '../../models/Store.js'
+import { storesListQuery } from '../../query/fetchers/storesList.js'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { ProductTableThumbnail } from '../../components/products/ProductTableThumbnail.jsx'
@@ -126,11 +125,7 @@ export function ProductsListPage() {
   const [subcategoryFilterId, setSubcategoryFilterId] = useState(null)
 
   const storesQuery = useQuery({
-    queryKey: queryKeys.stores.all(),
-    queryFn: async ({ signal }) => {
-      const list = await storeService.listStores({ signal })
-      return Array.isArray(list) ? list.map(mapStoreFromApi) : []
-    },
+    ...storesListQuery(),
     enabled: !!token,
   })
 

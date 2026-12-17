@@ -3,8 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button as AntButton, InputNumber, Modal, Select, Switch, Typography, message } from 'antd'
 import * as productService from '../../services/productService.js'
-import * as storeService from '../../services/storeService.js'
-import { mapStoreFromApi } from '../../models/Store.js'
+import { storesListQuery } from '../../query/fetchers/storesList.js'
 import { parseBulkOfferValue } from '../../utils/bulkOffer.js'
 import { queryKeys } from '../../query/queryKeys.js'
 
@@ -43,11 +42,7 @@ export function CategoryOfferModal({ category, onClose }) {
   const [busy, setBusy] = useState(/** @type {'apply' | 'remove' | null} */ (null))
 
   const storesQuery = useQuery({
-    queryKey: queryKeys.stores.all(),
-    queryFn: async ({ signal }) => {
-      const list = await storeService.listStores({ signal })
-      return Array.isArray(list) ? list.map(mapStoreFromApi) : []
-    },
+    ...storesListQuery(),
     enabled: category != null,
   })
 

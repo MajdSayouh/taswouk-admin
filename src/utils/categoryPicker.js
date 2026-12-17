@@ -79,6 +79,23 @@ export function categoryScopeForStoreType(storeType) {
 }
 
 /**
+ * The section of the store picked in a product form, looked up in the shared stores list
+ * (`storesListQuery`: `mapStoreFromApi` models, whose type field is `storeType`).
+ * `undefined` with no store picked, or one the list does not hold.
+ *
+ * @param {{ id: string, storeType?: string }[] | null | undefined} stores
+ * @param {string | number | null | undefined} storeId
+ * @returns {'store' | 'restaurant' | 'mall' | 'pharmacy' | undefined}
+ */
+export function categoryScopeForStoreId(stores, storeId) {
+  if (storeId == null || storeId === '') return undefined
+  const store = (Array.isArray(stores) ? stores : []).find(
+    (s) => String(s?.id) === String(storeId),
+  )
+  return categoryScopeForStoreType(store?.storeType)
+}
+
+/**
  * `scoped` plus the currently selected row taken from `all`, when the selection is
  * outside the scoped list — so editing a product whose category is in another
  * section still shows that category instead of a bare id.
