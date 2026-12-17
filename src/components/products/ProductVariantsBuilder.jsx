@@ -705,6 +705,8 @@ export function ProductVariantsBuilder({
   }
 
   // ── Render ─────────────────────────────────────────────────────────────────
+  // The bulk tools stay above the table (owner, 2026-12-14), waiting for a selection.
+  const noSelection = selectedKeys.length === 0
 
   return (
     <div className="space-y-4">
@@ -1145,44 +1147,55 @@ export function ProductVariantsBuilder({
 
         {view === 'table' && rows.length > 0 ? (
         <div className="space-y-2">
-          {selectedKeys.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-orange-200 bg-orange-50/70 p-2.5 text-xs">
-              <span className="font-semibold text-slate-800">
-                {t('products.builder.selected', { count: selectedKeys.length })}
-              </span>
-              <button type="button" className="text-slate-500 hover:text-slate-800" onClick={() => setSelectedKeys([])}>
-                {t('products.builder.clearSelection')}
-              </button>
+          {rows.length > 0 ? (
+            <div
+              className={[
+                'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-2.5 text-xs',
+                noSelection ? 'border-slate-200 bg-white' : 'border-orange-200 bg-orange-50/70',
+              ].join(' ')}
+            >
+              {noSelection ? (
+                <span className="font-medium text-slate-500">{t('products.builder.selectRowsHint')}</span>
+              ) : (
+                <>
+                  <span className="font-semibold text-slate-800">
+                    {t('products.builder.selected', { count: selectedKeys.length })}
+                  </span>
+                  <button type="button" className="text-slate-500 hover:text-slate-800" onClick={() => setSelectedKeys([])}>
+                    {t('products.builder.clearSelection')}
+                  </button>
+                </>
+              )}
               <span className="h-4 w-px bg-orange-200" aria-hidden />
               <span className="inline-flex items-center gap-1">
                 {t('products.builder.bulkPrice')}
-                <InputNumber size="small" min={0.01} step={0.01} className="!w-24" value={bulkPrice} onChange={setBulkPrice} />
-                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" disabled={!(bulkPrice > 0)} onClick={() => bulk({ price: bulkPrice })}>
+                <InputNumber size="small" min={0.01} step={0.01} className="!w-24" value={bulkPrice} onChange={setBulkPrice} disabled={noSelection} />
+                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" disabled={noSelection || !(bulkPrice > 0)} onClick={() => bulk({ price: bulkPrice })}>
                   {t('products.builder.apply')}
                 </Button>
               </span>
               <span className="inline-flex items-center gap-1">
                 {t('products.builder.bulkOffer')}
-                <InputNumber size="small" min={0.01} step={0.01} className="!w-24" value={bulkOffer} onChange={setBulkOffer} />
-                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" disabled={!(bulkOffer > 0)} onClick={applyBulkOffer}>
+                <InputNumber size="small" min={0.01} step={0.01} className="!w-24" value={bulkOffer} onChange={setBulkOffer} disabled={noSelection} />
+                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" disabled={noSelection || !(bulkOffer > 0)} onClick={applyBulkOffer}>
                   {t('products.builder.apply')}
                 </Button>
-                <Button type="button" variant="ghost" className="!px-2 !py-1 !text-xs" onClick={() => bulk({ clearOffer: true })}>
+                <Button type="button" variant="ghost" className="!px-2 !py-1 !text-xs" disabled={noSelection} onClick={() => bulk({ clearOffer: true })}>
                   {t('products.builder.endOffer')}
                 </Button>
               </span>
               <span className="inline-flex items-center gap-1">
                 {t('products.builder.bulkStock')}
-                <InputNumber size="small" min={0} precision={0} className="!w-20" value={bulkStock} onChange={setBulkStock} />
-                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" disabled={bulkStock == null} onClick={() => bulk({ stock: bulkStock })}>
+                <InputNumber size="small" min={0} precision={0} className="!w-20" value={bulkStock} onChange={setBulkStock} disabled={noSelection} />
+                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" disabled={noSelection || bulkStock == null} onClick={() => bulk({ stock: bulkStock })}>
                   {t('products.builder.apply')}
                 </Button>
               </span>
               <span className="inline-flex items-center gap-1">
-                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" onClick={() => changeStatus(selectedKeys, 'active')}>
+                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" disabled={noSelection} onClick={() => changeStatus(selectedKeys, 'active')}>
                   {t('products.builder.activate')}
                 </Button>
-                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" onClick={() => changeStatus(selectedKeys, 'inactive')}>
+                <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" disabled={noSelection} onClick={() => changeStatus(selectedKeys, 'inactive')}>
                   {t('products.builder.deactivate')}
                 </Button>
               </span>
@@ -1197,7 +1210,7 @@ export function ProductVariantsBuilder({
                   e.target.value = ''
                 }}
               />
-              <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" onClick={() => bulkImageInput.current?.click()}>
+              <Button type="button" variant="secondary" className="!px-2 !py-1 !text-xs" disabled={noSelection} onClick={() => bulkImageInput.current?.click()}>
                 <PictureOutlined className="me-1" />
                 {t('products.builder.bulkImage')}
               </Button>
@@ -1206,9 +1219,10 @@ export function ProductVariantsBuilder({
                 okText={t('products.builder.confirmOk')}
                 cancelText={t('products.builder.confirmCancel')}
                 okButtonProps={{ danger: true }}
+                disabled={noSelection}
                 onConfirm={() => removeRows(selectedKeys)}
               >
-                <Button type="button" variant="ghost" className="!px-2 !py-1 !text-xs !text-rose-600 hover:!bg-rose-50">
+                <Button type="button" variant="ghost" className="!px-2 !py-1 !text-xs !text-rose-600 hover:!bg-rose-50" disabled={noSelection}>
                   <DeleteOutlined className="me-1" />
                   {t('products.builder.bulkDelete')}
                 </Button>
