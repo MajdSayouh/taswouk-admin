@@ -101,14 +101,14 @@
     "externalShops": "المتاجر الخارجية",
     "createExternalShop": "إنشاء متجر خارجي",
     "editExternalShop": "تعديل متجر خارجي",
-    "defaultApp": "إدارة جومران",
+    "defaultApp": "Taswouk Order Management",
     "liveDrivers": "الخريطة الحية لعمال التوصيل",
     "deliveryRuns": "جداول تسليم الطلبات المحلية",
     "externalInvoices": "أسعار طلبات المتاجر العالمية",
     "contactChannels": "أرقام «تواصل معنا»"
   },
   "topbar": {
-    "subtitle": "لوحة إدارة متجر جومران",
+    "subtitle": "Taswouk Order Management",
     "signOut": "تسجيل الخروج",
     "signIn": "تسجيل الدخول",
     "signedIn": "مسجّل الدخول",

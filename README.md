@@ -1,6 +1,6 @@
-# Tasouwk Dashboard
+# Taswouk Order Management
 
-Admin dashboard for Jomran, built with React 19, Vite, Ant Design, and Tailwind CSS.
+Admin dashboard for Taswouk, built with React 19, Vite, Ant Design, and Tailwind CSS.
 
 ## Requirements
 
