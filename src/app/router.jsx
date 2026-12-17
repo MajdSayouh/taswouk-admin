@@ -1,6 +1,6 @@
 // View layer: defines all top-level routes for the admin dashboard UI
 import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate, Outlet } from 'react-router-dom'
+import { Route, Navigate, Outlet } from 'react-router-dom'
 import { DashboardLayout } from '../layouts/DashboardLayout'
 import { LoginPage } from '../views/auth/LoginPage'
 import { RequireAuth } from './RequireAuth.jsx'
@@ -197,9 +197,13 @@ function LazyPage({ children }) {
   return <Suspense fallback={<PageLoader />}>{children}</Suspense>
 }
 
-export function AppRouter() {
+/**
+ * Every route of the dashboard as <Route> elements, for createRoutesFromElements in dataRouter.js
+ * (it is called there, not rendered). Same routes and order as the <Routes> it replaces.
+ */
+export function AppRoutes() {
   return (
-    <Routes>
+    <>
       <Route path="/" element={<Navigate to="/home" replace />} />
 
       <Route element={<GuestOnly />}>
@@ -698,6 +702,6 @@ export function AppRouter() {
       </Route>
 
       <Route path="*" element={<Navigate to="/home" replace />} />
-    </Routes>
+    </>
   )
 }
