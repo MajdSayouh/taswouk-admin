@@ -21,7 +21,7 @@ import { readLastProductStore, readLastServiceStore } from './productFormSection
  * - A store named in the link (`?storeId=`, its edit page's «+ إضافة منتج»): that store, locked,
  *   in its own section whatever `?service=` says. Ignored until the store is listed.
  * - A seller whose stores are all in one section (a single store included) skips the step.
- * - Otherwise `?service=` if it names a section (or `global`) the user has stores in when a seller.
+ * - Otherwise `?service=` if it names a section (or `global`) with at least one listed store.
  *
  * @param {{
  *   requestedService?: string | null
@@ -39,12 +39,14 @@ export function resolveCreateService({ requestedService, requestedStoreId, store
       return { service: storeServiceKey(store.storeType), lockedStoreId: String(store.id), canChange: false }
     }
   }
-  const sellerKeys = new Set(list.map((s) => storeServiceKey(s?.storeType)))
-  if (isSeller && sellerKeys.size === 1) {
-    return { service: [...sellerKeys][0], lockedStoreId: null, canChange: false }
+  const listedKeys = new Set(list.map((s) => storeServiceKey(s?.storeType)))
+  if (isSeller && listedKeys.size === 1) {
+    return { service: [...listedKeys][0], lockedStoreId: null, canChange: false }
   }
+  // A section with no store to add to (the market before its stores exist, a seller's other
+  // sections) is the step's disabled card or no card at all: the link opens the step instead.
   let service = productServiceByKey(requestedService)?.key ?? null
-  if (service && isSeller && !sellerKeys.has(service)) service = null
+  if (service && !listedKeys.has(service)) service = null
   return { service, lockedStoreId: null, canChange: service != null }
 }
 

@@ -136,6 +136,19 @@ export function countStoresByService(stores) {
 }
 
 /**
+ * The products list on a section's tab (`?service=`), and optionally one of its stores. The list
+ * has a tab for each of the four sections only: any other key opens «الكل».
+ * @param {{ service?: string | null, storeId?: string | number | null }} [options]
+ */
+export function productsListPath({ service, storeId } = {}) {
+  const params = new URLSearchParams()
+  if (PRODUCT_SERVICES.some((s) => s.key === service)) params.set('service', String(service))
+  if (storeId != null && String(storeId) !== '') params.set('store_id', String(storeId))
+  const query = params.toString()
+  return query ? `/products?${query}` : '/products'
+}
+
+/**
  * The add-product page for a section, and optionally one store of it (locked in the form).
  * @param {{ service?: string | null, storeId?: string | number | null }} [options]
  */

@@ -232,6 +232,7 @@
       "colName": "Name",
       "colSku": "SKU",
       "colCategory": "Category",
+      "colSection": "Section",
       "colDescription": "Description",
       "colPrice": "Price (SYP)",
       "colStore": "Store",
@@ -751,25 +752,37 @@
       "products": "Products",
       "add": "Add"
     },
+    "list": {
+      "all": "All",
+      "countHint": "Includes inactive products",
+      "storeLabel": "Store:",
+      "pickStore": "Pick a store",
+      "pickStorePrompt": "Pick a store to see its products.",
+      "noStores": "No stores in this section yet."
+    },
     "syrian": {
       "name": "Local store",
       "plural": "Local stores",
-      "description": "Products of local stores, with store categories."
+      "description": "Products of local stores, with store categories.",
+      "addProduct": "+ Add local store product"
     },
     "mall": {
       "name": "Market",
       "plural": "Market",
-      "description": "Market products, with market categories."
+      "description": "Market products, with market categories.",
+      "addProduct": "+ Add market product"
     },
     "restaurant": {
       "name": "Restaurant",
       "plural": "Restaurants",
-      "description": "Restaurant dishes and meals, with restaurant categories."
+      "description": "Restaurant dishes and meals, with restaurant categories.",
+      "addProduct": "+ Add restaurant product"
     },
     "pharmacy": {
       "name": "Pharmacy",
       "plural": "Pharmacies",
-      "description": "Pharmacy products, with pharmacy categories."
+      "description": "Pharmacy products, with pharmacy categories.",
+      "addProduct": "+ Add pharmacy product"
     },
     "global": {
       "name": "Global store",
