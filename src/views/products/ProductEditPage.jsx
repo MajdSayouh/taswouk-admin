@@ -7,6 +7,7 @@ import { Alert, Spin, message } from 'antd'
 import * as productService from '../../services/productService.js'
 import { queryKeys } from '../../query/queryKeys.js'
 import { useCategoriesViewModel } from '../../viewmodels/useCategoriesViewModel.js'
+import { resolveSavedCategory } from './productSavedCategory.js'
 import { buildProductUpdatePayload } from '../../utils/productWritePayload.js'
 import { extraCategoryIdsFromApi } from '../../utils/productCategoryIds.js'
 import { Button } from '../../components/ui/Button'
@@ -66,41 +67,6 @@ function normalizeSizesFromApi(raw) {
 function normalizeColorsFromApi(raw) {
   if (Array.isArray(raw)) return raw.map((c) => String(c).trim()).filter(Boolean)
   return commaSplit(raw)
-}
-
-function findCategoryMatch(categories, value) {
-  const normalized = String(value ?? '').trim()
-  if (!normalized) return null
-  const byId = categories.find((c) => String(c.id ?? '').trim() === normalized)
-  if (byId) return { id: String(byId.id), name: String(byId.name ?? '').trim() }
-  const target = normalized.toLowerCase()
-  const byName = categories.find((c) => String(c.name ?? '').trim().toLowerCase() === target)
-  if (byName) return { id: String(byName.id), name: String(byName.name ?? '').trim() }
-  return null
-}
-
-function findSubcategoryMatch(subcategories, categoryId, value) {
-  const normalized = String(value ?? '').trim()
-  if (!normalized) return null
-  const scoped = subcategories.filter((s) => !categoryId || String(s.categoryId) === String(categoryId))
-  const byId = scoped.find((s) => String(s.id ?? '').trim() === normalized)
-  if (byId) {
-    return {
-      id: String(byId.id),
-      name: String(byId.name ?? '').trim(),
-      categoryId: String(byId.categoryId ?? ''),
-    }
-  }
-  const target = normalized.toLowerCase()
-  const byName = scoped.find((s) => String(s.name ?? '').trim().toLowerCase() === target)
-  if (byName) {
-    return {
-      id: String(byName.id),
-      name: String(byName.name ?? '').trim(),
-      categoryId: String(byName.categoryId ?? ''),
-    }
-  }
-  return null
 }
 
 /** A standard variant has no customer-selectable options (including repaired legacy rows). */
@@ -454,57 +420,8 @@ export function ProductEditPage() {
     // Category data can arrive after the product. Resolve it once, then preserve user edits when
     // product queries are invalidated by image/variant actions or background refetches.
     if (hydratedCategoryProductIdRef.current === id) return
-    const rawCategoryId = raw?.category_id ?? raw?.category_details?.id ?? null
-    const asCategory = findCategoryMatch(categories, rawCategoryId)
-    const asSubcategory =
-      asCategory == null ? findSubcategoryMatch(subcategories, '', rawCategoryId) : null
-
-    const fallbackCategoryByName = findCategoryMatch(categories, raw?.category)
-    const fallbackSubByName = findSubcategoryMatch(
-      subcategories,
-      fallbackCategoryByName?.id ?? '',
-      raw?.sub_category,
-    )
-
-    const nextCategoryId =
-      asCategory?.id ??
-      asSubcategory?.categoryId ??
-      fallbackCategoryByName?.id ??
-      fallbackSubByName?.categoryId ??
-      ''
-    const nextCategoryName =
-      categories.find((c) => String(c.id) === String(nextCategoryId))?.name ??
-      fallbackCategoryByName?.name ??
-      (raw?.category != null
-        ? String(raw.category).trim()
-        : raw?.category_details?.parent?.name != null
-          ? String(raw.category_details.parent.name).trim()
-          : '')
-
-    const subcategoryFromId =
-      asSubcategory != null ? findSubcategoryMatch(subcategories, nextCategoryId, asSubcategory.id) : null
-    const subcategoryMatch =
-      subcategoryFromId ??
-      findSubcategoryMatch(
-        subcategories,
-        nextCategoryId,
-        raw?.sub_category ?? raw?.category_details?.name,
-      )
-    const nextSubCategoryId = subcategoryMatch?.id ?? ''
-    const nextSubCategoryName =
-      subcategoryMatch?.name ??
-      (raw?.sub_category != null
-        ? String(raw.sub_category).trim()
-        : raw?.category_details?.depth > 0 && raw?.category_details?.name != null
-          ? String(raw.category_details.name).trim()
-          : '')
-    setForm((prev) => ({
-      ...prev,
-      categoryId: nextCategoryId,
-      category: nextCategoryName,
-      subCategoryId: nextSubCategoryId,
-      subCategory: nextSubCategoryName,
-    }))
+    const savedCategory = resolveSavedCategory(raw, { categories, subcategories })
+    setForm((prev) => ({ ...prev, ...savedCategory }))
     hydratedCategoryProductIdRef.current = id
   }, [categories, subcategories, raw, id])
 
