@@ -4,9 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, Link } from 'react-router-dom'
 import { Alert, message } from 'antd'
-import * as storeService from '../../services/storeService.js'
 import * as productService from '../../services/productService.js'
-import { queryKeys } from '../../query/queryKeys.js'
 import { useProductsViewModel } from '../../viewmodels/useProductsViewModel'
 import { useCategoriesViewModel } from '../../viewmodels/useCategoriesViewModel.js'
 import { useAuthStore, isSellerRole } from '../../store/authStore.js'
@@ -27,9 +25,10 @@ import {
 } from '../../utils/productVariants.js'
 import {
   categoriesForProductPicker,
-  categoryScopeForStoreType,
+  categoryScopeForStoreId,
   subcategoriesForProductPicker,
 } from '../../utils/categoryPicker.js'
+import { storesListQuery } from '../../query/fetchers/storesList.js'
 import {
   firstErrorField,
   focusProductField,
@@ -70,10 +69,7 @@ export function ProductCreatePage() {
   const user = useAuthStore((s) => s.user)
   const { createProduct, saving, error } = useProductsViewModel({ fetchOnMount: false })
 
-  const storesQuery = useQuery({
-    queryKey: queryKeys.stores.all(),
-    queryFn: () => storeService.listStores(),
-  })
+  const storesQuery = useQuery(storesListQuery())
 
   const stores = useMemo(
     () => (Array.isArray(storesQuery.data) ? storesQuery.data : []),
@@ -88,10 +84,7 @@ export function ProductCreatePage() {
   // backend's `category_scope_enforced` switch: that one decides what the server refuses,
   // not what is worth offering. With no store yet, the pickers wait for one.
   const scopeForStoreId = useCallback(
-    (storeId) => {
-      const store = stores.find((s) => String(s?.id) === String(storeId))
-      return categoryScopeForStoreType(store?.store_type)
-    },
+    (storeId) => categoryScopeForStoreId(stores, storeId),
     [stores],
   )
   const categoryScope = scopeForStoreId(form.storeId)
