@@ -18,7 +18,9 @@ export function useOrdersViewModel() {
     refetchIntervalInBackground: false,
   })
 
-  const orders = useMemo(() => query.data ?? [], [query.data])
+  // fetchOrdersList returns { rows, lineStats }; this page only needs the rows.
+  const rows = query.data?.rows
+  const orders = useMemo(() => rows ?? [], [rows])
 
   return {
     orders,

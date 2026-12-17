@@ -49,14 +49,14 @@ const NO_FILTERS = parseOrdersListParams(new URLSearchParams())
 
 test('the link: an empty one is the plain list', () => {
   assert.deepEqual(NO_FILTERS, {
-    tab: 'all', q: '', statuses: [], order: '', customer: '', total: '', page: 1,
+    tab: 'all', q: '', statuses: [], order: '', customer: '', total: '', driver: '', page: 1,
   })
   assert.equal(buildOrdersListParams(NO_FILTERS).toString(), '')
 })
 
 test('the link: every filter goes in and comes back out', () => {
   const filters = {
-    tab: 'pending', q: 'سارة', statuses: ['confirmed', 'preparing'], order: '500', customer: 'أحمد', total: '99', page: 3,
+    tab: 'pending', q: 'سارة', statuses: ['confirmed', 'preparing'], order: '500', customer: 'أحمد', total: '99', driver: 'none', page: 3,
   }
   const params = buildOrdersListParams(filters)
   assert.equal(params.get('status'), 'pending')

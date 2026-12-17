@@ -1,22 +1,36 @@
-// View layer: dashboard — KPIs from live orders/products + compact charts.
-import { lazy, Suspense, useMemo } from 'react'
+// View layer: dashboard home — «شو لازم أعمل هلق؟» (owner, 2026-12-14). Top to bottom: what is
+// waiting («بحاجة لانتباهك»), shortcuts, the key numbers, the latest orders and the most ordered
+// products, then the analytics (charts, products by section, top stores) in a fold that is open on
+// wide screens and closed on phones. Every number comes from data already loaded.
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ContactsOutlined } from '@ant-design/icons'
+import { Alert, Collapse, Skeleton } from 'antd'
 import { useDashboardViewModel } from '../../viewmodels/useDashboardViewModel'
+import { useModerationPendingQuery } from '../../viewmodels/useProductModerationViewModel.js'
+import { usePendingExternalInvoices } from '../../viewmodels/useExternalInvoicesViewModel.js'
+import { useOrderDriverAssignments } from '../../hooks/useOrderDriverAssignments.js'
 import { Card } from '../../components/ui/Card'
 import { PageLoader } from '../../components/ui/PageLoader.jsx'
 import { TopStoresCard } from '../../components/dashboard/TopStoresCard.jsx'
 import { ProductsBySectionCard } from '../../components/dashboard/ProductsBySectionCard.jsx'
+import { AttentionCards } from '../../components/dashboard/AttentionCards.jsx'
+import { QuickActions } from '../../components/dashboard/QuickActions.jsx'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
-import { Alert, Skeleton } from 'antd'
+import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { getFulfillmentProgressPercent } from '../../utils/orderFulfillment.js'
+import { ordersAwaitingDriver } from '../orders/ordersListQuery.js'
+import { effectiveDriverId } from '../orders/driverOptions.js'
+import { attentionCards, mostOrderedProducts, quickActions, sellerItemFilter } from './dashboardHome.js'
 
 const DashboardCharts = lazy(() =>
   import('../../components/dashboard/DashboardCharts.jsx').then((m) => ({
     default: m.DashboardCharts,
   })),
 )
+
+/** Analytics start open from lg (992px, Ant Design's breakpoint) and folded on phones. */
+const ANALYTICS_OPEN_QUERY = '(min-width: 992px)'
 
 function formatAmount(amount) {
   const n = Number(amount) || 0
@@ -25,17 +39,24 @@ function formatAmount(amount) {
 
 function KpiValue({ loading, children }) {
   if (loading) {
-    return <Skeleton.Input active size="small" className="!h-8 !w-28 !min-w-0 mt-1" />
+    return <Skeleton.Input active size="small" className="!h-9 !w-32 !min-w-0 mt-1" />
   }
   return children
 }
+
+const kpiCardClass = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm'
+const kpiTitleClass = 'text-sm font-medium text-slate-600'
+// Amounts stay on one line: smaller in the four-column row (xl), large elsewhere.
+const kpiMoneyClass = 'mt-1 whitespace-nowrap text-2xl sm:text-3xl xl:text-2xl 2xl:text-3xl font-semibold tabular-nums'
 
 export function DashboardPage() {
   const { t } = useTranslation('pages')
   const {
     stats,
     recentOrders,
-    topProducts,
+    orderRows,
+    productRows,
+    lineStats,
     chartByStatus,
     pipelineMix,
     pieByStatus,
@@ -54,6 +75,45 @@ export function DashboardPage() {
     usersError,
     refetch,
   } = useDashboardViewModel()
+
+  // Same queries as the sidebar badges of «مراجعة المنتجات» and «أسعار الطلبات العالمية».
+  const moderationQuery = useModerationPendingQuery({ enabled: isAdmin })
+  const externalInvoicesQuery = usePendingExternalInvoices({ enabled: isAdmin })
+  const { getDriverId } = useOrderDriverAssignments()
+  const driverIdOf = useCallback(
+    (order) => effectiveDriverId(order, { isAdmin, localDriverId: getDriverId }),
+    [getDriverId, isAdmin],
+  )
+
+  // New orders and «بانتظار سائق» are counted on the orders list itself, so each card's number is
+  // exactly what its link opens there.
+  const cards = attentionCards({
+    isAdmin,
+    counts: {
+      pendingOrders: stats.pendingOrders,
+      awaitingDriver: isAdmin ? ordersAwaitingDriver(orderRows, driverIdOf).length : 0,
+      moderation: moderationQuery.data?.pending_count,
+      externalInvoices: externalInvoicesQuery.data?.count,
+    },
+    loading: {
+      pendingOrders: ordersLoading,
+      awaitingDriver: ordersLoading,
+      moderation: moderationQuery.isLoading,
+      externalInvoices: externalInvoicesQuery.isLoading,
+    },
+  })
+
+  // «الأكثر طلباً»: a seller only sees their own products (their product list tells which).
+  const mostOrdered = useMemo(
+    () => mostOrderedProducts(lineStats, { keep: isAdmin ? undefined : sellerItemFilter(productRows) }),
+    [lineStats, productRows, isAdmin],
+  )
+  const mostOrderedLoading = ordersLoading || (!isAdmin && productsLoading)
+
+  const [analyticsOpen, setAnalyticsOpen] = useState(
+    () => globalThis.matchMedia?.(ANALYTICS_OPEN_QUERY).matches ?? true,
+  )
+  const [detailOrder, setDetailOrder] = useState(/** @type {Record<string, any> | null} */ (null))
 
   const formatMoney = (n) => t('dashboard.currency', { amount: formatAmount(n) })
 
@@ -74,25 +134,7 @@ export function DashboardPage() {
   )
 
   return (
-    <div className="space-y-6">
-      {isAdmin ? (
-        <div className="flex flex-wrap gap-3">
-          {/* «التجار»: the merchants registry (admins only, like its page and API). */}
-          <Link
-            to="/merchants"
-            className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition-colors hover:border-[#FF7D29] hover:bg-orange-50"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-100 text-lg text-[#FF7D29]">
-              <ContactsOutlined />
-            </span>
-            <span className="flex flex-col">
-              <span className="text-sm font-semibold text-slate-900">{t('dashboard.merchantsButton')}</span>
-              <span className="text-xs text-slate-500">{t('dashboard.merchantsButtonSub')}</span>
-            </span>
-          </Link>
-        </div>
-      ) : null}
-
+    <div className="flex flex-col gap-8">
       {(productsError || ordersError || usersError) && (
         <div className="space-y-2">
           {productsError ? (
@@ -131,129 +173,85 @@ export function DashboardPage() {
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            {t('dashboard.deliveredRevenue')}
-          </p>
-          <KpiValue loading={ordersLoading}>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-[#FF7D29]">
-              {formatMoney(stats.deliveredRevenue)}
+      <AttentionCards cards={cards} />
+
+      <QuickActions actions={quickActions(isAdmin)} />
+
+      <section aria-labelledby="dashboard-kpi-title">
+        <h2 id="dashboard-kpi-title" className="mb-3 text-sm font-semibold text-slate-800">
+          {t('dashboard.keyNumbers')}
+        </h2>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className={kpiCardClass}>
+            <p className={kpiTitleClass}>{t('dashboard.deliveredRevenue')}</p>
+            <KpiValue loading={ordersLoading}>
+              <p className={`${kpiMoneyClass} text-[#FF7D29]`}>
+                {formatMoney(stats.deliveredRevenue)}
+              </p>
+            </KpiValue>
+            <p className="mt-1 text-xs text-slate-500">{t('dashboard.deliveredRevenueSub')}</p>
+            <p className="mt-2 text-xs text-slate-600">
+              <span className="text-slate-400">{t('dashboard.todayDelivered')}: </span>
+              {ordersLoading ? '…' : formatMoney(stats.todayDeliveredTotal)}
             </p>
-          </KpiValue>
-          <p className="mt-1 text-xs text-slate-500">{t('dashboard.deliveredRevenueSub')}</p>
-          <p className="mt-2 text-xs text-slate-600">
-            <span className="text-slate-400">{t('dashboard.todayDelivered')}: </span>
-            {ordersLoading ? '…' : formatMoney(stats.todayDeliveredTotal)}
-          </p>
-        </div>
+          </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            {t('dashboard.pipelineValue')}
-          </p>
-          <KpiValue loading={ordersLoading}>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
-              {formatMoney(stats.pipelineValue)}
+          <div className={kpiCardClass}>
+            <p className={kpiTitleClass}>{t('dashboard.pipelineValue')}</p>
+            <KpiValue loading={ordersLoading}>
+              <p className={`${kpiMoneyClass} text-slate-900`}>
+                {formatMoney(stats.pipelineValue)}
+              </p>
+            </KpiValue>
+            <p className="mt-1 text-xs text-slate-500">{t('dashboard.pipelineSub')}</p>
+          </div>
+
+          <div className={kpiCardClass}>
+            <p className={kpiTitleClass}>{t('dashboard.ordersCard')}</p>
+            <KpiValue loading={ordersLoading}>
+              <p className="mt-1 text-3xl font-semibold tabular-nums text-slate-900">
+                {stats.totalOrders.toLocaleString()}
+              </p>
+            </KpiValue>
+            <p className="mt-1 text-xs text-amber-700">
+              {ordersLoading
+                ? '…'
+                : t('dashboard.pendingFulfillment', { count: stats.pendingOrders })}
             </p>
-          </KpiValue>
-          <p className="mt-1 text-xs text-slate-500">{t('dashboard.pipelineSub')}</p>
-        </div>
+          </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            {t('dashboard.ordersCard')}
-          </p>
-          <KpiValue loading={ordersLoading}>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
-              {stats.totalOrders.toLocaleString()}
+          <div className={kpiCardClass}>
+            <p className={kpiTitleClass}>{t('dashboard.activeProducts')}</p>
+            <KpiValue loading={productsLoading}>
+              <p className="mt-1 text-3xl font-semibold tabular-nums text-slate-900">
+                {stats.activeProducts.toLocaleString()}
+              </p>
+            </KpiValue>
+            <p className="mt-1 text-xs text-slate-500">{t('dashboard.activeProductsSub')}</p>
+            <p className="mt-2 text-xs text-slate-600">
+              <span className="text-slate-400">{t('dashboard.uniqueBuyers')}: </span>
+              {ordersLoading ? '…' : stats.uniqueBuyers.toLocaleString()}
             </p>
-          </KpiValue>
-          <p className="mt-1 text-xs text-amber-700">
-            {ordersLoading
-              ? '…'
-              : t('dashboard.pendingFulfillment', { count: stats.pendingOrders })}
-          </p>
+          </div>
         </div>
+      </section>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            {t('dashboard.activeProducts')}
-          </p>
-          <KpiValue loading={productsLoading}>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
-              {stats.activeProducts.toLocaleString()}
-            </p>
-          </KpiValue>
-          <p className="mt-1 text-xs text-slate-500">{t('dashboard.activeProductsSub')}</p>
-          <p className="mt-2 text-xs text-slate-600">
-            <span className="text-slate-400">{t('dashboard.uniqueBuyers')}: </span>
-            {ordersLoading ? '…' : stats.uniqueBuyers.toLocaleString()}
-          </p>
-        </div>
-      </div>
-
-      <Card className="mt-6">
-        {chartsReady ? (
-          <Suspense fallback={<PageLoader />}>
-            <DashboardCharts
-              chartByStatus={chartByStatus}
-              pipelineMix={pipelineMix}
-              pieByStatus={pieByStatus}
-              dailyTrend={dailyTrend}
-              outcomeRevenue={outcomeRevenue}
-              usersByRole={isAdmin ? usersByRole : undefined}
-              totalUserAccounts={isAdmin ? totalUserAccounts : undefined}
-              nameForUserRole={
-                isAdmin
-                  ? (key) => {
-                      const K = String(key).toUpperCase()
-                      if (['ADMIN', 'SELLER', 'CUSTOMER', 'DELIVERY', 'UNKNOWN'].includes(K)) {
-                        return t(`adminUsers.role.${K}`)
-                      }
-                      return K
-                    }
-                  : undefined
-              }
-              nameForStatus={(key) => t(`orders.status.${key}`)}
-              nameForMix={(key) =>
-                key === 'delivered' ? t('dashboard.legendDelivered') : t('dashboard.legendPipeline')
-              }
-              nameForOutcome={(key) =>
-                key === 'delivered'
-                  ? t('dashboard.legendDelivered')
-                  : key === 'pipeline'
-                    ? t('dashboard.legendPipeline')
-                    : t('dashboard.legendCancelled')
-              }
-              nameOther={t('dashboard.legendOther')}
-              formatCurrency={formatMoney}
-              captions={chartCaptions}
-            />
-          </Suspense>
-        ) : (
-          <PageLoader />
-        )}
-      </Card>
-
-      {isAdmin ? (
-        <ProductsBySectionCard
-          total={productsError ? null : stats.activeProducts}
-          totalLoading={productsLoading}
-          bySection={productsBySection}
-          sectionsLoading={productsBySectionLoading}
-        />
-      ) : null}
-
-      {isAdmin ? <TopStoresCard formatMoney={formatMoney} /> : null}
-
-      <div className="mt-8">
-        <h2 className="text-sm font-semibold text-slate-800 mb-3">{t('dashboard.sectionActivity')}</h2>
+      <section aria-labelledby="dashboard-activity-title">
+        <h2 id="dashboard-activity-title" className="mb-3 text-sm font-semibold text-slate-800">
+          {t('dashboard.sectionActivity')}
+        </h2>
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card title={t('dashboard.recentOrders')}>
-            <div className="space-y-2 text-sm">
+          <Card
+            title={t('dashboard.recentOrders')}
+            actions={
+              <Link to="/orders" className="text-xs font-medium text-[#FF7D29] hover:underline">
+                {t('dashboard.allOrders')}
+              </Link>
+            }
+          >
+            <div className="space-y-1 text-sm">
               {ordersLoading ? (
-                <Skeleton active paragraph={{ rows: 3 }} />
+                <Skeleton active paragraph={{ rows: 4 }} />
               ) : recentOrders.length === 0 && !ordersError ? (
                 <p className="text-slate-500">{t('dashboard.noOrdersYet')}</p>
               ) : null}
@@ -263,15 +261,26 @@ export function DashboardPage() {
                     return (
                       <div
                         key={order.id}
-                        className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setDetailOrder(order)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            setDetailOrder(order)
+                          }
+                        }}
+                        aria-label={t('dashboard.openOrder', { order: order.number })}
+                        className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border-b border-slate-100 px-2 py-2.5 outline-none transition-colors last:border-0 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-[#FF7D29]/35"
                       >
                         <div className="min-w-0">
                           <p className="font-medium text-slate-900 truncate">{order.number}</p>
-                          <p className="text-xs text-slate-500 truncate">
+                          {/* The name links to the customer; that click should not also open the order. */}
+                          <p className="text-xs text-slate-500 truncate" onClick={(e) => e.stopPropagation()}>
                             <CustomerLink id={order.customerId} name={order.customerName} />
                           </p>
                         </div>
-                        <div className="text-right shrink-0">
+                        <div className="text-end shrink-0">
                           <p className="text-sm font-semibold tabular-nums text-slate-900">
                             {formatMoney(order.total)}
                           </p>
@@ -292,42 +301,145 @@ export function DashboardPage() {
             </div>
           </Card>
 
-          <Card title={t('dashboard.topProducts')}>
-            <div className="space-y-2 text-sm">
-              {productsLoading ? (
-                <Skeleton active paragraph={{ rows: 3 }} />
-              ) : topProducts.length === 0 ? (
-                <p className="text-slate-500">—</p>
-              ) : null}
-              {!productsLoading
-                ? topProducts.map((product) => (
-                    <div
-                      key={product.id}
-                      className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0"
+          <Card title={t('dashboard.mostOrdered.title')}>
+            <p className="mb-3 text-xs text-slate-500">
+              {isAdmin ? t('dashboard.mostOrdered.basisAdmin') : t('dashboard.mostOrdered.basisSeller')}
+            </p>
+            <div className="space-y-1 text-sm">
+              {mostOrderedLoading ? (
+                <Skeleton active paragraph={{ rows: 4 }} />
+              ) : mostOrdered.length === 0 ? (
+                <p className="text-slate-500">{t('dashboard.mostOrdered.empty')}</p>
+              ) : (
+                mostOrdered.map((product) => {
+                  const body = (
+                    <>
+                      {product.imageUrl ? (
+                        <img
+                          src={product.imageUrl}
+                          alt=""
+                          className="h-9 w-9 shrink-0 rounded-md border border-slate-200 object-cover"
+                        />
+                      ) : (
+                        <span className="h-9 w-9 shrink-0 rounded-md bg-slate-100" aria-hidden />
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium text-slate-900 truncate">{product.name}</span>
+                        {isAdmin && product.storeName ? (
+                          <span className="block text-xs text-slate-500 truncate">{product.storeName}</span>
+                        ) : null}
+                      </span>
+                      <span className="shrink-0 text-end">
+                        <span className="block text-sm font-semibold tabular-nums text-slate-900">
+                          {t('dashboard.mostOrdered.quantity', { count: product.quantity })}
+                        </span>
+                        <span className="block text-xs text-slate-500">
+                          {t('dashboard.mostOrdered.inOrders', { count: product.orders })}
+                        </span>
+                      </span>
+                    </>
+                  )
+                  const rowClass =
+                    'flex items-center gap-3 rounded-lg border-b border-slate-100 px-2 py-2.5 last:border-0'
+                  return product.productId ? (
+                    <Link
+                      key={product.key}
+                      to={`/products/${product.productId}`}
+                      className={`${rowClass} transition-colors hover:bg-slate-50`}
                     >
-                      <div className="min-w-0">
-                        <p className="font-medium text-slate-900 truncate">{product.name}</p>
-                        <p className="text-xs text-slate-500 truncate">
-                          {product.category} · {product.sku}
-                        </p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-sm font-semibold tabular-nums text-slate-900">
-                          {formatMoney(product.price)}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {product.storeId
-                            ? t('dashboard.storeRef', { id: product.storeId })
-                            : product.category}
-                        </p>
-                      </div>
+                      {body}
+                    </Link>
+                  ) : (
+                    <div key={product.key} className={rowClass}>
+                      {body}
                     </div>
-                  ))
-                : null}
+                  )
+                })
+              )}
             </div>
           </Card>
         </div>
-      </div>
+      </section>
+
+      <Collapse
+        ghost
+        activeKey={analyticsOpen ? ['analytics'] : []}
+        onChange={(keys) => setAnalyticsOpen((Array.isArray(keys) ? keys : [keys]).includes('analytics'))}
+        className="dashboard-analytics !-mx-4"
+        items={[
+          {
+            key: 'analytics',
+            label: <span className="text-sm font-semibold text-slate-800">{t('dashboard.analytics')}</span>,
+            // Rendered on first open only: phones start folded and do not load the charts.
+            children: (
+              <div className="flex flex-col gap-6">
+                <Card>
+                  {chartsReady ? (
+                    <Suspense fallback={<PageLoader />}>
+                      <DashboardCharts
+                        chartByStatus={chartByStatus}
+                        pipelineMix={pipelineMix}
+                        pieByStatus={pieByStatus}
+                        dailyTrend={dailyTrend}
+                        outcomeRevenue={outcomeRevenue}
+                        usersByRole={isAdmin ? usersByRole : undefined}
+                        totalUserAccounts={isAdmin ? totalUserAccounts : undefined}
+                        nameForUserRole={
+                          isAdmin
+                            ? (key) => {
+                                const K = String(key).toUpperCase()
+                                if (['ADMIN', 'SELLER', 'CUSTOMER', 'DELIVERY', 'UNKNOWN'].includes(K)) {
+                                  return t(`adminUsers.role.${K}`)
+                                }
+                                return K
+                              }
+                            : undefined
+                        }
+                        nameForStatus={(key) => t(`orders.status.${key}`)}
+                        nameForMix={(key) =>
+                          key === 'delivered' ? t('dashboard.legendDelivered') : t('dashboard.legendPipeline')
+                        }
+                        nameForOutcome={(key) =>
+                          key === 'delivered'
+                            ? t('dashboard.legendDelivered')
+                            : key === 'pipeline'
+                              ? t('dashboard.legendPipeline')
+                              : t('dashboard.legendCancelled')
+                        }
+                        nameOther={t('dashboard.legendOther')}
+                        formatCurrency={formatMoney}
+                        captions={chartCaptions}
+                      />
+                    </Suspense>
+                  ) : (
+                    <PageLoader />
+                  )}
+                </Card>
+
+                {isAdmin ? (
+                  <ProductsBySectionCard
+                    total={productsError ? null : stats.activeProducts}
+                    totalLoading={productsLoading}
+                    bySection={productsBySection}
+                    sectionsLoading={productsBySectionLoading}
+                  />
+                ) : null}
+
+                {isAdmin ? <TopStoresCard formatMoney={formatMoney} /> : null}
+              </div>
+            ),
+          },
+        ]}
+      />
+
+      <OrderDetailDrawer
+        open={Boolean(detailOrder)}
+        orderId={detailOrder ? String(detailOrder.id) : null}
+        previewRecord={detailOrder}
+        deliveryUserId={detailOrder ? driverIdOf(detailOrder) : null}
+        driverName={detailOrder?.deliveryUserName ?? null}
+        onClose={() => setDetailOrder(null)}
+      />
     </div>
   )
 }

@@ -75,6 +75,22 @@ export function resolveAssignedDriver(driverId, apiDrivers, { allowMock = false,
 }
 
 /**
+ * The driver on an order: the API's, else (admins) this browser's mirror of an assign it made.
+ * Sellers cannot assign (POST /api/delivery/assign is admin only), so their mirror is ignored.
+ * Shared by the orders list and the dashboard so «بانتظار سائق» counts the same orders.
+ * @param {{ id?: unknown, deliveryUserId?: unknown }} order
+ * @param {{ isAdmin: boolean, localDriverId?: (orderId: unknown) => unknown }} ctx
+ * @returns {string | null}
+ */
+export function effectiveDriverId(order, { isAdmin, localDriverId }) {
+  const api = order?.deliveryUserId
+  if (api != null && String(api).trim() !== '') return String(api)
+  if (!isAdmin || !localDriverId) return null
+  const local = localDriverId(order?.id)
+  return local != null && String(local).trim() !== '' ? String(local) : null
+}
+
+/**
  * What a seller sees in the driver column (owner, 2026-12-14): the name when the API sends it with
  * the order, the id when only that comes, else «لم يُعيَّن سائق بعد». Sellers cannot assign.
  * @param {{ deliveryUserId?: unknown, deliveryUserName?: string | null }} order

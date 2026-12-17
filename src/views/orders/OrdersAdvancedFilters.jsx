@@ -1,7 +1,7 @@
 // «فلاتر متقدمة» of the orders list: the exact statuses (the tabs group them) and the order /
 // customer / amount filters that used to hide in the column headers. Changes apply as you type.
 import { useTranslation } from 'react-i18next'
-import { Badge, Button, Input, Popover, Select } from 'antd'
+import { Badge, Button, Checkbox, Input, Popover, Select } from 'antd'
 import { FilterOutlined } from '@ant-design/icons'
 import { countAdvancedFilters } from './ordersListQuery.js'
 
@@ -9,10 +9,11 @@ import { countAdvancedFilters } from './ordersListQuery.js'
  * @param {{
  *   filters: import('./ordersListQuery.js').OrdersListFilters,
  *   statuses: string[],
+ *   showDriverFilter?: boolean,
  *   onChange: (patch: Partial<import('./ordersListQuery.js').OrdersListFilters>) => void,
  * }} props
  */
-export function OrdersAdvancedFilters({ filters, statuses, onChange }) {
+export function OrdersAdvancedFilters({ filters, statuses, showDriverFilter = false, onChange }) {
   const { t } = useTranslation('pages')
   const active = countAdvancedFilters(filters)
 
@@ -58,11 +59,20 @@ export function OrdersAdvancedFilters({ filters, statuses, onChange }) {
           onChange={(e) => onChange({ total: e.target.value })}
         />
       </label>
+      {showDriverFilter ? (
+        // The dashboard's «بانتظار سائق» card opens the list with this on (and «مؤكد»).
+        <Checkbox
+          checked={filters.driver === 'none'}
+          onChange={(e) => onChange({ driver: e.target.checked ? 'none' : '' })}
+        >
+          {t('orders.advancedFilters.noDriver')}
+        </Checkbox>
+      ) : null}
       <div className="flex justify-end">
         <Button
           size="small"
           disabled={!active}
-          onClick={() => onChange({ statuses: [], order: '', customer: '', total: '' })}
+          onClick={() => onChange({ statuses: [], order: '', customer: '', total: '', driver: '' })}
         >
           {t('orders.advancedFilters.clear')}
         </Button>

@@ -96,7 +96,17 @@ export function useModerationQueueViewModel(params, options = {}) {
  * @param {{ enabled?: boolean }} [options]
  */
 export function useModerationPendingCount(options = {}) {
-  const query = useQuery({
+  const query = useModerationPendingQuery(options)
+  return typeof query.data?.pending_count === 'number' ? query.data.pending_count : 0
+}
+
+/**
+ * The query behind useModerationPendingCount, for callers that also need its loading state (the
+ * dashboard's «بحاجة لانتباهك» card). Same key, so the badge and the card share one request.
+ * @param {{ enabled?: boolean }} [options]
+ */
+export function useModerationPendingQuery(options = {}) {
+  return useQuery({
     queryKey: queryKeys.moderationQueue.pendingCount(),
     queryFn: ({ signal }) =>
       productModerationService.getModerationQueue({ status: 'PENDING', page: 1, limit: 1 }, { signal }),
@@ -104,7 +114,6 @@ export function useModerationPendingCount(options = {}) {
     staleTime: 60_000,
     refetchInterval: 120_000,
   })
-  return typeof query.data?.pending_count === 'number' ? query.data.pending_count : 0
 }
 
 /**

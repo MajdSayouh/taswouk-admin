@@ -138,7 +138,36 @@
       "hint": "تشمل المنتجات المخفية وغير المعتمدة."
     },
     "merchantsButton": "التجار",
-    "merchantsButtonSub": "سجل كل التجار ومتابعتهم"
+    "merchantsButtonSub": "سجل كل التجار ومتابعتهم",
+    "keyNumbers": "الأرقام الأساسية",
+    "allOrders": "كل الطلبات",
+    "openOrder": "فتح الطلب {{order}}",
+    "analytics": "التحليلات",
+    "attention": {
+      "title": "بحاجة لانتباهك",
+      "pendingOrders": "طلبات جديدة بانتظار القبول",
+      "awaitingDriver": "طلبات مؤكدة بانتظار سائق",
+      "moderation": "منتجات بانتظار المراجعة",
+      "externalInvoices": "أسعار طلبات عالمية ناقصة",
+      "none": "لا شيء الآن",
+      "open": "{{label}}: {{count}}"
+    },
+    "quick": {
+      "title": "إجراءات سريعة",
+      "newProduct": "منتج جديد",
+      "newStore": "متجر جديد",
+      "newCoupon": "قسيمة جديدة",
+      "sendNotification": "إرسال إشعار",
+      "merchants": "التجار"
+    },
+    "mostOrdered": {
+      "title": "الأكثر طلباً",
+      "basisAdmin": "حسب الكميات المطلوبة في الطلبات المحمّلة، دون الطلبات الملغاة.",
+      "basisSeller": "منتجاتك فقط، حسب الكميات المطلوبة في طلباتك المحمّلة، دون الطلبات الملغاة.",
+      "quantity": "{{count}} قطعة",
+      "inOrders": "في {{count}} طلب",
+      "empty": "لا توجد طلبات بعد."
+    }
   },
   "products": {
     "list": {
@@ -800,7 +829,8 @@
     },
     "advancedFilters": {
       "title": "فلاتر متقدمة",
-      "clear": "مسح الفلاتر"
+      "clear": "مسح الفلاتر",
+      "noDriver": "بدون سائق فقط"
     },
     "actions": {
       "more": "إجراءات أخرى للطلب {{order}}",
