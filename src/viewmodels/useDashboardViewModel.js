@@ -5,8 +5,7 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import * as adminService from '../services/adminService.js'
-import * as storeService from '../services/storeService.js'
-import { mapStoreFromApi } from '../models/Store.js'
+import { storesListQuery } from '../query/fetchers/storesList.js'
 import { productCountsByStoreType } from '../utils/storeProductCounts.js'
 import { fetchOrdersList } from '../query/fetchers/ordersList.js'
 import { fetchProductsList } from '../query/fetchers/productList.js'
@@ -228,11 +227,7 @@ export function useDashboardViewModel() {
   // Same key and rows as the stores pages, so opening one of them after the
   // dashboard (or the other way round) reuses the cached list.
   const storesQuery = useQuery({
-    queryKey: queryKeys.stores.all(),
-    queryFn: async ({ signal }) => {
-      const list = await storeService.listStores({ signal })
-      return Array.isArray(list) ? list.map(mapStoreFromApi) : []
-    },
+    ...storesListQuery(),
     enabled: isAdmin,
   })
   const productsBySection = useMemo(

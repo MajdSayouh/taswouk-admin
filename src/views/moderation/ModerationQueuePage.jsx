@@ -5,9 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Table, Tabs, Tag, Select, Space, Modal, Input, message } from 'antd'
-import * as storeService from '../../services/storeService.js'
-import { mapStoreFromApi } from '../../models/Store.js'
-import { queryKeys } from '../../query/queryKeys.js'
+import { storesListQuery } from '../../query/fetchers/storesList.js'
 import { useAuthStore } from '../../store/authStore.js'
 import { useModerationQueueViewModel } from '../../viewmodels/useProductModerationViewModel.js'
 import { Card } from '../../components/ui/Card'
@@ -89,11 +87,7 @@ export function ModerationQueuePage() {
   }
 
   const storesQuery = useQuery({
-    queryKey: queryKeys.stores.all(),
-    queryFn: async ({ signal }) => {
-      const list = await storeService.listStores({ signal })
-      return Array.isArray(list) ? list.map(mapStoreFromApi) : []
-    },
+    ...storesListQuery(),
     enabled: Boolean(token),
   })
 
