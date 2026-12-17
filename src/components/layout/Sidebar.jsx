@@ -19,10 +19,11 @@ export function Sidebar() {
       ].join(' ')}
     >
       <div className="h-16 flex items-center px-5 border-b border-slate-200 bg-white overflow-hidden">
-        <span className="text-lg font-semibold tracking-tight text-black whitespace-nowrap">
-          {collapsed ? 'J' : (
+        {/* text-base, not text-lg: the full name only just fits 17rem at 18px, and wider system fonts would clip it. */}
+        <span className={['font-semibold tracking-tight text-black whitespace-nowrap', collapsed ? 'text-lg' : 'text-base'].join(' ')}>
+          {collapsed ? 'T' : (
             <>
-              Jomran<span className="text-[#FF7D29]">Admin</span>
+              Taswouk <span className="text-[#FF7D29]">Order Management</span>
             </>
           )}
         </span>

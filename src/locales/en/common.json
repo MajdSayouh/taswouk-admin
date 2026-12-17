@@ -101,14 +101,14 @@
     "externalShops": "External shops",
     "createExternalShop": "Create external shop",
     "editExternalShop": "Edit external shop",
-    "defaultApp": "Jomran Admin",
+    "defaultApp": "Taswouk Order Management",
     "liveDrivers": "Live drivers map",
     "deliveryRuns": "Local order delivery runs",
     "externalInvoices": "Global store order prices",
     "contactChannels": "“Contact us” numbers"
   },
   "topbar": {
-    "subtitle": "Jomran ecommerce administration panel",
+    "subtitle": "Taswouk Order Management",
     "signOut": "Sign out",
     "signIn": "Sign in",
     "signedIn": "Signed in",
