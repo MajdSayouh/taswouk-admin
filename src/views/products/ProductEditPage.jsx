@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Alert, Spin, message } from 'antd'
 import * as productService from '../../services/productService.js'
-import * as storeService from '../../services/storeService.js'
 import { queryKeys } from '../../query/queryKeys.js'
 import { useCategoriesViewModel } from '../../viewmodels/useCategoriesViewModel.js'
 import { buildProductUpdatePayload } from '../../utils/productWritePayload.js'
@@ -35,10 +34,11 @@ import {
 } from '../../utils/productVariants.js'
 import {
   categoriesForProductPicker,
-  categoryScopeForStoreType,
+  categoryScopeForStoreId,
   subcategoriesForProductPicker,
   withSelectedRow,
 } from '../../utils/categoryPicker.js'
+import { storesListQuery } from '../../query/fetchers/storesList.js'
 
 function commaSplit(s) {
   if (s == null || String(s).trim() === '') return []
@@ -142,10 +142,7 @@ export function ProductEditPage() {
   const [productSaving, setProductSaving] = useState(false)
   const [videoUploading, setVideoUploading] = useState(false)
 
-  const storesQuery = useQuery({
-    queryKey: queryKeys.stores.all(),
-    queryFn: () => storeService.listStores(),
-  })
+  const storesQuery = useQuery(storesListQuery())
 
   const productQuery = useQuery({
     queryKey: queryKeys.products.detail(id),
@@ -201,9 +198,7 @@ export function ProductEditPage() {
   // Only the store's section is offered, whether or not the backend enforces sections yet
   // (see ProductCreatePage). Without a scope (no store, or a store with no type) this is
   // the same query as the whole tree above, so nothing extra is fetched.
-  const categoryScope = categoryScopeForStoreType(
-    stores.find((s) => String(s?.id) === String(form.storeId))?.store_type,
-  )
+  const categoryScope = categoryScopeForStoreId(stores, form.storeId)
   const {
     categories: scopedCategories,
     subcategories: scopedSubcategories,
