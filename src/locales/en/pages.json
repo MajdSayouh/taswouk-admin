@@ -400,7 +400,8 @@
         "linkPrompt": "URL",
         "clear": "Clear formatting"
       },
-      "storeRequired": "Choose the store."
+      "storeRequired": "Choose the store.",
+      "storeFromLink": "Set from the store's page."
     },
     "images": {
       "label": "Images",
@@ -726,6 +727,54 @@
       "content": "If you leave now, the changes you have not saved will be lost.",
       "leave": "Leave without saving",
       "stay": "Stay"
+    }
+  },
+  "services": {
+    "step": {
+      "title": "Which section is this product for?",
+      "hint": "Pick the section first: only its stores and categories are offered."
+    },
+    "storesCount": "Stores: {{count}}",
+    "noStoresYet": "No stores yet",
+    "otherStoresLink": "Global stores ({{count}})",
+    "bar": {
+      "adding": "Adding a product to:",
+      "editing": "Product in:",
+      "change": "Change section"
+    },
+    "change": {
+      "title": "Change the section?",
+      "content": "The store and categories belong to this section and will be cleared. The name, price, description and images stay.",
+      "ok": "Change section"
+    },
+    "breadcrumb": {
+      "products": "Products",
+      "add": "Add"
+    },
+    "syrian": {
+      "name": "Local store",
+      "plural": "Local stores",
+      "description": "Products of local stores, with store categories."
+    },
+    "mall": {
+      "name": "Market",
+      "plural": "Market",
+      "description": "Market products, with market categories."
+    },
+    "restaurant": {
+      "name": "Restaurant",
+      "plural": "Restaurants",
+      "description": "Restaurant dishes and meals, with restaurant categories."
+    },
+    "pharmacy": {
+      "name": "Pharmacy",
+      "plural": "Pharmacies",
+      "description": "Pharmacy products, with pharmacy categories."
+    },
+    "global": {
+      "name": "Global store",
+      "plural": "Global stores",
+      "description": "Stores outside the four sections."
     }
   },
   "moderation": {

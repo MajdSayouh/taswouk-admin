@@ -47,6 +47,8 @@ import {
   withSelectedRow,
 } from '../../utils/categoryPicker.js'
 import { storesListQuery } from '../../query/fetchers/storesList.js'
+import { productServiceByKey, storeServiceKey } from '../../constants/services.js'
+import { ProductServiceBar } from '../../components/products/ProductServiceBar.jsx'
 
 function commaSplit(s) {
   if (s == null || String(s).trim() === '') return []
@@ -709,9 +711,13 @@ export function ProductEditPage() {
         withDefaultedVariantPrices(normalizeVariantRowAttributes(variantRows, form.sizes), form.price),
       ).length > 0,
   })
+  // The section the product is in, from its store: shown read-only above the form (owner, 2026-12-17).
+  const productStore = stores.find((s) => String(s?.id) === String(form.storeId))
+  const productServiceInfo = productStore ? productServiceByKey(storeServiceKey(productStore.storeType)) : null
 
   return (
     <div className="space-y-6">
+      {productServiceInfo ? <ProductServiceBar service={productServiceInfo} mode="edit" /> : null}
       {storesError ? <Alert type="warning" title={storesError} showIcon className="mb-2" /> : null}
 
       {pendingChanges ? (

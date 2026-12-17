@@ -67,6 +67,7 @@ function RequiredMark() {
  *   stores: unknown[]
  *   storesLoading: boolean
  *   storeSelectLocked?: boolean
+ *   storeLockedHint?: string — why the store is locked; default: it cannot change while editing
  *   form: ProductEditorFormValues
  *   setForm: (updater: (prev: object) => object) => void
  *   onUserEdit?: () => void — called on every change the user makes (unsaved-changes guard)
@@ -100,6 +101,7 @@ export function ProductEditorForm({
   stores,
   storesLoading,
   storeSelectLocked = false,
+  storeLockedHint,
   form,
   setForm,
   onUserEdit,
@@ -234,7 +236,7 @@ export function ProductEditorForm({
                 {errors.storeId ? (
                   <p className="text-xs text-rose-600 mt-1">{errorText('storeId')}</p>
                 ) : storeSelectLocked ? (
-                  <p className="text-xs text-slate-500 mt-1">{t('products.editor.storeLocked')}</p>
+                  <p className="text-xs text-slate-500 mt-1">{storeLockedHint ?? t('products.editor.storeLocked')}</p>
                 ) : !storesLoading && storeOptions.length === 0 ? (
                   <p className="text-xs text-slate-500 mt-1">{t('products.editor.noStores')}</p>
                 ) : null}
