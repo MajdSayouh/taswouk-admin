@@ -31,7 +31,12 @@ import {
   subcategoriesForProductPicker,
 } from '../../utils/categoryPicker.js'
 import { storesListQuery } from '../../query/fetchers/storesList.js'
-import { productCreatePath, productServiceByKey, storesForService } from '../../constants/services.js'
+import {
+  productCreatePath,
+  productServiceByKey,
+  productsListPath,
+  storesForService,
+} from '../../constants/services.js'
 import { ProductServicePicker } from '../../components/products/ProductServicePicker.jsx'
 import { ProductServiceBar, ProductServiceBreadcrumb } from '../../components/products/ProductServiceBar.jsx'
 import {
@@ -328,7 +333,8 @@ export function ProductCreatePage() {
           scrollProductPageToTop()
           return
         }
-        navigate('/products')
+        // Where the new product is listed: its section's tab, on its store.
+        navigate(productsListPath({ service, storeId: form.storeId }))
       } else {
         navigate('/products')
       }
