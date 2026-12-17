@@ -174,6 +174,9 @@ const ActiveCustomersPage = lazy(() =>
 const CustomerDetailPage = lazy(() =>
   import('../views/users/CustomerDetailPage.jsx').then((m) => ({ default: m.CustomerDetailPage })),
 )
+const CustomerWalletPage = lazy(() =>
+  import('../views/users/CustomerWalletPage.jsx').then((m) => ({ default: m.CustomerWalletPage })),
+)
 const NotificationsIndexPage = lazy(() =>
   import('../views/notifications/NotificationsIndexPage.jsx').then((m) => ({
     default: m.NotificationsIndexPage,
@@ -518,6 +521,14 @@ export function AppRoutes() {
                 element={
                   <LazyPage>
                     <CustomerDetailPage />
+                  </LazyPage>
+                }
+              />
+              <Route
+                path="customers/:id/wallet"
+                element={
+                  <LazyPage>
+                    <CustomerWalletPage />
                   </LazyPage>
                 }
               />

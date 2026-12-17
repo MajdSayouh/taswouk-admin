@@ -85,6 +85,8 @@ function storeView(view) {
 
 const HEX = /^#[0-9a-f]{6}$/i
 const SEPARATORS = /[,،;؛\t\r\n]/
+/** How many values of each option the folded summary lists before «+N». */
+const SUMMARY_VALUES = 12
 
 function Swatch({ value }) {
   if (!HEX.test(String(value ?? '').trim())) return null
@@ -138,6 +140,15 @@ export function ProductVariantsBuilder({
   const [groups, setGroups] = useState(() =>
     optionGroupsFromRows(rows, { colors: declaredColors, sizes: declaredSizes, lang }),
   )
+  // How the product looked when it opened. A product with saved variants opens on its variants,
+  // ready to edit, with the tools that build options from scratch folded away. Some of those
+  // products leave combinations out on purpose («مخصص» comes in «CUSTMIZED» only): there, a new
+  // value follows the existing variants and nothing offers the left-out combinations back.
+  const [opening] = useState(() => {
+    const saved = rows.some((row) => row.variantId != null)
+    return { saved, partial: saved && missingCombinations({ rows, groups }).length > 0 }
+  })
+  const [toolsOpen, setToolsOpen] = useState(!opening.saved)
   const [drafts, setDrafts] = useState(/** @type {Record<string, string>} */ ({}))
   const [colorPick, setColorPick] = useState('#000000')
   const [newOptionName, setNewOptionName] = useState('')
@@ -194,7 +205,15 @@ export function ProductVariantsBuilder({
 
   function addValues(groupId, values) {
     if (!values.length) return
-    commit(addOptionValues({ rows, groups }, groupId, values, defaults), { announce: true })
+    commit(addOptionValues({ rows, groups }, groupId, values, defaults, { followPattern: opening.partial }), {
+      announce: true,
+    })
+  }
+
+  // «+ مخصص»: the color customers pick to ask for their own print or drawing (a T-shirt «مخصص»).
+  const customColor = t('products.editor.customColorValue')
+  function addCustomColor() {
+    if (colorGroup) addValues(colorGroup.id, [customColor])
   }
 
   function handleDraftChange(groupId, text) {
@@ -471,7 +490,13 @@ export function ProductVariantsBuilder({
   )
   const colorGroup = groups.find((g) => g.key === 'color')
   const sizeGroup = groups.find((g) => g.key === 'size')
-  const missingCount = useMemo(() => missingCombinations({ rows, groups }).length, [rows, groups])
+  const hasCustomColor = (colorGroup?.values ?? []).some((value) =>
+    [customColor, 'مخصص'].some((custom) => value.trim().toLowerCase() === custom.trim().toLowerCase()),
+  )
+  const missingCount = useMemo(
+    () => (opening.partial ? 0 : missingCombinations({ rows, groups }).length),
+    [rows, groups, opening.partial],
+  )
   const filledGroups = groups.filter((g) => g.values.length > 0)
   const hasFilters = Object.values(filters).some(Boolean) || query.trim() !== ''
   const nameSuggestions = OPTION_NAME_SUGGESTIONS.filter(
@@ -481,6 +506,28 @@ export function ProductVariantsBuilder({
   function toggleFilter(groupId, value) {
     setFilters((prev) => ({ ...prev, [groupId]: prev[groupId] === value ? '' : value }))
   }
+
+  const customColorButton = colorGroup ? (
+    <Tooltip title={hasCustomColor ? t('products.builder.customColorExists') : t('products.builder.customColorHint')}>
+      <span className="inline-flex">
+        <button
+          type="button"
+          disabled={hasCustomColor}
+          onClick={addCustomColor}
+          className="inline-flex h-8 items-center rounded-lg border border-dashed border-slate-300 bg-white px-3 text-sm font-medium text-slate-600 transition-colors hover:border-[#FF7D29] hover:text-[#FF7D29] disabled:cursor-default disabled:border-solid disabled:border-emerald-200 disabled:bg-emerald-50 disabled:text-emerald-700"
+        >
+          {hasCustomColor ? (
+            <>
+              <CheckOutlined className="me-1" />
+              {customColor}
+            </>
+          ) : (
+            t('products.editor.addCustomColor')
+          )}
+        </button>
+      </span>
+    </Tooltip>
+  ) : null
 
   // ── Table ──────────────────────────────────────────────────────────────────
 
@@ -672,11 +719,64 @@ export function ProductVariantsBuilder({
             </span>
           ) : null}
         </h3>
-        <p className="mt-1 text-xs text-slate-500">{t('products.builder.hint')}</p>
+        <p className="mt-1 text-xs text-slate-500">
+          {opening.saved ? t('products.builder.editHint') : t('products.builder.hint')}
+        </p>
       </div>
 
+      {/* Options, folded: what the product comes in, and the way in to change it */}
+      {!toolsOpen ? (
+        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+          {filledGroups.length > 0 ? (
+            <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
+              {filledGroups.map((group) => (
+                <div key={group.id} className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+                  <span className="font-semibold text-slate-700">{group.name}:</span>
+                  {group.values.slice(0, SUMMARY_VALUES).map((value) => (
+                    <span
+                      key={value}
+                      className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-slate-700"
+                    >
+                      {group.key === 'color' ? <Swatch value={value} /> : null}
+                      {group.key === 'color' ? colorLabel(value, names) : value}
+                    </span>
+                  ))}
+                  {group.values.length > SUMMARY_VALUES ? (
+                    <span className="text-slate-400">
+                      {t('products.builder.moreValues', { count: group.values.length - SUMMARY_VALUES })}
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500">{t('products.builder.noOptionsYet')}</p>
+          )}
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <Button type="button" variant="secondary" onClick={() => setToolsOpen(true)}>
+              <EditOutlined className="me-1" />
+              {t('products.builder.openTools')}
+            </Button>
+            {customColorButton}
+          </div>
+        </div>
+      ) : null}
+
       {/* Options */}
-      <div className="space-y-3">
+      {toolsOpen ? (
+      <div className={opening.saved ? 'space-y-3 rounded-lg border border-orange-200 bg-orange-50/30 p-3' : 'space-y-3'}>
+        {opening.saved ? (
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-700">{t('products.builder.toolsTitle')}</span>
+            <button
+              type="button"
+              className="text-xs font-medium text-slate-500 hover:text-slate-800"
+              onClick={() => setToolsOpen(false)}
+            >
+              {t('products.builder.closeTools')}
+            </button>
+          </div>
+        ) : null}
         {groups.map((group) => {
           const perValue = counts.get(group.id) ?? new Map()
           return (
@@ -847,6 +947,7 @@ export function ProductVariantsBuilder({
                   <PlusOutlined className="me-1" />
                   {t('products.builder.addValues')}
                 </Button>
+                {group.key === 'color' ? customColorButton : null}
               </div>
             </div>
           )
@@ -900,10 +1001,12 @@ export function ProductVariantsBuilder({
         {filledGroups.length > 0 ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
             <span>
-              {t('products.builder.comboSummary', {
-                formula: filledGroups.map((g) => `${g.values.length} ${g.name}`).join(' × '),
-                count: combinationCount(groups),
-              })}
+              {opening.partial
+                ? t('products.builder.comboSummaryPartial', { count: rows.length, total: combinationCount(groups) })
+                : t('products.builder.comboSummary', {
+                    formula: filledGroups.map((g) => `${g.values.length} ${g.name}`).join(' × '),
+                    count: combinationCount(groups),
+                  })}
             </span>
             <span className="inline-flex flex-wrap items-center gap-2">
               {t('products.builder.defaultsLabel')}
@@ -939,6 +1042,7 @@ export function ProductVariantsBuilder({
           </div>
         ) : null}
       </div>
+      ) : null}
 
       {/* Variants: cards (the original layout) or the table */}
       <div className="space-y-2">

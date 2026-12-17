@@ -92,6 +92,24 @@ export function firstNonEmpty(...values) {
   return ''
 }
 
+/**
+ * Text that fills an attribute value without naming anything. Some older products carry `—` in
+ * `value_en` with the real text in `value_ar` («—» / «لعلاج تلف الشعر»); the customer app reads
+ * the Arabic one, so must the editor. Same list as the server's `PLACEHOLDER_VALUES`
+ * (core/variant_matching.py).
+ */
+const PLACEHOLDER_ATTRIBUTE_VALUES = new Set(['—', '–', '-', '--', 'null', 'none', 'n/a', 'na', '؟', '?'])
+
+/** True for a value like `—` that the server treats as no value at all. */
+export function isPlaceholderAttributeValue(value) {
+  return PLACEHOLDER_ATTRIBUTE_VALUES.has(String(value ?? '').trim().toLowerCase())
+}
+
+/** The first value that names something: blanks and placeholders such as `—` are skipped. */
+export function firstMeaningful(...values) {
+  return firstNonEmpty(...values.filter((v) => !isPlaceholderAttributeValue(v)))
+}
+
 export function attrByKey(attrs, key) {
   if (!Array.isArray(attrs)) return ''
   const normalizedKey = String(key ?? '').trim().toLowerCase()
@@ -100,7 +118,8 @@ export function attrByKey(attrs, key) {
   )
   // The mobile app uses value_en for selection and resolve-variant. Keep that canonical value
   // inside the dashboard too, otherwise editing an Arabic UI response can overwrite value_en.
-  return firstNonEmpty(hit?.value_en, hit?.value, hit?.value_ar)
+  // A placeholder value_en (`—`) names nothing: the real value is then the Arabic one.
+  return firstMeaningful(hit?.value_en, hit?.value, hit?.value_ar)
 }
 
 /** Fixed attribute keys handled by their own `color`/`size` fields — everything else is a custom option. */
@@ -135,7 +154,7 @@ function isBarePlaceholderApiVariant(attrs) {
   let sawAny = false
   for (const attribute of attrs) {
     const key = String(attribute?.attribute_key ?? attribute?.key ?? '').trim().toLowerCase()
-    const value = firstNonEmpty(attribute?.value_en, attribute?.value, attribute?.value_ar)
+    const value = firstMeaningful(attribute?.value_en, attribute?.value, attribute?.value_ar)
     if (!value) continue
     sawAny = true
     if (!FIXED_ATTRIBUTE_KEYS.has(key)) return false // a real custom option = real identity
@@ -248,7 +267,7 @@ export function customAttributesFromApi(attrs, lang = 'ar') {
     .filter((a) => !FIXED_ATTRIBUTE_KEYS.has(String(a?.attribute_key ?? a?.key ?? '')))
     .map((a) => {
       const storedAttributeKey = String(a?.attribute_key ?? a?.key ?? '')
-      const value = firstNonEmpty(a?.value_en, a?.value, a?.value_ar)
+      const value = firstMeaningful(a?.value_en, a?.value, a?.value_ar)
       const label = labelForCustomAttributeKey(storedAttributeKey, lang)
       return {
         key: makeCustomAttributeRowKey(),
@@ -395,6 +414,9 @@ export function emptyVariantRow() {
     /** @type {File[]} new files — uploaded via the dedicated per-variant images endpoint once the
      * variant exists (create: right after the variant is created; edit: right after update) */
     imageFiles: [],
+    /** The options a saved variant had when it was loaded (see `attributesSignature`); blank for
+     * a new row. A save sends the options only when they differ from these. */
+    loadedAttributes: '',
   }
 }
 
@@ -425,7 +447,7 @@ export function mapApiVariantToRow(v, lang = 'ar') {
   const regularPrice = isOffer && v?.compare_price != null ? v.compare_price : v?.price
   const offerPrice = isOffer && v?.compare_price != null ? v?.price : null
 
-  return {
+  const row = {
     key: makeVariantRowKey(),
     variantId: vid,
     productId: Number.isFinite(pid) && pid > 0 ? pid : null,
@@ -449,7 +471,10 @@ export function mapApiVariantToRow(v, lang = 'ar') {
     hasLegacyStandardAttribute: isBarePlaceholderApiVariant(attrs),
     existingImages: imgs,
     imageFiles: [],
+    loadedAttributes: '',
   }
+  row.loadedAttributes = attributesSignature(buildVariantAttributes(row))
+  return row
 }
 
 const HEX_COLOR_VALUE_PATTERN = /^#[0-9a-f]{6}$/i
@@ -656,6 +681,11 @@ export function buildVariantCreatePayload(row) {
  * Images are never part of this JSON body — see buildVariantCreatePayload's note.
  * @param {typeof emptyVariantRow()} row
  */
+/** The options a variant row would send, as text: equal means the options weren't changed. */
+export function attributesSignature(attributes) {
+  return JSON.stringify(Array.isArray(attributes) ? attributes : [])
+}
+
 export function buildVariantUpdatePayload(row) {
   const attributes = buildVariantAttributes(row)
   /** @type {Record<string, unknown>} */
@@ -668,8 +698,14 @@ export function buildVariantUpdatePayload(row) {
   }
   // The API validates an explicitly supplied attribute list as non-empty. Omitting the field
   // preserves an existing standard variant's legacy attributes while allowing its price/status
-  // to be edited. Real color/size/custom-option variants still send their attributes normally.
-  if (attributes.length > 0) payload.attributes = attributes
+  // to be edited.
+  //
+  // Omitted too when the options are the ones the variant was loaded with: the server then keeps
+  // them exactly as stored. Resending them rewrote what the editor doesn't hold — an older
+  // variant's Arabic color name («Black» / «أسود» became «Black» / «») — on a price-only edit.
+  const unchanged =
+    Boolean(row?.loadedAttributes) && attributesSignature(attributes) === row.loadedAttributes
+  if (attributes.length > 0 && !unchanged) payload.attributes = attributes
   const stockQuantity = variantStockQuantityForApi(row)
   if (stockQuantity != null) payload.stock_quantity = stockQuantity
   return payload

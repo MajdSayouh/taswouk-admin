@@ -1,6 +1,7 @@
 /** Admin only: one customer's details, orders and the stores they ordered from; the active ones. */
 import { apiClient } from './apiClient.js'
 import { mapCustomerProfile } from '../utils/customerProfile.js'
+import { mapCustomerWallet } from '../utils/customerWallet.js'
 import { mapActiveCustomers } from '../utils/activeCustomers.js'
 
 /**
@@ -13,6 +14,19 @@ export async function getCustomerProfile(customerId, options = {}) {
     signal: options.signal,
   })
   return mapCustomerProfile(data)
+}
+
+/**
+ * GET /api/customers/{customer_id}/wallet — «رصيد العميل»: the balance, where each part of it came
+ * from, and the wallet's entries.
+ * @param {string | number} customerId
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+export async function getCustomerWallet(customerId, options = {}) {
+  const { data } = await apiClient.get(`/api/customers/${encodeURIComponent(customerId)}/wallet`, {
+    signal: options.signal,
+  })
+  return mapCustomerWallet(data)
 }
 
 /**

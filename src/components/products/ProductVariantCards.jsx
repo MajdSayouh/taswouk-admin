@@ -69,7 +69,7 @@ export function ProductVariantCards({
           <span className="inline-block h-4 w-4 shrink-0 rounded border border-slate-300" style={{ backgroundColor: value }} aria-hidden />
         ) : null}
         {colorLabel(value, names)}
-        {HEX.test(value) && names.has(value.toLowerCase()) ? (
+        {HEX.test(value) && names.has(value.toLowerCase()) && !names.get(value.toLowerCase()).includes(value.toUpperCase()) ? (
           <span className="font-mono text-[11px] text-slate-400" dir="ltr">{value}</span>
         ) : null}
       </span>
