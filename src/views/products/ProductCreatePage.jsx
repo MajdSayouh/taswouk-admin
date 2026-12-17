@@ -1,9 +1,11 @@
-// View: create product (POST /api/products/).
+// View: create product (POST /api/products/). The section comes first (owner, 2026-12-17:
+// «اختار القسم أول»): without `?service=` the page shows the four sections; with it, the form
+// lists that section's stores only. `?storeId=` (a store's own page) locks the form on that store.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate, Link } from 'react-router-dom'
-import { Alert, message } from 'antd'
+import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { Alert, Spin, message } from 'antd'
 import * as productService from '../../services/productService.js'
 import { useProductsViewModel } from '../../viewmodels/useProductsViewModel'
 import { useCategoriesViewModel } from '../../viewmodels/useCategoriesViewModel.js'
@@ -29,18 +31,26 @@ import {
   subcategoriesForProductPicker,
 } from '../../utils/categoryPicker.js'
 import { storesListQuery } from '../../query/fetchers/storesList.js'
+import { productCreatePath, productServiceByKey, storesForService } from '../../constants/services.js'
+import { ProductServicePicker } from '../../components/products/ProductServicePicker.jsx'
+import { ProductServiceBar, ProductServiceBreadcrumb } from '../../components/products/ProductServiceBar.jsx'
 import {
   firstErrorField,
   focusProductField,
   formForNextProduct,
   productFormErrors,
   productSectionStatuses,
-  readLastProductStore,
   scrollProductPageToTop,
   scrollToProductSection,
   variantRowsChangedBeyondStatus,
-  writeLastProductStore,
+  writeLastServiceStore,
 } from './productFormSections.js'
+import {
+  formWithoutSection,
+  initialStoreForService,
+  resolveCreateService,
+  serviceCards,
+} from './productServiceStep.js'
 
 function emptyForm() {
   return {
@@ -67,6 +77,8 @@ export function ProductCreatePage() {
   const { t } = useTranslation('pages')
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
+  const isSeller = Boolean(user && isSellerRole(user.role))
+  const [searchParams, setSearchParams] = useSearchParams()
   const { createProduct, saving, error } = useProductsViewModel({ fetchOnMount: false })
 
   const storesQuery = useQuery(storesListQuery())
@@ -76,8 +88,27 @@ export function ProductCreatePage() {
     [storesQuery.data],
   )
   const storesLoading = storesQuery.isFetching
+  const storesReady = !storesQuery.isPending
   const storesError = storesQuery.error?.message ?? null
   const [form, setRawForm] = useState(emptyForm)
+
+  const { service, lockedStoreId, canChange } = resolveCreateService({
+    requestedService: searchParams.get('service'),
+    requestedStoreId: searchParams.get('storeId'),
+    stores,
+    isSeller,
+  })
+  const serviceInfo = productServiceByKey(service)
+  const sectionStores = useMemo(() => storesForService(stores, service), [stores, service])
+
+  // Leaving a section empties what belongs to it, the store and the categories; the name, price,
+  // description, images and variants stay (owner, 2026-12-17). Adjusted while rendering, so the
+  // form never shows a store of the section it left.
+  const [formService, setFormService] = useState(service)
+  if (formService !== service) {
+    setFormService(service)
+    if (formService != null) setRawForm(formWithoutSection)
+  }
 
   // Only the chosen store's section is offered (store / restaurant / pharmacy / mall), so a
   // restaurant's product cannot land in a store category. This does not wait for the
@@ -138,7 +169,15 @@ export function ProductCreatePage() {
   const [showErrors, setShowErrors] = useState(false)
   // Remounts the description editor when «حفظ وإضافة منتج تاني» empties the form.
   const [descriptionResetTick, setDescriptionResetTick] = useState(0)
-  const { markDirty, markClean } = useUnsavedChangesGuard()
+  // «تغيير القسم» and the browser's back button both leave `?service=`: with unsaved work, ask.
+  const { markDirty, markClean } = useUnsavedChangesGuard({
+    searchKeys: ['service'],
+    searchChangeDialog: {
+      title: t('services.change.title'),
+      content: t('services.change.content'),
+      okText: t('services.change.ok'),
+    },
+  })
 
   // The builder only changes rows when the user does something, so every change but a status
   // switch counts as unsaved work.
@@ -153,17 +192,21 @@ export function ProductCreatePage() {
   )
 
   useEffect(() => {
-    // The first pick, before any category -- nothing for `setForm` to drop. A seller with one
-    // store gets it; otherwise the store the last new product went to, if it is still listed.
-    let storeId = null
-    if (user && isSellerRole(user.role) && stores.length === 1 && stores[0]?.id != null) {
-      storeId = String(stores[0].id)
-    } else {
-      const last = readLastProductStore()
-      if (last && stores.some((s) => String(s?.id) === last)) storeId = last
-    }
+    // The section's first store, before any category -- nothing for `setForm` to drop: the locked
+    // one, the section's only store, or the one this section's last product went to.
+    if (!service || !storesReady) return
+    const storeId = initialStoreForService({ service, stores, lockedStoreId })
     if (storeId) setRawForm((prev) => (prev.storeId ? prev : { ...prev, storeId }))
-  }, [user, stores])
+  }, [service, stores, lockedStoreId, storesReady])
+
+  const changeService = useCallback(() => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('service')
+      next.delete('storeId')
+      return next
+    })
+  }, [setSearchParams])
 
   const errors = productFormErrors(form, { mode: 'create' })
   const variantsIncomplete = useMemo(
@@ -234,7 +277,7 @@ export function ProductCreatePage() {
       if (pid != null) {
         // The product exists now: leaving (to the list or to fix its variants) loses nothing.
         markClean()
-        writeLastProductStore(form.storeId)
+        if (service) writeLastServiceStore(service, form.storeId)
       }
       const files = Array.isArray(form.imageFiles) ? form.imageFiles : []
       if (pid != null && files.length > 0) {
@@ -295,15 +338,44 @@ export function ProductCreatePage() {
     }
   }
 
+  // The section depends on the stores (a seller's, a linked store's): wait for them once.
+  if (!storesReady) {
+    return (
+      <div className="flex justify-center py-24">
+        <Spin size="large" />
+      </div>
+    )
+  }
+
+  if (!serviceInfo) {
+    const { cards, otherCount } = serviceCards(stores, { isSeller })
+    return (
+      <div className="space-y-6">
+        {storesError ? <Alert type="warning" title={storesError} showIcon /> : null}
+        <ProductServicePicker
+          cards={cards}
+          otherCount={otherCount}
+          hrefFor={(key) => productCreatePath({ service: key })}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
+      <div className="space-y-3">
+        <ProductServiceBreadcrumb service={serviceInfo} />
+        <ProductServiceBar service={serviceInfo} onChange={canChange ? changeService : undefined} />
+      </div>
       {storesError ? <Alert type="warning" title={storesError} showIcon /> : null}
       {error ? <Alert type="error" title={error} showIcon /> : null}
 
       <form onSubmit={handleSubmit} noValidate>
           <ProductEditorForm
-            stores={stores}
+            stores={sectionStores}
             storesLoading={storesLoading}
+            storeSelectLocked={lockedStoreId != null}
+            storeLockedHint={lockedStoreId != null ? t('products.editor.storeFromLink') : undefined}
             form={form}
             setForm={setForm}
             onUserEdit={markDirty}

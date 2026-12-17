@@ -196,3 +196,32 @@ export function writeLastProductStore(storeId, storage = defaultStorage()) {
     // Private mode or a full quota: the store just isn't remembered.
   }
 }
+
+/**
+ * Each section remembers its own last store (owner, 2026-12-17), so picking «مطعم» starts on the
+ * restaurant the last restaurant product went to, not on a pharmacy.
+ * @param {string} serviceKey
+ */
+export function lastServiceStoreKey(serviceKey) {
+  return `${LAST_PRODUCT_STORE_KEY}.${serviceKey}`
+}
+
+/** @param {string} serviceKey @param {Storage | null} [storage] */
+export function readLastServiceStore(serviceKey, storage = defaultStorage()) {
+  if (!text(serviceKey)) return null
+  try {
+    return text(storage?.getItem(lastServiceStoreKey(serviceKey))) || null
+  } catch {
+    return null
+  }
+}
+
+/** @param {string} serviceKey @param {unknown} storeId @param {Storage | null} [storage] */
+export function writeLastServiceStore(serviceKey, storeId, storage = defaultStorage()) {
+  if (!text(serviceKey) || !text(storeId)) return
+  try {
+    storage?.setItem(lastServiceStoreKey(serviceKey), text(storeId))
+  } catch {
+    // Private mode or a full quota: the store just isn't remembered.
+  }
+}
