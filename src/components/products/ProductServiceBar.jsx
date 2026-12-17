@@ -5,6 +5,7 @@ import { Breadcrumb } from 'antd'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/Button.jsx'
+import { productsListPath } from '../../constants/services.js'
 
 /**
  * @param {{
@@ -49,11 +50,7 @@ export function ProductServiceBreadcrumb({ service }) {
       separator={<span dir="ltr">{i18n.dir() === 'rtl' ? '‹' : '›'}</span>}
       items={[
         { title: <Link to="/products">{t('services.breadcrumb.products')}</Link> },
-        {
-          title: (
-            <Link to={`/products?service=${encodeURIComponent(service.key)}`}>{t(`${service.i18n}.name`)}</Link>
-          ),
-        },
+        { title: <Link to={productsListPath({ service: service.key })}>{t(`${service.i18n}.name`)}</Link> },
         { title: t('services.breadcrumb.add') },
       ]}
     />

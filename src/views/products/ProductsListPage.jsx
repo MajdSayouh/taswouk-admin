@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
-import { Table, Space, Alert, Spin, message, Select, Button as AntButton, Switch, Modal, Progress } from 'antd'
+import { Table, Space, Alert, Spin, message, Select, Button as AntButton, Switch, Modal, Progress, Empty } from 'antd'
 import * as productService from '../../services/productService.js'
 import {
   emptyProductVariantMigrationProgress,
@@ -29,6 +29,20 @@ import { Button } from '../../components/ui/Button'
 import { ProductTableThumbnail } from '../../components/products/ProductTableThumbnail.jsx'
 import { BulkOfferModal } from '../../components/products/BulkOfferModal.jsx'
 import { BULK_OFFER_MAX_PRODUCTS } from '../../utils/bulkOffer.js'
+import { productCreatePath, productServiceByKey, storesForService } from '../../constants/services.js'
+import {
+  ProductServiceTabs,
+  ProductServiceTag,
+  SectionStorePicker,
+} from '../../components/products/ProductListSections.jsx'
+import {
+  activeListService,
+  productListTabs,
+  productRowService,
+  sectionStoreId,
+  sectionStorePickerKind,
+  storeIdForTab,
+} from './productListSections.js'
 const DEFAULT_PAGE_SIZE = 50
 
 function positiveInteger(value, fallback) {
@@ -114,7 +128,9 @@ export function ProductsListPage() {
   const queryClient = useQueryClient()
 
   const [searchParams, setSearchParams] = useSearchParams()
-  const adminStoreFilter = searchParams.get('store_id') || null
+  // `?store_id=`: «الكل»'s store filter (admins), or the store a section tab lists.
+  const storeIdParam = searchParams.get('store_id') || null
+  const requestedService = searchParams.get('service')
   const [searchQuery, setSearchQuery] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(() => positiveInteger(searchParams.get('page'), 1))
@@ -133,12 +149,80 @@ export function ProductsListPage() {
     () => (Array.isArray(storesQuery.data) ? storesQuery.data : []),
     [storesQuery.data],
   )
+  const storesReady = !storesQuery.isPending
+  const storesById = useMemo(
+    () => new Map(storesForFilter.map((store) => [String(store?.id), store])),
+    [storesForFilter],
+  )
+
+  // The section tabs (owner, 2026-12-17), tied to `?service=`. The products API filters by one
+  // store, not by section, so a section tab lists one of its stores: productListSections.js.
+  const isSeller = Boolean(user && isSellerRole(user.role))
+  const tabs = useMemo(() => productListTabs(storesForFilter, { isSeller }), [storesForFilter, isSeller])
+  const activeService = activeListService(requestedService, tabs)
+  const activeServiceInfo = productServiceByKey(activeService)
+  const activeTab = tabs.find((tab) => tab.key === (activeService ?? 'all')) ?? null
+  const sectionStores = useMemo(
+    () => (activeService ? storesForService(storesForFilter, activeService) : []),
+    [storesForFilter, activeService],
+  )
+  const sectionStore = activeService
+    ? sectionStoreId({ service: activeService, requestedStoreId: storeIdParam, stores: storesForFilter })
+    : null
+  const needsSectionStore = activeService != null && sectionStore == null
 
   const {
     categories,
     subcategories,
     loading: categoriesLoading,
-  } = useCategoriesViewModel({ enabled: !!token })
+  } = useCategoriesViewModel({ enabled: !!token, scope: activeServiceInfo?.categoryScope })
+
+  // Another tab or store lists other products: back to page 1, and another section has other
+  // categories. Adjusted while rendering, from the link once it has changed, not in the click
+  // handlers: there the link still holds the old page. Not before the stores are in, so a link
+  // back to page 3 of a store (`return_to`) keeps its page.
+  const listScope = storesReady ? `${activeService ?? ''}|${activeService ? sectionStore ?? '' : storeIdParam ?? ''}` : null
+  const [seenListScope, setSeenListScope] = useState({ key: listScope, service: activeService })
+  if (listScope != null && seenListScope.key !== listScope) {
+    setSeenListScope({ key: listScope, service: activeService })
+    if (seenListScope.key != null) {
+      setPage(1)
+      if (seenListScope.service !== activeService) {
+        setCategoryFilterId(null)
+        setSubcategoryFilterId(null)
+      }
+    }
+  }
+
+  const selectTab = useCallback(
+    (key) => {
+      const nextService = key === 'all' ? null : key
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev)
+        if (nextService) next.set('service', nextService)
+        else next.delete('service')
+        const keep = storeIdForTab({ nextService, storeId: prev.get('store_id'), stores: storesForFilter })
+        if (keep) next.set('store_id', keep)
+        else next.delete('store_id')
+        next.delete('page')
+        return next
+      })
+    },
+    [setSearchParams, storesForFilter],
+  )
+
+  const selectStore = useCallback(
+    (storeId) => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev)
+        if (storeId) next.set('store_id', String(storeId))
+        else next.delete('store_id')
+        next.delete('page')
+        return next
+      })
+    },
+    [setSearchParams],
+  )
 
   const selectedCategory = useMemo(
     () => categories.find((category) => String(category.id) === String(categoryFilterId)),
@@ -190,20 +274,20 @@ export function ProductsListPage() {
           ? { category: selectedCategory.name }
           : {}),
     }
-    if (isSellerRole(user.role)) {
-      return storesForFilter.length === 1 && storesForFilter[0]?.id != null
-        ? { ...query, store_id: Number(storesForFilter[0].id) }
-        : query
+    let storeId = null
+    if (activeService) {
+      storeId = sectionStore
+    } else if (isSellerRole(user.role)) {
+      if (storesForFilter.length === 1 && storesForFilter[0]?.id != null) storeId = storesForFilter[0].id
+    } else if (isAdminRole(user.role)) {
+      storeId = storeIdParam
     }
-    if (isAdminRole(user.role)) {
-      return adminStoreFilter != null && adminStoreFilter !== ''
-        ? { ...query, store_id: Number(adminStoreFilter) }
-        : query
-    }
-    return query
+    return storeId != null && storeId !== '' ? { ...query, store_id: Number(storeId) } : query
   }, [
     user,
-    adminStoreFilter,
+    activeService,
+    sectionStore,
+    storeIdParam,
     storesForFilter,
     searchQuery,
     subcategoryFilterId,
@@ -212,7 +296,10 @@ export function ProductsListPage() {
     pageSize,
   ])
 
-  const productsQueryEnabled = !!token && !!user
+  // A section tab waits for its store; a link with `?service=` waits for the stores, which say
+  // which store that is.
+  const productsQueryEnabled =
+    !!token && !!user && !needsSectionStore && !(requestedService && !storesReady)
 
   const {
     products,
@@ -345,8 +432,12 @@ export function ProductsListPage() {
   }, [page, pageSize, setSearchParams])
 
   useEffect(() => {
-    if (!loading && page > 1 && products.length === 0) setPage((current) => current - 1)
-  }, [loading, page, products.length])
+    // Only from an answer: a list still waiting (for its stores, or a section tab for its store)
+    // is empty too, and a link back to page 3 (`return_to`) must keep its page.
+    if (productsQueryEnabled && !loading && page > 1 && products.length === 0) {
+      setPage((current) => current - 1)
+    }
+  }, [productsQueryEnabled, loading, page, products.length])
 
   const handleDelete = useCallback(
     async (productId) => {
@@ -501,9 +592,17 @@ export function ProductsListPage() {
         )
       : 0
 
-  const titleSuffix = totalIsExact
-    ? t('shared.count', { count: total })
-    : t('products.list.pageLabel', { page })
+  const titleSuffix = needsSectionStore
+    ? typeof activeTab?.productCount === 'number'
+      ? t('shared.count', { count: activeTab.productCount })
+      : '—'
+    : totalIsExact
+      ? t('shared.count', { count: total })
+      : t('products.list.pageLabel', { page })
+
+  // «+ إضافة منتج لمطعم» opens that section's form; «الكل», and a section with no store yet, the
+  // first step.
+  const addService = activeServiceInfo && sectionStores.length > 0 ? activeServiceInfo : null
 
   const productsReturnTo = useMemo(() => {
     const params = new URLSearchParams(location.search)
@@ -570,6 +669,12 @@ export function ProductsListPage() {
             {value}
           </Link>
         ),
+      },
+      {
+        title: t('products.list.colSection'),
+        key: 'section',
+        align: 'left',
+        render: (_, record) => <ProductServiceTag service={productRowService(record.storeId, storesById)} />,
       },
       {
         title: t('products.list.colSku'),
@@ -697,6 +802,7 @@ export function ProductsListPage() {
       setProductActive,
       setActiveMutation,
       productNavigationQuery,
+      storesById,
     ],
   )
 
@@ -744,7 +850,7 @@ export function ProductsListPage() {
                   setCategoryMigrationFatalError(null)
                   setCategoryMigrationProgress(emptyProductCategoryMigrationProgress())
                   if (categoryMigrationStatus !== 'running') setCategoryMigrationStatus('idle')
-                  setMigrationStoreId(adminStoreFilter)
+                  setMigrationStoreId(activeService ? sectionStore : storeIdParam)
                   setCategoryMigrationOpen(true)
                 }}
               >
@@ -767,157 +873,172 @@ export function ProductsListPage() {
             {/* "Fix standard variants" (variant-audit) and "Duplicate variants" report buttons
                 were hidden from this toolbar per request — both pages are still reachable
                 directly at /products/variant-audit and /products/duplicate-variants. */}
-            <DashboardAddLinkButton to="/products/create">
-              {t('products.list.newProduct')}
+            <DashboardAddLinkButton to={productCreatePath({ service: addService?.key })}>
+              {addService ? t(`${addService.i18n}.addProduct`) : t('products.list.newProduct')}
             </DashboardAddLinkButton>
           </Space>
         }
       >
-        <Spin spinning={loading || variantFilterLoading}>
-          <DashboardTableToolbar
-            searchPlaceholder={t('products.list.searchPlaceholder')}
-            searchValue={search}
-            onSearchChange={(value) => {
-              setSearch(value)
-              setPage(1)
-            }}
-            filterSlot={
-              <>
-                {user && isAdminRole(user.role) ? (
+        {tabs.length > 0 ? (
+          <ProductServiceTabs tabs={tabs} activeKey={activeService ?? 'all'} onChange={selectTab} />
+        ) : null}
+        {activeServiceInfo ? (
+          <SectionStorePicker
+            service={activeServiceInfo}
+            stores={sectionStores}
+            asSelect={sectionStorePickerKind(sectionStores.length) === 'select'}
+            value={sectionStore}
+            onChange={selectStore}
+          />
+        ) : null}
+        {needsSectionStore ? (
+          storesReady ? (
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              className="py-10"
+              description={t(sectionStores.length > 0 ? 'services.list.pickStorePrompt' : 'services.list.noStores')}
+            />
+          ) : (
+            <div className="flex justify-center py-16">
+              <Spin />
+            </div>
+          )
+        ) : (
+          <Spin spinning={loading || variantFilterLoading}>
+            <DashboardTableToolbar
+              searchPlaceholder={t('products.list.searchPlaceholder')}
+              searchValue={search}
+              onSearchChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
+              filterSlot={
+                <>
+                  {user && isAdminRole(user.role) && !activeService ? (
+                    <Select
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder={t('products.list.allStores')}
+                      className="min-w-[168px]"
+                      value={storeIdParam ?? undefined}
+                      onChange={(v) => selectStore(v ?? null)}
+                      options={storesForFilter.map((s) => ({
+                        label:
+                          s?.name != null && String(s.name).trim()
+                            ? t('shared.storeNamed', { name: s.name, id: s.id })
+                            : t('shared.storeNumber', { id: s?.id }),
+                        value: String(s?.id ?? ''),
+                      }))}
+                    />
+                  ) : null}
                   <Select
                     allowClear
                     showSearch
                     optionFilterProp="label"
-                    placeholder={t('products.list.allStores')}
-                    className="min-w-[168px]"
-                    value={adminStoreFilter ?? undefined}
-                    onChange={(v) => {
+                    loading={categoriesLoading}
+                    placeholder={t('products.list.allCategories')}
+                    className="min-w-[180px]"
+                    value={categoryFilterId ?? undefined}
+                    options={categoryOptions}
+                    onChange={(value) => {
                       setPage(1)
-                      setSearchParams((prev) => {
-                        const next = new URLSearchParams(prev)
-                        if (v) {
-                          next.set('store_id', v)
-                        } else {
-                          next.delete('store_id')
-                        }
-                        return next
-                      })
+                      setCategoryFilterId(value ?? null)
+                      setSubcategoryFilterId(null)
                     }}
-                    options={storesForFilter.map((s) => ({
-                      label:
-                        s?.name != null && String(s.name).trim()
-                          ? t('shared.storeNamed', { name: s.name, id: s.id })
-                          : t('shared.storeNumber', { id: s?.id }),
-                      value: String(s?.id ?? ''),
-                    }))}
                   />
-                ) : null}
-                <Select
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  loading={categoriesLoading}
-                  placeholder={t('products.list.allCategories')}
-                  className="min-w-[180px]"
-                  value={categoryFilterId ?? undefined}
-                  options={categoryOptions}
-                  onChange={(value) => {
-                    setPage(1)
-                    setCategoryFilterId(value ?? null)
-                    setSubcategoryFilterId(null)
-                  }}
-                />
-                <Select
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  loading={categoriesLoading}
-                  placeholder={t('products.list.allSubcategories')}
-                  className="min-w-[210px]"
-                  value={subcategoryFilterId ?? undefined}
-                  options={subcategoryOptions}
-                  onChange={(value) => {
-                    setPage(1)
-                    setSubcategoryFilterId(value ?? null)
-                  }}
-                />
-                <Select
-                  value={statusFilter}
-                  onChange={(value) => {
-                    setPage(1)
-                    setStatusFilter(value)
-                  }}
-                  className="min-w-[140px]"
-                  options={[
-                    { value: 'all', label: t('products.list.allStatuses') },
-                    { value: 'active', label: t('products.list.activeOnly') },
-                    { value: 'inactive', label: t('products.list.inactiveOnly') },
-                  ]}
-                />
-                <Select
-                  value={variantFilter}
-                  onChange={(value) => {
-                    setPage(1)
-                    setVariantFilter(value)
-                  }}
-                  className="min-w-[220px]"
-                  options={[
-                    { value: 'all', label: t('products.list.allVariantStates') },
-                    {
-                      value: 'colorsWithoutVariants',
-                      label: t('products.list.colorsWithoutVariants'),
-                    },
-                  ]}
-                />
-              </>
-            }
-          />
-          {selectedRowKeys.length > 0 ? (
-            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border,#e5e7eb)] px-3 py-2">
-              <span className="font-semibold">
-                {t('products.list.bulkSelected', { count: selectedRowKeys.length })}
-              </span>
-              <span className="flex-1" />
-              <AntButton
-                type="primary"
-                disabled={bulkBusy}
-                onClick={() => setBulkOfferOpen(true)}
-              >
-                {t('products.list.bulkAddOffer')}
-              </AntButton>
-              <AntButton danger disabled={bulkBusy} loading={bulkBusy && !bulkOfferOpen} onClick={confirmBulkRemove}>
-                {t('products.list.bulkRemoveOffer')}
-              </AntButton>
-              <AntButton type="text" disabled={bulkBusy} onClick={() => setSelectedRowKeys([])}>
-                {t('products.list.bulkClearSelection')}
-              </AntButton>
-            </div>
-          ) : null}
-          <Table
-            rowKey="id"
-            rowSelection={{
-              selectedRowKeys,
-              preserveSelectedRowKeys: true,
-              onChange: (keys) => setSelectedRowKeys(keys.slice(0, BULK_OFFER_MAX_PRODUCTS)),
-            }}
-            columns={columns}
-            dataSource={displayData}
-            pagination={buildDashboardPagination({
-              page,
-              pageSize,
-              total,
-              showTotal: totalIsExact
-                ? (count) => t('products.list.pagination', { count })
-                : (_count, range) =>
-                    t('products.list.paginationRange', { from: range[0], to: range[1] }),
-              onChange: (p, ps) => {
-                setPage(p)
-                setPageSize(ps)
-              },
-            })}
-            {...DASHBOARD_TABLE_PROPS}
-          />
-        </Spin>
+                  <Select
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    loading={categoriesLoading}
+                    placeholder={t('products.list.allSubcategories')}
+                    className="min-w-[210px]"
+                    value={subcategoryFilterId ?? undefined}
+                    options={subcategoryOptions}
+                    onChange={(value) => {
+                      setPage(1)
+                      setSubcategoryFilterId(value ?? null)
+                    }}
+                  />
+                  <Select
+                    value={statusFilter}
+                    onChange={(value) => {
+                      setPage(1)
+                      setStatusFilter(value)
+                    }}
+                    className="min-w-[140px]"
+                    options={[
+                      { value: 'all', label: t('products.list.allStatuses') },
+                      { value: 'active', label: t('products.list.activeOnly') },
+                      { value: 'inactive', label: t('products.list.inactiveOnly') },
+                    ]}
+                  />
+                  <Select
+                    value={variantFilter}
+                    onChange={(value) => {
+                      setPage(1)
+                      setVariantFilter(value)
+                    }}
+                    className="min-w-[220px]"
+                    options={[
+                      { value: 'all', label: t('products.list.allVariantStates') },
+                      {
+                        value: 'colorsWithoutVariants',
+                        label: t('products.list.colorsWithoutVariants'),
+                      },
+                    ]}
+                  />
+                </>
+              }
+            />
+            {selectedRowKeys.length > 0 ? (
+              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border,#e5e7eb)] px-3 py-2">
+                <span className="font-semibold">
+                  {t('products.list.bulkSelected', { count: selectedRowKeys.length })}
+                </span>
+                <span className="flex-1" />
+                <AntButton
+                  type="primary"
+                  disabled={bulkBusy}
+                  onClick={() => setBulkOfferOpen(true)}
+                >
+                  {t('products.list.bulkAddOffer')}
+                </AntButton>
+                <AntButton danger disabled={bulkBusy} loading={bulkBusy && !bulkOfferOpen} onClick={confirmBulkRemove}>
+                  {t('products.list.bulkRemoveOffer')}
+                </AntButton>
+                <AntButton type="text" disabled={bulkBusy} onClick={() => setSelectedRowKeys([])}>
+                  {t('products.list.bulkClearSelection')}
+                </AntButton>
+              </div>
+            ) : null}
+            <Table
+              rowKey="id"
+              rowSelection={{
+                selectedRowKeys,
+                preserveSelectedRowKeys: true,
+                onChange: (keys) => setSelectedRowKeys(keys.slice(0, BULK_OFFER_MAX_PRODUCTS)),
+              }}
+              columns={columns}
+              dataSource={displayData}
+              pagination={buildDashboardPagination({
+                page,
+                pageSize,
+                total,
+                showTotal: totalIsExact
+                  ? (count) => t('products.list.pagination', { count })
+                  : (_count, range) =>
+                      t('products.list.paginationRange', { from: range[0], to: range[1] }),
+                onChange: (p, ps) => {
+                  setPage(p)
+                  setPageSize(ps)
+                },
+              })}
+              {...DASHBOARD_TABLE_PROPS}
+            />
+          </Spin>
+        )}
       </Card>
 
       <BulkOfferModal
