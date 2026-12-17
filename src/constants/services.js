@@ -149,6 +149,20 @@ export function productsListPath({ service, storeId } = {}) {
 }
 
 /**
+ * A store's two ways into its products, from its own page and the stores lists: its products on its
+ * section's tab (a store outside the four: «الكل», filtered on it), and the add page locked on it
+ * (owner, 2026-12-17). `storeType` is the saved one, as the stores list knows it.
+ * @param {{ storeType?: string | null, storeId: string | number }} store
+ * @returns {{ list: string, create: string }}
+ */
+export function storeProductPaths({ storeType, storeId }) {
+  return {
+    list: productsListPath({ service: serviceForStoreType(storeType), storeId }),
+    create: productCreatePath({ service: storeServiceKey(storeType), storeId }),
+  }
+}
+
+/**
  * The add-product page for a section, and optionally one store of it (locked in the form).
  * @param {{ service?: string | null, storeId?: string | number | null }} [options]
  */

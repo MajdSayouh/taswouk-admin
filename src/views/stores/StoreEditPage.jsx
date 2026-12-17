@@ -19,6 +19,8 @@ import { DeleteStoreProductsCard } from '../../components/stores/DeleteStoreProd
 import { StorePinCard } from '../../components/stores/StorePinCard.jsx'
 import { StorePricingCard } from '../../components/stores/StorePricingCard.jsx'
 import { parseProductCount } from '../../utils/storeProductCounts.js'
+import { storeProductPaths } from '../../constants/services.js'
+import { DashboardAddLinkButton } from '../../components/tables/DashboardAddButton.jsx'
 import { isAdminRole, useAuthStore } from '../../store/authStore.js'
 import {
   SYRIAN_GOVERNORATE_OPTIONS,
@@ -108,6 +110,9 @@ export function StoreEditPage({ section: sectionType = null }) {
 
   const raw = storeQuery.data
   const productsCount = parseProductCount(raw?.all_products_count)
+  // Its products on its section's tab, and «+ إضافة منتج» locked on it (owner, 2026-12-17). From the
+  // saved type, not the form's: the add page reads the store's section from the stores list.
+  const productPaths = storeProductPaths({ storeType: raw?.store_type ?? null, storeId: id })
   const { features } = useFeatures()
   // A store that is already a mall shows its type rather than a blank.
   const typeOptions =
@@ -339,15 +344,18 @@ export function StoreEditPage({ section: sectionType = null }) {
       <Card
         title={t(`${section.i18n}.edit.title`, { id })}
         actions={
-          productsCount != null ? (
-            <Link
-              to={`/products?store_id=${encodeURIComponent(id)}`}
-              title={t('stores.edit.productsCountHint')}
-              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium tabular-nums text-slate-700 transition-colors hover:border-[#FF7D29] hover:text-[#FF7D29]"
-            >
-              {t('stores.edit.productsCount', { count: productsCount.toLocaleString() })}
-            </Link>
-          ) : null
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {productsCount != null ? (
+              <Link
+                to={productPaths.list}
+                title={t('stores.edit.productsCountHint')}
+                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium tabular-nums text-slate-700 transition-colors hover:border-[#FF7D29] hover:text-[#FF7D29]"
+              >
+                {t('stores.edit.productsCount', { count: productsCount.toLocaleString() })}
+              </Link>
+            ) : null}
+            <DashboardAddLinkButton to={productPaths.create}>{t('stores.edit.addProduct')}</DashboardAddLinkButton>
+          </div>
         }
       >
         <form onSubmit={handleSubmit} className="grid gap-4 md:grid-cols-2">
@@ -593,7 +601,7 @@ export function StoreEditPage({ section: sectionType = null }) {
                 />
               ) : (
                 <Link
-                  to={`/products?store_id=${encodeURIComponent(id)}`}
+                  to={productPaths.list}
                   title={t('stores.list.openProducts', { name: raw?.name ?? '' })}
                 >
                   <img

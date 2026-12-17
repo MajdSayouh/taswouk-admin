@@ -24,6 +24,7 @@ import { isAdminRole, useAuthStore } from '../../store/authStore.js'
 import { storeSection, typesWithOwnSection } from './storeSections.js'
 import { formatPreparationRange } from './preparationRange.js'
 import { sumProductCounts } from '../../utils/storeProductCounts.js'
+import { storeProductPaths } from '../../constants/services.js'
 import { formatRelativeTime } from '../../utils/relativeTime.js'
 import { STORE_SORTS, parseStoreSort, sortStores } from './storeSort.js'
 
@@ -344,7 +345,7 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
       width: 72,
       render: (_, row) => (
         <Link
-          to={`/products?store_id=${encodeURIComponent(row.id)}`}
+          to={storeProductPaths({ storeType: row.storeType, storeId: row.id }).list}
           title={t('stores.list.openProducts', { name: row.name })}
           aria-label={t('stores.list.openProducts', { name: row.name })}
           className="flex h-10 w-10 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50 text-slate-400 transition-colors hover:border-[#FF7D29] hover:text-[#FF7D29]"
@@ -414,7 +415,7 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
           <span className="text-slate-400">{t('shared.emDash')}</span>
         ) : (
           <Link
-            to={`/products?store_id=${encodeURIComponent(row.id)}`}
+            to={storeProductPaths({ storeType: row.storeType, storeId: row.id }).list}
             title={t('stores.list.openProducts', { name: row.name })}
             className="font-medium tabular-nums text-slate-800 hover:text-[#FF7D29]"
           >

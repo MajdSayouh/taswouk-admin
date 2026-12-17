@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { productsListPath } from '../src/constants/services.js'
+import { productsListPath, storeProductPaths } from '../src/constants/services.js'
 import { resolveCreateService } from '../src/views/products/productServiceStep.js'
 import {
   SECTION_STORE_BUTTONS_MAX,
@@ -132,4 +132,24 @@ test('the add page opens the step for a section with no store to add to', () => 
       .service,
     null,
   )
+})
+
+test("a store's page opens its products on its section's tab, and the add page locked on it", () => {
+  assert.deepEqual(storeProductPaths({ storeType: 'restaurant', storeId: 4 }), {
+    list: '/products?service=restaurant&store_id=4',
+    create: '/products/create?service=restaurant&storeId=4',
+  })
+  // A market store (after mall_cutover) is a store like the others.
+  assert.deepEqual(storeProductPaths({ storeType: 'mall', storeId: '5' }), {
+    list: '/products?service=mall&store_id=5',
+    create: '/products/create?service=mall&storeId=5',
+  })
+  // Outside the four (global, no type, unknown): «الكل» on the store; the add page, locked on it,
+  // takes the store's own section from the stores list.
+  for (const storeType of ['global', null, 'chinese']) {
+    assert.deepEqual(storeProductPaths({ storeType, storeId: 9 }), {
+      list: '/products?store_id=9',
+      create: '/products/create?service=global&storeId=9',
+    }, String(storeType))
+  }
 })
