@@ -3,7 +3,7 @@ import test from 'node:test'
 import { flattenCategoryTree } from '../src/models/Category.js'
 import { categoryIdFromEditorForm } from '../src/utils/productWritePayload.js'
 import { categoryIdsChanged, extraCategoryIdsFromApi, productCategoryIds } from '../src/utils/productCategoryIds.js'
-import { resolveSavedCategory } from '../src/views/products/productSavedCategory.js'
+import { mergeCategoryRows, resolveSavedCategory } from '../src/views/products/productSavedCategory.js'
 
 // A product's saved category read back into its edit form. Trees as GET
 // /api/products/categories/tree sends them; without `scope` the backend sends the store and
@@ -64,4 +64,42 @@ test('the harm: saving that form tells the server the product has no category le
   const keptIds = productCategoryIds(categoryIdFromEditorForm(kept), extraCategoryIdsFromApi(PHARMACY_PRODUCT))
   assert.deepEqual(keptIds, [31])
   assert.equal(categoryIdsChanged(keptIds, PHARMACY_PRODUCT.category_ids), false)
+})
+
+// The fix: the edit page looks in the product's own section first, then in the unscoped tree.
+const lookup = (own, all) => ({
+  categories: mergeCategoryRows(own.categories, all.categories),
+  subcategories: mergeCategoryRows(own.subcategories, all.subcategories),
+})
+
+test('the fix: a pharmacy product resolves in its section, then the unscoped tree', () => {
+  assert.deepEqual(resolveSavedCategory(PHARMACY_PRODUCT, lookup(PHARMACY, UNSCOPED)), {
+    categoryId: '30', category: 'عناية شخصية', subCategoryId: '31', subCategory: 'عناية بالشعر',
+  })
+  // A store product, looked up the same way in its own section, comes out as before.
+  assert.deepEqual(
+    resolveSavedCategory(STORE_PRODUCT, lookup(flattenCategoryTree(STORE_TREE), UNSCOPED)),
+    resolveSavedCategory(STORE_PRODUCT, UNSCOPED),
+  )
+  // Saved before sections were enforced, in another section's category: still found.
+  const inStoreCategory = { ...PHARMACY_PRODUCT, category_id: 13, category: 'موضة', sub_category: 'ملابس' }
+  assert.deepEqual(resolveSavedCategory(inStoreCategory, lookup(PHARMACY, UNSCOPED)), {
+    categoryId: '10', category: 'موضة', subCategoryId: '13', subCategory: 'ملابس',
+  })
+})
+
+test("a name in two sections resolves to the product's own", () => {
+  const storeOffers = flattenCategoryTree([{ id: 61, name: 'عروض', is_active: true, children: [] }])
+  const pharmacyOffers = flattenCategoryTree([{ id: 60, name: 'عروض', is_active: true, children: [] }])
+  // An old product known by its category's name only.
+  const byName = { store_id: 3, category: 'عروض' }
+  assert.equal(resolveSavedCategory(byName, lookup(pharmacyOffers, storeOffers)).categoryId, '60')
+})
+
+test('two trees merge by id, the first one first', () => {
+  const a = [{ id: 1, name: 'a' }, { id: '2', name: 'b' }]
+  const b = [{ id: 2, name: 'b (all)' }, { id: 3, name: 'c' }, { id: null, name: 'no id' }]
+  assert.deepEqual(mergeCategoryRows(a, b), [{ id: 1, name: 'a' }, { id: '2', name: 'b' }, { id: 3, name: 'c' }])
+  assert.deepEqual(mergeCategoryRows(undefined, b).map((r) => r.id), [2, 3])
+  assert.deepEqual(mergeCategoryRows(a, null).map((r) => r.id), [1, '2'])
 })

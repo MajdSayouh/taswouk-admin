@@ -7,7 +7,7 @@ import { Alert, Spin, message } from 'antd'
 import * as productService from '../../services/productService.js'
 import { queryKeys } from '../../query/queryKeys.js'
 import { useCategoriesViewModel } from '../../viewmodels/useCategoriesViewModel.js'
-import { resolveSavedCategory } from './productSavedCategory.js'
+import { mergeCategoryRows, resolveSavedCategory } from './productSavedCategory.js'
 import { buildProductUpdatePayload } from '../../utils/productWritePayload.js'
 import { extraCategoryIdsFromApi } from '../../utils/productCategoryIds.js'
 import { Button } from '../../components/ui/Button'
@@ -132,7 +132,8 @@ export function ProductEditPage() {
     enabled: id != null && id !== '',
   })
 
-  const stores = Array.isArray(storesQuery.data) ? storesQuery.data : []
+  const stores = useMemo(() => (Array.isArray(storesQuery.data) ? storesQuery.data : []), [storesQuery.data])
+  const storesReady = !storesQuery.isPending
   const storesLoading = storesQuery.isFetching
   const storesError = storesQuery.error?.message ?? null
   // The whole tree: what the product's saved category is resolved against, whichever
@@ -416,14 +417,37 @@ export function ProductEditPage() {
 
   useEffect(() => {
     if (!raw) return
-    if (categories.length === 0) return
     // Category data can arrive after the product. Resolve it once, then preserve user edits when
     // product queries are invalidated by image/variant actions or background refetches.
     if (hydratedCategoryProductIdRef.current === id) return
-    const savedCategory = resolveSavedCategory(raw, { categories, subcategories })
-    setForm((prev) => ({ ...prev, ...savedCategory }))
+    // In the product's own section first. Without `scope` the backend leaves sections out of the
+    // tree (the mall's, see categoryService.js); a pharmacy product looked up there alone came out
+    // with no category, and the next save sent `category_ids: []` (fix, 2026-12-17). So wait for
+    // the stores, which say the section, and for that section's tree.
+    if (raw?.store_id != null && raw.store_id !== '' && !storesReady) return
+    const productScope = categoryScopeForStoreId(stores, raw?.store_id)
+    if (productScope && (categoryScope !== productScope || scopedCategoriesLoading)) return
+    if (allCategoriesLoading) return
+    const tree = {
+      categories: mergeCategoryRows(productScope ? scopedCategories : [], categories),
+      subcategories: mergeCategoryRows(productScope ? scopedSubcategories : [], subcategories),
+    }
+    if (tree.categories.length === 0) return
+    setForm((prev) => ({ ...prev, ...resolveSavedCategory(raw, tree) }))
     hydratedCategoryProductIdRef.current = id
-  }, [categories, subcategories, raw, id])
+  }, [
+    raw,
+    id,
+    stores,
+    storesReady,
+    categoryScope,
+    scopedCategories,
+    scopedSubcategories,
+    scopedCategoriesLoading,
+    categories,
+    subcategories,
+    allCategoriesLoading,
+  ])
 
   async function handleSubmit(event) {
     event.preventDefault()

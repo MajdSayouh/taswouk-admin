@@ -1,6 +1,6 @@
 // The category a saved product is in, read back into its edit form: `category_id` (or its
 // name) looked up in a category tree (`flattenCategoryTree` rows). Pure, for node --test.
-// Moved out of ProductEditPage unchanged.
+// Moved out of ProductEditPage unchanged; `mergeCategoryRows` added for the fix (2026-12-17).
 
 /**
  * @typedef {{ id: string | number, name?: string | null }} CategoryRow
@@ -110,4 +110,27 @@ export function resolveSavedCategory(raw, { categories, subcategories }) {
     subCategoryId: nextSubCategoryId,
     subCategory: nextSubCategoryName,
   }
+}
+
+/**
+ * Two trees' rows as one lookup, the first one's first: a product's own section, then the tree
+ * sent without `scope`, where a product saved before sections were enforced can sit. A row in both
+ * (same id) is kept once; a name in both resolves to the first tree's, the product's section.
+ *
+ * @template {{ id: string | number }} T
+ * @param {T[] | null | undefined} first
+ * @param {T[] | null | undefined} then
+ * @returns {T[]}
+ */
+export function mergeCategoryRows(first, then) {
+  const seen = new Set()
+  /** @type {T[]} */
+  const out = []
+  for (const row of [...(Array.isArray(first) ? first : []), ...(Array.isArray(then) ? then : [])]) {
+    const key = String(row?.id ?? '')
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    out.push(row)
+  }
+  return out
 }
