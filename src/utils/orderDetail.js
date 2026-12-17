@@ -233,6 +233,9 @@ export function normalizeOrderDetail(raw) {
       r.progressive_tier_applied != null ? Number(r.progressive_tier_applied) : null,
     progressiveDiscountApplied: Number(r.progressive_discount_applied ?? 0),
     total: Number(r.total ?? r.amount ?? 0),
+    // «رصيد التطبيق»: what the customer's Taswouk wallet paid, already taken off `total` (a cart
+    // sends the sum of its parts). Not cash: the deposit is `depositAmount`.
+    walletAmountApplied: Number(r.wallet_amount_applied ?? 0),
     // Admin only («العربون»): what the customer paid ahead, already taken off `total`.
     depositAmount: optionalNumber(r.deposit_amount),
     // «قيمة التوصيل»: inside `total`; null for a merchant. `deliveryFeeEditable` is the admin's

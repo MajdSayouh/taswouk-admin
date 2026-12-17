@@ -90,7 +90,9 @@ export function VariantIdentity({ row, names, productId = null, duplicate = fals
   const { t } = useTranslation('pages')
   const name = rowDisplayName(row, names)
   const color = String(row?.color ?? '').trim()
-  const showCode = HEX.test(color) && names?.has(color.toLowerCase())
+  // A named color shows its code too — unless the name already carries it (two codes, one name).
+  const colorName = names?.get(color.toLowerCase()) ?? ''
+  const showCode = HEX.test(color) && colorName !== '' && !colorName.includes(color.toUpperCase())
   const soldOut = row?.status === 'out_of_stock' && !(Number(row?.stock_quantity) > 0)
   const stopped = row?.status === 'inactive'
   const sku = String(row?.sku ?? '').trim()
