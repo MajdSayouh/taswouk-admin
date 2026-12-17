@@ -48,6 +48,8 @@ function includesText(list, value) {
   return (Array.isArray(list) ? list : []).some((item) => sameText(item, value))
 }
 
+const HEX_COLOR = /^#[0-9a-f]{6}$/i
+
 function makeGroupId() {
   return `og_${Math.random().toString(36).slice(2, 11)}`
 }
@@ -239,20 +241,56 @@ export function addOptionGroup(state, name, lang = 'ar') {
   return { rows: state.rows, groups: [...state.groups, group], error: null, groupId: group.id }
 }
 
+function comboText(pairs) {
+  return pairs.map(([group, value]) => `${group.key}=${String(value ?? '').trim().toLowerCase()}`).join('|')
+}
+
+/**
+ * The combinations of the other options that most of this option's values come in — what a new
+ * value should get in a product whose variants don't cover every combination.
+ *
+ * A T-shirt sold in M, L, XL for each color, plus «مخصص» in «CUSTMIZED» only: a new color gets
+ * M, L, XL (each comes with most colors), not «CUSTMIZED» (one color of three). Without a clear
+ * majority it falls back to every combination.
+ *
+ * @param {any[]} rows @param {OptionGroup} group @param {OptionGroup[]} others
+ * @param {Array<Array<[OptionGroup, string]>>} otherCombos
+ */
+function patternCombinations(rows, group, others, otherCombos) {
+  const byValue = new Map()
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const value = rowOptionValue(row, group).toLowerCase()
+    if (!value) continue
+    const pairs = others.map((other) => [other, rowOptionValue(row, other)])
+    if (pairs.some(([, v]) => !v)) continue
+    byValue.set(value, (byValue.get(value) ?? new Set()).add(comboText(pairs)))
+  }
+  if (byValue.size === 0) return otherCombos
+  const counts = new Map()
+  for (const combos of byValue.values()) {
+    for (const combo of combos) counts.set(combo, (counts.get(combo) ?? 0) + 1)
+  }
+  const kept = otherCombos.filter((combo) => (counts.get(comboText(combo)) ?? 0) * 2 > byValue.size)
+  return kept.length > 0 ? kept : otherCombos
+}
+
 /**
  * Add values to an option and create the variants they imply.
  *
  * - The first value of an option the existing variants don't have yet is given to all of them
  *   (they were that value all along, just unnamed).
- * - Every other new value gets one variant per combination of the other options' values.
+ * - Every other new value gets one variant per combination of the other options' values — or,
+ *   with `followPattern` (a saved product whose variants skip some combinations on purpose), per
+ *   combination most existing values come in (see `patternCombinations`).
  * - A combination that already has a row is never added twice.
  *
  * @param {{ rows: any[], groups: OptionGroup[] }} state
  * @param {string} groupId
  * @param {string[]} values
  * @param {{ price?: string | number, stock?: string | number }} [defaults] — for new rows
+ * @param {{ followPattern?: boolean }} [options]
  */
-export function addOptionValues(state, groupId, values, defaults = {}) {
+export function addOptionValues(state, groupId, values, defaults = {}, { followPattern = false } = {}) {
   const index = state.groups.findIndex((g) => g.id === groupId)
   if (index < 0) return { ...state, added: 0, error: null }
   const group = state.groups[index]
@@ -264,7 +302,8 @@ export function addOptionValues(state, groupId, values, defaults = {}) {
   if (fresh.length === 0) return { ...state, added: 0, error: null }
 
   const others = state.groups.filter((g, i) => i !== index && g.values.length > 0)
-  const otherCombos = cartesian(others.map((g) => g.values.map((v) => [g, v])))
+  const allCombos = cartesian(others.map((g) => g.values.map((v) => [g, v])))
+  const otherCombos = followPattern ? patternCombinations(state.rows, group, others, allCombos) : allCombos
   const newCount =
     (group.values.length === 0 && state.rows.length > 0 ? fresh.length - 1 : fresh.length) *
     otherCombos.length
@@ -513,6 +552,9 @@ export function sortRowsByOptions(rows, groups) {
 /**
  * Readable names of the colors on these rows, by color value (lower case): the name the server
  * stored next to each color code. A color added in this session has none until it is saved.
+ *
+ * The server's names are approximate, so two codes can get the same one (#FFECB8 and #F2D2A6 are
+ * both «بيج غامق»). Such a name carries its code, «بيج غامق · #F2D2A6», or the two read the same.
  * @param {any[]} rows
  * @returns {Map<string, string>}
  */
@@ -525,6 +567,18 @@ export function colorNameMap(rows) {
       const key = String(value ?? '').trim().toLowerCase()
       if (key && !names.has(key)) names.set(key, name)
     }
+  }
+  const codesByName = new Map()
+  for (const [key, name] of names) {
+    if (!HEX_COLOR.test(key)) continue
+    const same = name.toLowerCase()
+    codesByName.set(same, [...(codesByName.get(same) ?? []), key])
+  }
+  for (const codes of codesByName.values()) {
+    if (codes.length < 2) continue
+    // The code sits in its own left-to-right run (U+2066 … U+2069): in Arabic text the «#» of a
+    // bare code lands on the wrong side.
+    for (const code of codes) names.set(code, `${names.get(code)} · \u2066${code.toUpperCase()}\u2069`)
   }
   return names
 }

@@ -29,6 +29,8 @@ export const queryKeys = {
     addable: (id, params) => ['orders', 'addable', String(id ?? ''), params ?? {}],
     deposits: (id) => ['orders', 'deposits', String(id ?? '')],
     customer: (id) => ['orders', 'customer', String(id ?? '')],
+    // Under 'orders': cancelling an order or recording a deposit moves the wallet too.
+    customerWallet: (id) => ['orders', 'customerWallet', String(id ?? '')],
     activeCustomers: (params) => ['orders', 'activeCustomers', params ?? {}],
     topStores: (params) => ['orders', 'topStores', params ?? {}],
   },
