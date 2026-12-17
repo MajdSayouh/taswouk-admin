@@ -7,6 +7,7 @@ import { Alert, Spin, message } from 'antd'
 import * as productService from '../../services/productService.js'
 import { queryKeys } from '../../query/queryKeys.js'
 import { useCategoriesViewModel } from '../../viewmodels/useCategoriesViewModel.js'
+import { mergeCategoryRows, resolveSavedCategory } from './productSavedCategory.js'
 import { buildProductUpdatePayload } from '../../utils/productWritePayload.js'
 import { extraCategoryIdsFromApi } from '../../utils/productCategoryIds.js'
 import { Button } from '../../components/ui/Button'
@@ -66,41 +67,6 @@ function normalizeSizesFromApi(raw) {
 function normalizeColorsFromApi(raw) {
   if (Array.isArray(raw)) return raw.map((c) => String(c).trim()).filter(Boolean)
   return commaSplit(raw)
-}
-
-function findCategoryMatch(categories, value) {
-  const normalized = String(value ?? '').trim()
-  if (!normalized) return null
-  const byId = categories.find((c) => String(c.id ?? '').trim() === normalized)
-  if (byId) return { id: String(byId.id), name: String(byId.name ?? '').trim() }
-  const target = normalized.toLowerCase()
-  const byName = categories.find((c) => String(c.name ?? '').trim().toLowerCase() === target)
-  if (byName) return { id: String(byName.id), name: String(byName.name ?? '').trim() }
-  return null
-}
-
-function findSubcategoryMatch(subcategories, categoryId, value) {
-  const normalized = String(value ?? '').trim()
-  if (!normalized) return null
-  const scoped = subcategories.filter((s) => !categoryId || String(s.categoryId) === String(categoryId))
-  const byId = scoped.find((s) => String(s.id ?? '').trim() === normalized)
-  if (byId) {
-    return {
-      id: String(byId.id),
-      name: String(byId.name ?? '').trim(),
-      categoryId: String(byId.categoryId ?? ''),
-    }
-  }
-  const target = normalized.toLowerCase()
-  const byName = scoped.find((s) => String(s.name ?? '').trim().toLowerCase() === target)
-  if (byName) {
-    return {
-      id: String(byName.id),
-      name: String(byName.name ?? '').trim(),
-      categoryId: String(byName.categoryId ?? ''),
-    }
-  }
-  return null
 }
 
 /** A standard variant has no customer-selectable options (including repaired legacy rows). */
@@ -166,7 +132,8 @@ export function ProductEditPage() {
     enabled: id != null && id !== '',
   })
 
-  const stores = Array.isArray(storesQuery.data) ? storesQuery.data : []
+  const stores = useMemo(() => (Array.isArray(storesQuery.data) ? storesQuery.data : []), [storesQuery.data])
+  const storesReady = !storesQuery.isPending
   const storesLoading = storesQuery.isFetching
   const storesError = storesQuery.error?.message ?? null
   // The whole tree: what the product's saved category is resolved against, whichever
@@ -450,63 +417,37 @@ export function ProductEditPage() {
 
   useEffect(() => {
     if (!raw) return
-    if (categories.length === 0) return
     // Category data can arrive after the product. Resolve it once, then preserve user edits when
     // product queries are invalidated by image/variant actions or background refetches.
     if (hydratedCategoryProductIdRef.current === id) return
-    const rawCategoryId = raw?.category_id ?? raw?.category_details?.id ?? null
-    const asCategory = findCategoryMatch(categories, rawCategoryId)
-    const asSubcategory =
-      asCategory == null ? findSubcategoryMatch(subcategories, '', rawCategoryId) : null
-
-    const fallbackCategoryByName = findCategoryMatch(categories, raw?.category)
-    const fallbackSubByName = findSubcategoryMatch(
-      subcategories,
-      fallbackCategoryByName?.id ?? '',
-      raw?.sub_category,
-    )
-
-    const nextCategoryId =
-      asCategory?.id ??
-      asSubcategory?.categoryId ??
-      fallbackCategoryByName?.id ??
-      fallbackSubByName?.categoryId ??
-      ''
-    const nextCategoryName =
-      categories.find((c) => String(c.id) === String(nextCategoryId))?.name ??
-      fallbackCategoryByName?.name ??
-      (raw?.category != null
-        ? String(raw.category).trim()
-        : raw?.category_details?.parent?.name != null
-          ? String(raw.category_details.parent.name).trim()
-          : '')
-
-    const subcategoryFromId =
-      asSubcategory != null ? findSubcategoryMatch(subcategories, nextCategoryId, asSubcategory.id) : null
-    const subcategoryMatch =
-      subcategoryFromId ??
-      findSubcategoryMatch(
-        subcategories,
-        nextCategoryId,
-        raw?.sub_category ?? raw?.category_details?.name,
-      )
-    const nextSubCategoryId = subcategoryMatch?.id ?? ''
-    const nextSubCategoryName =
-      subcategoryMatch?.name ??
-      (raw?.sub_category != null
-        ? String(raw.sub_category).trim()
-        : raw?.category_details?.depth > 0 && raw?.category_details?.name != null
-          ? String(raw.category_details.name).trim()
-          : '')
-    setForm((prev) => ({
-      ...prev,
-      categoryId: nextCategoryId,
-      category: nextCategoryName,
-      subCategoryId: nextSubCategoryId,
-      subCategory: nextSubCategoryName,
-    }))
+    // In the product's own section first. Without `scope` the backend leaves sections out of the
+    // tree (the mall's, see categoryService.js); a pharmacy product looked up there alone came out
+    // with no category, and the next save sent `category_ids: []` (fix, 2026-12-17). So wait for
+    // the stores, which say the section, and for that section's tree.
+    if (raw?.store_id != null && raw.store_id !== '' && !storesReady) return
+    const productScope = categoryScopeForStoreId(stores, raw?.store_id)
+    if (productScope && (categoryScope !== productScope || scopedCategoriesLoading)) return
+    if (allCategoriesLoading) return
+    const tree = {
+      categories: mergeCategoryRows(productScope ? scopedCategories : [], categories),
+      subcategories: mergeCategoryRows(productScope ? scopedSubcategories : [], subcategories),
+    }
+    if (tree.categories.length === 0) return
+    setForm((prev) => ({ ...prev, ...resolveSavedCategory(raw, tree) }))
     hydratedCategoryProductIdRef.current = id
-  }, [categories, subcategories, raw, id])
+  }, [
+    raw,
+    id,
+    stores,
+    storesReady,
+    categoryScope,
+    scopedCategories,
+    scopedSubcategories,
+    scopedCategoriesLoading,
+    categories,
+    subcategories,
+    allCategoriesLoading,
+  ])
 
   async function handleSubmit(event) {
     event.preventDefault()
