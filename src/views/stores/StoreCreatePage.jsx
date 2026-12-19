@@ -31,7 +31,12 @@ const STORE_CURRENCY_OPTIONS = [
 // cut-over (see `typeOptions`): before it a mall is still created and run
 // from the malls pages, and the backend refuses a `mall` store on these
 // paths -- offering it made a store that 400'd on every product.
-const STORE_TYPE_OPTIONS = ['global', 'syrian', 'restaurant', 'pharmacy']
+//
+// The form starts on the first: most new stores are local shops. It used to
+// start on `global`, and three shops in Homs and Damascus were saved as global
+// stores because nobody changed it (owner, 2026-12-19).
+const STORE_TYPE_OPTIONS = ['syrian', 'global', 'restaurant', 'pharmacy']
+const DEFAULT_STORE_TYPE = 'syrian'
 
 /**
  * @param {{ firstName?: string; lastName?: string; email?: string; id: string }} s
@@ -56,7 +61,7 @@ function emptyForm(lockedType = null) {
     exchangeRate: '1',
     latitude: '',
     longitude: '',
-    storeType: lockedType ?? 'global',
+    storeType: lockedType ?? DEFAULT_STORE_TYPE,
     startWorkingAt: '',
     endWorkingAt: '',
     preparationTime: '',
