@@ -2,22 +2,27 @@
 import { Progress, Steps } from 'antd'
 import { useTranslation } from 'react-i18next'
 import {
+  EXTERNAL_PIPELINE,
   FULFILLMENT_PIPELINE,
   fulfillmentStepItemStatus,
   getFulfillmentProgressPercent,
   isCancelledOrderStatus,
+  orderStage,
+  stageLabelKey,
 } from '../../utils/orderFulfillment.js'
 
-/** @param {{ status?: string }} props */
-export function OrderFulfillmentStepper({ status }) {
+/** @param {{ order: { status?: string, shippedAt?: string | null, isExternal?: boolean } }} props */
+export function OrderFulfillmentStepper({ order }) {
   const { t } = useTranslation('pages')
-  const s = String(status || '').toLowerCase()
-  const cancelled = isCancelledOrderStatus(s)
-  const percent = getFulfillmentProgressPercent(s)
+  const isExternal = Boolean(order.isExternal)
+  const pipeline = isExternal ? EXTERNAL_PIPELINE : FULFILLMENT_PIPELINE
+  const stage = orderStage(order)
+  const cancelled = isCancelledOrderStatus(stage)
+  const percent = getFulfillmentProgressPercent(stage, pipeline)
 
-  const items = FULFILLMENT_PIPELINE.map((key, index) => ({
-    title: <span className="text-xs sm:text-sm whitespace-nowrap">{t(`orders.status.${key}`)}</span>,
-    status: fulfillmentStepItemStatus(s, index),
+  const items = pipeline.map((key, index) => ({
+    title: <span className="text-xs sm:text-sm whitespace-nowrap">{t(stageLabelKey(key, isExternal))}</span>,
+    status: fulfillmentStepItemStatus(stage, index, pipeline),
   }))
 
   if (cancelled) {

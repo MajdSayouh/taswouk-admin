@@ -9,10 +9,20 @@ import {
   CloseCircleOutlined,
   EyeOutlined,
   MoreOutlined,
+  RollbackOutlined,
+  SendOutlined,
   UserAddOutlined,
 } from '@ant-design/icons'
 import { useOrderDeliveryStatus } from '../../hooks/useOrderDeliveryStatus.js'
+import { canDeliverDirectly } from '../../utils/orderFulfillment.js'
 import { getOrderActions } from './orderNextAction.js'
+
+/** The main button's icon, by delivery step. */
+const STEP_ICONS = {
+  out_for_delivery: <CarOutlined />,
+  shipped: <SendOutlined />,
+  delivered: <CheckCircleOutlined />,
+}
 
 /**
  * @param {{
@@ -40,13 +50,13 @@ export function OrderActionCell({
 }) {
   const { t } = useTranslation('pages')
   const { modal } = App.useApp()
-  const { savingTarget, moveTo } = useOrderDeliveryStatus(order)
+  const { savingTarget, moveTo, undoShipped } = useOrderDeliveryStatus(order)
   const { primary, menu } = getOrderActions(order, { isAdmin })
   const orderLabel = String(order.number ?? order.id)
   const busy = savingTarget !== null || accepting || cancelling
   const size = block ? 'middle' : 'small'
 
-  /** @param {'out_for_delivery' | 'delivered'} target */
+  /** @param {'out_for_delivery' | 'shipped' | 'delivered'} target */
   const deliveryButton = (target) => (
     <Popconfirm
       // Keyed so a confirmation left open cannot apply to another step or order after a refresh.
@@ -66,7 +76,7 @@ export function OrderActionCell({
         block={block}
         loading={savingTarget === target}
         disabled={busy && savingTarget !== target}
-        icon={target === 'delivered' ? <CheckCircleOutlined /> : <CarOutlined />}
+        icon={STEP_ICONS[target]}
       >
         {t(`orders.deliveryStatus.${target}.action`)}
       </Button>
@@ -101,7 +111,7 @@ export function OrderActionCell({
         {t('orders.assignDriver')}
       </Button>
     )
-  } else if (primary === 'out_for_delivery' || primary === 'delivered') {
+  } else if (primary === 'out_for_delivery' || primary === 'shipped' || primary === 'delivered') {
     main = deliveryButton(primary)
   } else {
     main = (
@@ -115,6 +125,12 @@ export function OrderActionCell({
     if (key === 'details') {
       return { key, icon: <EyeOutlined />, label: t('shared.details') }
     }
+    if (key === 'markShipped') {
+      return { key, icon: <SendOutlined />, label: t('orders.deliveryStatus.shipped.action'), disabled: busy }
+    }
+    if (key === 'undoShipped') {
+      return { key, icon: <RollbackOutlined />, label: t('orders.deliveryStatus.shipped.undo'), disabled: busy }
+    }
     if (key === 'deliverDirect') {
       return { key, icon: <CheckCircleOutlined />, label: t('orders.actions.deliverDirect'), disabled: busy }
     }
@@ -124,10 +140,23 @@ export function OrderActionCell({
   const onMenuClick = ({ key }) => {
     if (key === 'details') onOpenDetail(order)
     else if (key === 'cancel') onCancel(order)
-    else if (key === 'deliverDirect') {
+    else if (key === 'undoShipped') void undoShipped()
+    else if (key === 'markShipped') {
+      modal.confirm({
+        title: t('orders.deliveryStatus.shipped.confirmTitle', { order: orderLabel }),
+        content: t('orders.deliveryStatus.shipped.confirmDesc'),
+        okText: t('orders.deliveryStatus.shipped.action'),
+        cancelText: t('shared.cancel'),
+        onOk: () => moveTo('shipped'),
+      })
+    } else if (key === 'deliverDirect') {
       modal.confirm({
         title: t('orders.deliveryStatus.delivered.confirmTitle', { order: orderLabel }),
-        content: t('orders.deliveryStatus.deliveredDirectDesc'),
+        content: t(
+          canDeliverDirectly(order.status)
+            ? 'orders.deliveryStatus.deliveredDirectDesc'
+            : 'orders.deliveryStatus.delivered.confirmDesc',
+        ),
         okText: t('orders.deliveryStatus.delivered.action'),
         cancelText: t('shared.cancel'),
         onOk: () => moveTo('delivered'),
@@ -150,7 +179,8 @@ export function OrderActionCell({
             size={size}
             icon={<MoreOutlined />}
             aria-label={t('orders.actions.more', { order: orderLabel })}
-            loading={cancelling || (savingTarget === 'delivered' && primary !== 'delivered')}
+            // Saving something the main button is not showing as its own.
+            loading={cancelling || (savingTarget !== null && savingTarget !== primary)}
           />
         </Dropdown>
       ) : null}

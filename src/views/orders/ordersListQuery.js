@@ -2,16 +2,31 @@
 // size, and which rows just arrived. The list is loaded whole, so all of this runs in the browser.
 import { matchesStatusMultiFilter, rowMatchesSearch } from '../../utils/tableFilters.js'
 import { cancellationReasons } from '../../utils/cancellationReason.js'
+import { EXTERNAL_STAGES, SHIPPED_STAGE, orderStage } from '../../utils/orderFulfillment.js'
 
-export const ORDER_STATUSES = ['pending', 'confirmed', 'preparing', 'out_for_delivery', 'delivered', 'cancelled']
+/** What the status tag and the status filter know: the API's statuses, and «تم الشحن». */
+export const ORDER_STATUSES = [
+  'pending',
+  'confirmed',
+  'preparing',
+  'out_for_delivery',
+  SHIPPED_STAGE,
+  'delivered',
+  'cancelled',
+]
 
-/** Tabs above the table; `statuses: null` = every order. Same split as the old count cards. */
+/**
+ * Tabs above the table; `statuses: null` = every order. Same split as the old count cards, and the
+ * external orders on their own (owner, 2026-12-19), narrowed by stage (`stage`, EXTERNAL_STAGES).
+ * Only admins have external orders, so only they get that tab.
+ */
 export const ORDER_TABS = [
   { key: 'all', statuses: null },
   { key: 'pending', statuses: ['pending'] },
   { key: 'in_progress', statuses: ['confirmed', 'preparing', 'out_for_delivery'] },
   { key: 'delivered', statuses: ['delivered'] },
   { key: 'cancelled', statuses: ['cancelled'] },
+  { key: 'external', statuses: null, external: true },
 ]
 
 export const ORDERS_PAGE_SIZES = [10, 20, 50]
@@ -21,6 +36,7 @@ export const ORDERS_PAGE_SIZE_KEY = 'dashboard.orders.pageSize'
 /**
  * @typedef {Object} OrdersListFilters
  * @property {string} tab — a key of ORDER_TABS
+ * @property {string} stage — the «الطلبات الخارجية» tab: one of EXTERNAL_STAGES, '' = all of them
  * @property {string} q — the one search box
  * @property {string[]} statuses — «فلاتر متقدمة»: exact statuses
  * @property {string} order — «فلاتر متقدمة»: order number contains
@@ -33,6 +49,7 @@ export const ORDERS_PAGE_SIZE_KEY = 'dashboard.orders.pageSize'
 /** @type {OrdersListFilters} */
 export const EMPTY_ORDERS_FILTERS = {
   tab: 'all',
+  stage: '',
   q: '',
   statuses: [],
   order: '',
@@ -51,9 +68,11 @@ const status = (o) => String(o?.status ?? '').toLowerCase()
 export function parseOrdersListParams(params) {
   const get = (key) => String(params.get(key) ?? '').trim()
   const tabParam = get('status').toLowerCase()
+  const stage = get('stage').toLowerCase()
   const page = Number.parseInt(get('page'), 10)
   return {
     tab: ORDER_TABS.some((tab) => tab.key === tabParam) ? tabParam : 'all',
+    stage: tabParam === 'external' && EXTERNAL_STAGES.includes(stage) ? stage : '',
     // Not trimmed: the box keeps what is being typed, spaces included.
     q: String(params.get('q') ?? ''),
     statuses: [
@@ -81,6 +100,7 @@ export function buildOrdersListParams(filters) {
   const f = { ...EMPTY_ORDERS_FILTERS, ...filters }
   const params = new URLSearchParams()
   if (f.tab && f.tab !== 'all') params.set('status', f.tab)
+  if (f.tab === 'external' && f.stage) params.set('stage', f.stage)
   if (f.q.trim()) params.set('q', f.q)
   if (f.statuses.length) params.set('statuses', f.statuses.join(','))
   if (f.order.trim()) params.set('order', f.order.trim())
@@ -109,7 +129,7 @@ export function filterOrders(orders, filters, { driverIdOf = () => null } = {}) 
   const customer = filters.customer.toLowerCase()
   return orders.filter((o) => {
     if (filters.driver === 'none' && driverIdOf(o)) return false
-    if (!matchesStatusMultiFilter(filters.statuses, o.status)) return false
+    if (!matchesStatusMultiFilter(filters.statuses, orderStage(o))) return false
     if (
       !rowMatchesSearch(
         filters.q,
@@ -139,9 +159,11 @@ export function filterOrders(orders, filters, { driverIdOf = () => null } = {}) 
 /**
  * @param {Record<string, any>[]} orders
  * @param {string} tabKey
+ * @param {string} [stage] — for the external tab; ignored by the others
  */
-export function ordersInTab(orders, tabKey) {
+export function ordersInTab(orders, tabKey, stage = '') {
   const tab = ORDER_TABS.find((candidate) => candidate.key === tabKey)
+  if (tab?.external) return orders.filter((o) => o.isExternal && (!stage || orderStage(o) === stage))
   if (!tab?.statuses) return orders
   return orders.filter((o) => tab.statuses.includes(status(o)))
 }
@@ -155,24 +177,39 @@ export function countOrdersByTab(orders) {
 }
 
 /**
+ * The counts on the external tab's stage buttons; '' = every external order. Those in a stage the
+ * buttons do not name (new, being prepared, cancelled) are only in ''.
+ * @param {Record<string, any>[]} orders — already searched and filtered
+ * @returns {Record<string, number>} by stage
+ */
+export function countExternalByStage(orders) {
+  return Object.fromEntries(
+    ['', ...EXTERNAL_STAGES].map((stage) => [stage, ordersInTab(orders, 'external', stage).length]),
+  )
+}
+
+/**
  * Statuses offered by the «فلاتر متقدمة» status filter: the ones present in the data, in pipeline
- * order, or all of them when there is no data yet (as the old filter did).
+ * order, or all of them when there is no data yet (as the old filter did). «تم الشحن» is there
+ * once there are external orders, before the first is shipped.
  * @param {Record<string, any>[]} orders
  */
 export function presentOrderStatuses(orders) {
-  const present = new Set(orders.map(status))
+  const present = new Set(orders.map(orderStage))
+  if (orders.some((o) => o.isExternal)) present.add(SHIPPED_STAGE)
   const found = ORDER_STATUSES.filter((s) => present.has(s))
   return found.length ? found : ORDER_STATUSES
 }
 
 /**
  * «بانتظار سائق»: accepted (confirmed) and no driver yet — assigning one moves it to «قيد التحضير».
+ * Not an external order on its way here («تم الشحن»), which the status filter does not call confirmed.
  * The dashboard's card counts these; its link opens exactly them (AWAITING_DRIVER_FILTERS).
  * @param {Record<string, any>[]} orders
  * @param {(order: Record<string, any>) => string | null} driverIdOf
  */
 export function ordersAwaitingDriver(orders, driverIdOf) {
-  return orders.filter((o) => status(o) === 'confirmed' && !driverIdOf(o))
+  return orders.filter((o) => orderStage(o) === 'confirmed' && !driverIdOf(o))
 }
 
 /** The orders list filters that show exactly ordersAwaitingDriver(). */

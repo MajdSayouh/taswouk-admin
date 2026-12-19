@@ -3,13 +3,16 @@ import test from 'node:test'
 import {
   DEFAULT_ORDERS_PAGE_SIZE,
   ORDERS_PAGE_SIZE_KEY,
+  AWAITING_DRIVER_FILTERS,
   ORDER_STATUSES,
   buildOrdersListParams,
   clampPage,
   countAdvancedFilters,
+  countExternalByStage,
   countOrdersByTab,
   filterOrders,
   newOrderIds,
+  ordersAwaitingDriver,
   ordersInTab,
   parseOrdersListParams,
   presentOrderStatuses,
@@ -24,6 +27,7 @@ import {
   sellerDriverText,
 } from '../src/views/orders/driverOptions.js'
 import { orderDriverFromApi } from '../src/query/fetchers/orderDriverFields.js'
+import { isExternalOrderRaw } from '../src/utils/externalOrder.js'
 
 const order = (id, status, extra = {}) => ({
   id: String(id),
@@ -49,14 +53,14 @@ const NO_FILTERS = parseOrdersListParams(new URLSearchParams())
 
 test('the link: an empty one is the plain list', () => {
   assert.deepEqual(NO_FILTERS, {
-    tab: 'all', q: '', statuses: [], order: '', customer: '', total: '', driver: '', page: 1,
+    tab: 'all', stage: '', q: '', statuses: [], order: '', customer: '', total: '', driver: '', page: 1,
   })
   assert.equal(buildOrdersListParams(NO_FILTERS).toString(), '')
 })
 
 test('the link: every filter goes in and comes back out', () => {
   const filters = {
-    tab: 'pending', q: 'سارة', statuses: ['confirmed', 'preparing'], order: '500', customer: 'أحمد', total: '99', driver: 'none', page: 3,
+    tab: 'pending', stage: '', q: 'سارة', statuses: ['confirmed', 'preparing'], order: '500', customer: 'أحمد', total: '99', driver: 'none', page: 3,
   }
   const params = buildOrdersListParams(filters)
   assert.equal(params.get('status'), 'pending')
@@ -78,7 +82,9 @@ test('the link: nonsense falls back to the defaults', () => {
 })
 
 test('tabs split the orders as the old count cards did, and their counts add up', () => {
-  assert.deepEqual(countOrdersByTab(ORDERS), { all: 7, pending: 1, in_progress: 3, delivered: 2, cancelled: 1 })
+  assert.deepEqual(countOrdersByTab(ORDERS), {
+    all: 7, pending: 1, in_progress: 3, delivered: 2, cancelled: 1, external: 0,
+  })
   assert.deepEqual(ordersInTab(ORDERS, 'in_progress').map((o) => o.status), ['confirmed', 'preparing', 'out_for_delivery'])
   assert.equal(ordersInTab(ORDERS, 'all').length, ORDERS.length)
   assert.equal(ordersInTab(ORDERS, 'unknown').length, ORDERS.length)
@@ -230,4 +236,108 @@ test('admins: a name sent with the order fills in for a driver missing from the 
   assert.deepEqual(resolveAssignedDriver('71', API_DRIVERS, { known: { name: 'غيره' } }), { name: 'سامر', phone: '0944' })
   assert.deepEqual(resolveAssignedDriver(null, API_DRIVERS, { known }), { name: 'سامر حداد', phone: '0944' })
   assert.deepEqual(resolveAssignedDriver('99', API_DRIVERS, { known: { name: null } }), { name: '#99', phone: '—' })
+})
+
+const SHIPPED_AT = '2026-12-19T10:00:00+00:00'
+const external = (id, status, extra = {}) => order(id, status, { isExternal: true, shippedEditable: true, ...extra })
+const EXTERNAL_ORDERS = [
+  external(21, 'pending', { shippedEditable: false }),
+  external(22, 'confirmed'),
+  external(23, 'confirmed', { shippedAt: SHIPPED_AT }),
+  external(24, 'preparing'),
+  external(25, 'out_for_delivery'),
+  external(26, 'out_for_delivery', { shippedAt: SHIPPED_AT }),
+  external(27, 'delivered', { shippedAt: SHIPPED_AT, shippedEditable: false }),
+]
+
+test('«الطلبات الخارجية»: confirmed, on delivery, shipped, delivered — each order in one stage', () => {
+  const all = [...ORDERS, ...EXTERNAL_ORDERS]
+  const ids = (stage) => ordersInTab(all, 'external', stage).map((o) => o.id)
+  assert.deepEqual(ids(''), ['21', '22', '23', '24', '25', '26', '27'])
+  assert.deepEqual(ids('confirmed'), ['22'])
+  assert.deepEqual(ids('out_for_delivery'), ['25'])
+  assert.deepEqual(ids('shipped'), ['23', '26'])
+  // Delivered is the end, shipped before it or not.
+  assert.deepEqual(ids('delivered'), ['27'])
+  const counts = countExternalByStage(all)
+  assert.deepEqual(Object.keys(counts), ['', 'confirmed', 'out_for_delivery', 'shipped', 'delivered'])
+  assert.deepEqual(Object.values(counts), [7, 1, 1, 2, 1])
+  // The other tabs keep them, by their own status.
+  assert.deepEqual(ordersInTab(EXTERNAL_ORDERS, 'in_progress').length, 5)
+})
+
+test('the link: a stage goes with the external tab alone', () => {
+  const filters = { ...NO_FILTERS, tab: 'external', stage: 'shipped' }
+  assert.equal(buildOrdersListParams(filters).toString(), 'status=external&stage=shipped')
+  assert.deepEqual(parseOrdersListParams(new URLSearchParams('status=external&stage=shipped')), filters)
+  assert.equal(parseOrdersListParams(new URLSearchParams('status=pending&stage=shipped')).stage, '')
+  assert.equal(parseOrdersListParams(new URLSearchParams('status=external&stage=nope')).stage, '')
+  assert.equal(buildOrdersListParams({ ...filters, tab: 'all' }).toString(), '')
+})
+
+test('the status filter: «تم الشحن» sits before «تم التسليم», and takes its orders out of the others', () => {
+  const ids = (statuses) => filterOrders(EXTERNAL_ORDERS, { ...NO_FILTERS, statuses }).map((o) => o.id)
+  assert.deepEqual(ids(['shipped']), ['23', '26'])
+  assert.deepEqual(ids(['confirmed']), ['22'])
+  assert.deepEqual(ids(['out_for_delivery']), ['25'])
+  assert.deepEqual(presentOrderStatuses(EXTERNAL_ORDERS), [
+    'pending', 'confirmed', 'preparing', 'out_for_delivery', 'shipped', 'delivered',
+  ])
+  // Offered before the first one is shipped; never where no order can be.
+  assert.deepEqual(presentOrderStatuses([external(1, 'confirmed')]), ['confirmed', 'shipped'])
+  assert.deepEqual(presentOrderStatuses([order(1, 'confirmed')]), ['confirmed'])
+})
+
+test('a shipped order is not waiting for a driver, in the count as in the list it opens', () => {
+  const waiting = ordersAwaitingDriver(EXTERNAL_ORDERS, () => null).map((o) => o.id)
+  assert.deepEqual(waiting, ['22'])
+  const filters = { ...NO_FILTERS, ...AWAITING_DRIVER_FILTERS }
+  assert.deepEqual(ordersInTab(filterOrders(EXTERNAL_ORDERS, filters), filters.tab).map((o) => o.id), waiting)
+})
+
+test('an external order: «تم الشحن» comes after «جاري التوصيل», then «تم التسليم»', () => {
+  const admin = (o) => getOrderActions(o, { isAdmin: true })
+  assert.deepEqual(admin(external(1, 'pending', { shippedEditable: false })), { primary: 'accept', menu: ['details', 'cancel'] })
+  assert.deepEqual(admin(external(1, 'confirmed')), {
+    primary: 'assignDriver', menu: ['details', 'markShipped', 'deliverDirect', 'cancel'],
+  })
+  assert.deepEqual(admin(external(1, 'preparing')), {
+    primary: 'out_for_delivery', menu: ['details', 'markShipped', 'deliverDirect'],
+  })
+  assert.deepEqual(admin(external(1, 'out_for_delivery')), { primary: 'shipped', menu: ['details', 'deliverDirect'] })
+  assert.deepEqual(admin(external(1, 'out_for_delivery', { shippedAt: SHIPPED_AT })), {
+    primary: 'delivered', menu: ['details', 'undoShipped'],
+  })
+  assert.deepEqual(admin(external(1, 'confirmed', { shippedAt: SHIPPED_AT })), {
+    primary: 'delivered', menu: ['details', 'undoShipped', 'cancel'],
+  })
+  assert.deepEqual(admin(external(1, 'delivered', { shippedAt: SHIPPED_AT, shippedEditable: false })), {
+    primary: 'details', menu: [],
+  })
+})
+
+test('a server that does not know «تم الشحن» leaves an external order as it was', () => {
+  const old = { isExternal: true }
+  assert.deepEqual(getOrderActions(order(1, 'confirmed', old), { isAdmin: true }), {
+    primary: 'assignDriver', menu: ['details', 'deliverDirect', 'cancel'],
+  })
+  assert.deepEqual(getOrderActions(order(1, 'out_for_delivery', old), { isAdmin: true }), {
+    primary: 'delivered', menu: ['details'],
+  })
+})
+
+test('sellers do not get «تم الشحن»', () => {
+  assert.deepEqual(getOrderActions(external(1, 'out_for_delivery'), { isAdmin: false }), { primary: 'details', menu: [] })
+})
+
+test('an order is external by its lines\' links, not because its product was deleted', () => {
+  const raw = (item, extra = {}) => ({ order_type: 'store', store_name: 'متجر الياسمين', items: [item], ...extra })
+  const link = { product_id: null, product_name: 'Shein — Dress', product_external_url: 'https://shein.com/dress' }
+  const deleted = { product_id: null, product_name: 'قميص', product_external_url: null }
+  assert.equal(isExternalOrderRaw(raw(link)), true)
+  assert.equal(isExternalOrderRaw(raw(deleted)), false)
+  assert.equal(isExternalOrderRaw(raw(deleted, { store_name: 'External' })), true)
+  // A payload without the link field is told as before.
+  assert.equal(isExternalOrderRaw(raw({ product_id: null, product_name: 'x' })), true)
+  assert.equal(isExternalOrderRaw(raw({ product_id: 5, product_name: 'x' })), false)
 })

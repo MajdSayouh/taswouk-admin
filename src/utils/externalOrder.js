@@ -29,6 +29,9 @@ export function isExternalOrderRaw(raw) {
   return items.some((item) => {
     if (item == null || typeof item !== 'object') return false
     const row = /** @type {Record<string, unknown>} */ (item)
+    // An outside shop's line carries its link. One with neither link nor product is a line whose
+    // product was deleted since, on an order from any store.
+    if ('product_external_url' in row) return Boolean(row.product_external_url)
     const productId = row.product_id ?? row.productId
     const productName = String(row.product_name ?? row.name ?? '').trim()
     return (productId == null || productId === '') && productName !== ''
