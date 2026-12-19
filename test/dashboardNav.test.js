@@ -21,13 +21,15 @@ import { isNavPaletteShortcut, navShortcutLabel } from '../src/navigation/navSho
 const ADMIN = { role: 'admin' }
 const SELLER = { role: 'seller' }
 
-// Every page the menu linked to before the groups (2026-12-14), «المستخدمون» sub-items included.
+// Every page the menu linked to before the groups (2026-12-14), «المستخدمون» sub-items included,
+// and the ones added since.
 const BEFORE = {
   admin: [
     '/home', '/orders', '/order-changes', '/drivers', '/drivers/live', '/delivery-runs', '/products',
     '/categories', '/stores', '/coupons', '/merchants', '/moderation', '/restaurants', '/pharmacies',
     '/progressive-coupons', '/banners', '/points', '/referrals', '/exchange-rate', '/contact-channels',
-    '/users/customers', '/users/active-customers', '/users/sellers', '/users/delivery', '/users/admins',
+    '/users/customers', '/users/active-customers', '/users/signup-codes', '/users/sellers', '/users/delivery',
+    '/users/admins',
     '/notifications', '/malls', '/mall-categories', '/external-shops', '/external-invoices', '/finance',
     '/sellers', '/profile',
   ],
@@ -86,7 +88,7 @@ test('admin groups follow the agreed order and contents', () => {
       ['catalog', ['/products', '/moderation', '/categories', '/mall-categories']],
       ['storesPartners', ['/stores', '/restaurants', '/pharmacies', '/malls', '/external-shops', '/merchants', '/sellers']],
       ['marketing', ['/coupons', '/progressive-coupons', '/banners', '/notifications', '/points', '/referrals']],
-      ['users', ['/users/customers', '/users/active-customers', '/users/sellers', '/users/delivery', '/users/admins']],
+      ['users', ['/users/customers', '/users/active-customers', '/users/signup-codes', '/users/sellers', '/users/delivery', '/users/admins']],
       ['financeSettings', ['/finance', '/exchange-rate', '/contact-channels', '/profile']],
     ],
   )

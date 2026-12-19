@@ -34,6 +34,7 @@ export const queryKeys = {
     activeCustomers: (params) => ['orders', 'activeCustomers', params ?? {}],
     topStores: (params) => ['orders', 'topStores', params ?? {}],
   },
+  signupCodes: (params) => ['signupCodes', params ?? {}],
   orderChangeNotes: {
     root: ['orderChangeNotes'],
     order: (orderId) => ['orderChangeNotes', 'order', String(orderId ?? '')],
