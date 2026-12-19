@@ -16,6 +16,7 @@ import { Textarea } from '../../components/ui/Textarea.jsx'
 import { LocationPickerMap } from '../../components/maps/LocationPickerMap.jsx'
 import { PriceSheetActions } from '../../components/prices/PriceSheetActions.jsx'
 import { DeleteStoreProductsCard } from '../../components/stores/DeleteStoreProductsCard.jsx'
+import { StoreBannerCard } from '../../components/stores/StoreBannerCard.jsx'
 import { StorePinCard } from '../../components/stores/StorePinCard.jsx'
 import { StorePricingCard } from '../../components/stores/StorePricingCard.jsx'
 import { parseProductCount } from '../../utils/storeProductCounts.js'
@@ -657,6 +658,11 @@ export function StoreEditPage({ section: sectionType = null }) {
           </div>
         </form>
       </Card>
+
+      {/* Missing from the answer only while the server is older than the banner. */}
+      {raw?.banner_image !== undefined ? (
+        <StoreBannerCard key={`banner-${id}`} storeId={id} savedImage={raw.banner_image} />
+      ) : null}
 
       {/* The offer is the admin's or the store's seller's; the price change is the admin's. */}
       {raw ? (
