@@ -94,6 +94,7 @@ export function CategoryFormModal({ open, node, defaultParentId, tree, vm, onClo
     form.setFieldsValue({
       name: node?.name ?? '',
       is_active: node?.isActive ?? true,
+      fee_exempt: node?.feeExempt ?? false,
       parent: editing
         ? (node.parentId ?? ROOT_PARENT_VALUE)
         : (defaultParentId ?? ROOT_PARENT_VALUE),
@@ -116,6 +117,7 @@ export function CategoryFormModal({ open, node, defaultParentId, tree, vm, onClo
         const name = String(values.name).trim()
         if (name !== node.name) payload.name = name
         if (Boolean(values.is_active) !== node.isActive) payload.is_active = Boolean(values.is_active)
+        if (Boolean(values.fee_exempt) !== node.feeExempt) payload.fee_exempt = Boolean(values.fee_exempt)
         const currentParent = node.parentId == null ? null : Number(node.parentId)
         if (parentId !== currentParent) payload.parent_id = parentId
         if (Object.keys(payload).length) await vm.update.mutateAsync({ id: node.id, payload })
@@ -123,6 +125,7 @@ export function CategoryFormModal({ open, node, defaultParentId, tree, vm, onClo
         const created = await vm.create.mutateAsync({
           name: String(values.name).trim(),
           is_active: Boolean(values.is_active),
+          fee_exempt: Boolean(values.fee_exempt),
           parent_id: parentId,
         })
         id = created?.id
@@ -203,6 +206,23 @@ export function CategoryFormModal({ open, node, defaultParentId, tree, vm, onClo
           />
         </Form.Item>
         <Form.Item label={t('categories.formActive')} name="is_active" valuePropName="checked">
+          <Switch />
+        </Form.Item>
+        <Form.Item
+          label={t('feeExempt.label')}
+          name="fee_exempt"
+          valuePropName="checked"
+          extra={
+            <>
+              {t('feeExempt.categoryHint')}
+              {node?.feeExemptInherited && !node.feeExempt ? (
+                <span className="mt-1 block font-medium text-emerald-700">
+                  {t('feeExempt.categoryInheritedHint')}
+                </span>
+              ) : null}
+            </>
+          }
+        >
           <Switch />
         </Form.Item>
       </Form>

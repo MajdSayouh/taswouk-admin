@@ -23,6 +23,8 @@ export const MAX_CATEGORY_LEVELS = 3
  *   sortOrder: number
  *   productCount: number | null
  *   totalProductCount: number | null
+ *   feeExempt: boolean
+ *   feeExemptInherited: boolean — a category above it is exempt, so its products are too
  *   children: CategoryNode[]
  * }} CategoryNode
  */
@@ -31,14 +33,16 @@ export const MAX_CATEGORY_LEVELS = 3
  * @param {unknown} raw
  * @param {number} [depth]
  * @param {string | null} [parentId]
+ * @param {boolean} [parentFeeExempt]
  * @returns {CategoryNode | null}
  */
-export function mapCategoryNode(raw, depth = 0, parentId = null) {
+export function mapCategoryNode(raw, depth = 0, parentId = null, parentFeeExempt = false) {
   if (raw == null || typeof raw !== 'object') return null
   const r = /** @type {Record<string, any>} */ (raw)
   if (r.id == null) return null
   const id = String(r.id)
   const kids = Array.isArray(r.sub_categories) ? r.sub_categories : Array.isArray(r.children) ? r.children : []
+  const feeExempt = r.fee_exempt === true
   return {
     id,
     name: String(r.name ?? '').trim() || `#${id}`,
@@ -53,7 +57,11 @@ export function mapCategoryNode(raw, depth = 0, parentId = null) {
     sortOrder: Number(r.sort_order ?? 0),
     productCount: r.product_count == null ? null : Number(r.product_count),
     totalProductCount: r.total_product_count == null ? null : Number(r.total_product_count),
-    children: kids.map((k) => mapCategoryNode(k, depth + 1, id)).filter(Boolean),
+    feeExempt,
+    feeExemptInherited: parentFeeExempt,
+    children: kids
+      .map((k) => mapCategoryNode(k, depth + 1, id, parentFeeExempt || feeExempt))
+      .filter(Boolean),
   }
 }
 

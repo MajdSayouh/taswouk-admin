@@ -1,4 +1,31 @@
 {
+  "feeExempt": {
+    "label": "Exempt from the app's percentage",
+    "tag": "No app percentage",
+    "reason": {
+      "product": "Exempt itself from the app's percentage (subscription fee).",
+      "category": "Exempt now because one of its categories is exempt from the app's percentage.",
+      "store": "Exempt now because its whole store is exempt from the app's percentage during the offer."
+    },
+    "productHint": "No subscription fee is taken on this product: the customer pays the store's own price and nothing is deducted from the merchant. New orders only.",
+    "bulkAdd": "Exempt from the app's percentage",
+    "bulkRemove": "End the exemption",
+    "bulkAddConfirm": "No subscription fee will be taken on the {{count}} selected products: the customer pays the store's own price and nothing is deducted from the merchant. New orders only. Continue?",
+    "bulkRemoveConfirm": "The subscription fee will apply again to the {{count}} selected products on new orders. A product exempt through its category or its store's offer stays exempt. Continue?",
+    "bulkAdded": "{{count}} products exempted from the app's percentage",
+    "bulkRemoved": "The app's percentage is back on {{count}} products",
+    "bulkNothing": "The selected products were already like that; nothing changed",
+    "categoryHint": "Covers every product of the category and its sub-categories, in every store, including ones added later. New orders only.",
+    "categoryTagHint": "Every product of this category and beneath it is exempt from the app's percentage.",
+    "categoryInheritedHint": "Exempt now because a category above it is exempt from the app's percentage.",
+    "storeLabel": "Exempt the store from the app's percentage during the offer",
+    "storeHint": "The store's percentage ({{percent}}%) is not taken on any of its products while the offer runs, and comes back by itself when every offer is removed. New orders only.",
+    "storeNoFee": "This store has no percentage, so nothing changes unless one is set.",
+    "storeActive": "The store is exempt from the app's percentage until the offer is removed",
+    "storeEnd": "End the exemption",
+    "storeEndConfirm": "The app's percentage applies to new orders again at once; the offer stays on the products. Continue?",
+    "storeEnded": "The exemption ended and the app's percentage is back on the store"
+  },
   "shared": {
     "retry": "Retry",
     "cancel": "Cancel",

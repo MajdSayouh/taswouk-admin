@@ -5,6 +5,7 @@
  * The editor form keeps UI-only fields (`category`, `subCategory`, `categoryId`, …).
  * Only whitelisted keys below may be sent on POST/PUT /api/products/.
  */
+import { feeExemptField } from './feeExempt.js'
 import { isHtmlEmpty } from './htmlContent.js'
 import { categoryIdsChanged, productCategoryIds } from './productCategoryIds.js'
 
@@ -20,6 +21,7 @@ const ALLOWED_KEYS = [
   'is_offer',
   'new_price',
   'is_active',
+  'fee_exempt',
 ]
 
 /** Product-level pricing keys rejected when variants exist (ProductUpdateSchema). */
@@ -37,6 +39,7 @@ const FORBIDDEN_KEYS = [
   'isOffer',
   'newPrice',
   'isActive',
+  'feeExempt',
   'sizes',
   'sizeStr',
   'colorsStr',
@@ -259,6 +262,7 @@ export function buildProductCreatePayload(form, options = {}) {
     is_offer: Boolean(form.isOffer),
     new_price: newPrice,
     is_active: form.isActive !== false,
+    fee_exempt: feeExemptField(form, { creating: true }),
   }
   logStrippedProductWriteFields(form)
   let payload = omitNullishProductWriteFields(sanitizeProductWritePayload(raw))
@@ -298,6 +302,7 @@ export function buildProductUpdatePayload(form, options = {}) {
     is_offer: form.isOffer != null ? Boolean(form.isOffer) : null,
     new_price: newPrice,
     is_active: form.isActive != null ? Boolean(form.isActive) : null,
+    fee_exempt: feeExemptField(form),
   }
   logStrippedProductWriteFields(form)
   let payload = omitNullishProductWriteFields(sanitizeProductWritePayload(raw))

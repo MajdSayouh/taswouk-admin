@@ -671,6 +671,8 @@ export function StoreEditPage({ section: sectionType = null }) {
           storeName={raw?.name ?? ''}
           currency={raw?.currency ?? 'SYP'}
           isAdmin={isAdmin}
+          feeExempt={raw?.fee_exempt === true}
+          contractPercent={Number(raw?.contract_percent ?? 0) || 0}
         />
       ) : null}
 

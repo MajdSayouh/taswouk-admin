@@ -416,7 +416,7 @@ export async function getPublicStore(storeId) {
  * POST /api/stores/{store_id}/products/offer — admin or the store's seller. Puts every
  * product of the store on one offer (percent or amount), or takes every offer off.
  * @param {number | string} storeId
- * @param {{ action: 'apply' | 'remove', discountType?: 'percent' | 'amount', value?: number }} input
+ * @param {{ action: 'apply' | 'remove', discountType?: 'percent' | 'amount', value?: number, feeExempt?: boolean }} input
  */
 export async function storeOffer(storeId, input) {
   const { data } = await apiClient.post(
@@ -425,6 +425,16 @@ export async function storeOffer(storeId, input) {
     { timeout: STORE_PRICING_TIMEOUT_MS },
   )
   return normalizeStoreOfferResult(data)
+}
+
+/**
+ * DELETE /api/stores/{store_id}/fee-exemption — admin; the app's percentage is back on the store
+ * now, its offer left as it is.
+ * @param {number | string} storeId
+ */
+export async function endStoreFeeExemption(storeId) {
+  const { data } = await apiClient.delete(`/api/stores/${storeId}/fee-exemption`)
+  return data
 }
 
 /**

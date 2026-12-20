@@ -28,6 +28,7 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { ProductTableThumbnail } from '../../components/products/ProductTableThumbnail.jsx'
 import { BulkOfferModal } from '../../components/products/BulkOfferModal.jsx'
+import { FeeExemptTag } from '../../components/products/FeeExemptTag.jsx'
 import { BULK_OFFER_MAX_PRODUCTS } from '../../utils/bulkOffer.js'
 import { productCreatePath, productServiceByKey, storesForService } from '../../constants/services.js'
 import {
@@ -502,6 +503,41 @@ export function ProductsListPage() {
     })
   }, [runBulkOffer, selectedRowKeys.length, t])
 
+  // «استثناء من نسبة التطبيق» for the selected products, or the percentage put back on them.
+  const confirmBulkFeeExempt = useCallback(
+    (feeExempt) => {
+      const count = selectedRowKeys.length
+      Modal.confirm({
+        title: t(feeExempt ? 'feeExempt.bulkAdd' : 'feeExempt.bulkRemove'),
+        content: t(feeExempt ? 'feeExempt.bulkAddConfirm' : 'feeExempt.bulkRemoveConfirm', { count }),
+        okText: t(feeExempt ? 'feeExempt.bulkAdd' : 'feeExempt.bulkRemove'),
+        cancelText: t('shared.cancel'),
+        onOk: async () => {
+          setBulkBusy(true)
+          try {
+            const result = await productService.bulkFeeExempt({ productIds: selectedRowKeys, feeExempt })
+            await queryClient.invalidateQueries({ queryKey: queryKeys.products.root })
+            if (result.updated.length) {
+              message.success(
+                t(feeExempt ? 'feeExempt.bulkAdded' : 'feeExempt.bulkRemoved', {
+                  count: result.updated.length,
+                }),
+              )
+            } else {
+              message.info(t('feeExempt.bulkNothing'))
+            }
+            setSelectedRowKeys([])
+          } catch (e) {
+            message.error(e?.message ?? t('products.list.bulkOfferError'))
+          } finally {
+            setBulkBusy(false)
+          }
+        },
+      })
+    },
+    [selectedRowKeys, queryClient, t],
+  )
+
   async function startVariantMigration() {
     if (!user || !isAdminRole(user.role) || migrationStatus === 'running') return
     const controller = new AbortController()
@@ -662,12 +698,15 @@ export function ProductsListPage() {
           />
         ),
         render: (value, record) => (
-          <Link
-            to={`/products/${record.id}?${productNavigationQuery}`}
-            className="font-medium text-slate-900 hover:text-[#FF7D29]"
-          >
-            {value}
-          </Link>
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <Link
+              to={`/products/${record.id}?${productNavigationQuery}`}
+              className="font-medium text-slate-900 hover:text-[#FF7D29]"
+            >
+              {value}
+            </Link>
+            <FeeExemptTag reason={record.feeExemptReason} />
+          </span>
         ),
       },
       {
@@ -1008,6 +1047,16 @@ export function ProductsListPage() {
                 <AntButton danger disabled={bulkBusy} loading={bulkBusy && !bulkOfferOpen} onClick={confirmBulkRemove}>
                   {t('products.list.bulkRemoveOffer')}
                 </AntButton>
+                {user && isAdminRole(user.role) ? (
+                  <>
+                    <AntButton disabled={bulkBusy} onClick={() => confirmBulkFeeExempt(true)}>
+                      {t('feeExempt.bulkAdd')}
+                    </AntButton>
+                    <AntButton disabled={bulkBusy} onClick={() => confirmBulkFeeExempt(false)}>
+                      {t('feeExempt.bulkRemove')}
+                    </AntButton>
+                  </>
+                ) : null}
                 <AntButton type="text" disabled={bulkBusy} onClick={() => setSelectedRowKeys([])}>
                   {t('products.list.bulkClearSelection')}
                 </AntButton>
