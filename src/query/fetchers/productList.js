@@ -1,5 +1,6 @@
 import * as productService from '../../services/productService.js'
 import { createProduct as toProductModel } from '../../models/Product.js'
+import { feeExemptReason } from '../../utils/feeExempt.js'
 
 function formatCategoryLabel(item) {
   const parts = [item.category, item.sub_category].filter(
@@ -51,6 +52,7 @@ export function mapProductListItem(item) {
     isOffer: Boolean(item.is_offer),
     newPrice: item.new_price != null ? Number(item.new_price) : null,
     basePrice: item.price != null ? Number(item.price) : null,
+    feeExemptReason: feeExemptReason(item),
     imageUrl: productService.pickProductCoverImagePath(item),
     colors,
     hasColors: colors.length > 0,

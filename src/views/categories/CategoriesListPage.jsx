@@ -298,6 +298,15 @@ export function CategoriesListPage() {
                     {t('categories.tree.childCount', { count: node.children.length })}
                   </Tag>
                 ) : null}
+                {node.feeExempt || node.feeExemptInherited ? (
+                  <Tooltip
+                    title={t(node.feeExempt ? 'feeExempt.categoryTagHint' : 'feeExempt.categoryInheritedHint')}
+                  >
+                    <Tag className="ms-2" color="green" bordered={node.feeExempt}>
+                      {t('feeExempt.tag')}
+                    </Tag>
+                  </Tooltip>
+                ) : null}
               </p>
               <p className="text-xs text-slate-500">{t('categories.idLine', { id: node.id })}</p>
             </div>

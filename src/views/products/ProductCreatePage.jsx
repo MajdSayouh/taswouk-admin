@@ -9,7 +9,7 @@ import { Alert, Spin, message } from 'antd'
 import * as productService from '../../services/productService.js'
 import { useProductsViewModel } from '../../viewmodels/useProductsViewModel'
 import { useCategoriesViewModel } from '../../viewmodels/useCategoriesViewModel.js'
-import { useAuthStore, isSellerRole } from '../../store/authStore.js'
+import { useAuthStore, isAdminRole, isSellerRole } from '../../store/authStore.js'
 import { Button } from '../../components/ui/Button'
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard.js'
 import { ProductEditorForm } from './ProductEditorForm.jsx'
@@ -95,7 +95,12 @@ export function ProductCreatePage() {
   const storesLoading = storesQuery.isFetching
   const storesReady = !storesQuery.isPending
   const storesError = storesQuery.error?.message ?? null
-  const [form, setRawForm] = useState(emptyForm)
+  // «استثناء من نسبة التطبيق» is the admin's alone: for anyone else it stays null and hidden.
+  const blankForm = () => ({
+    ...emptyForm(),
+    feeExempt: isAdminRole(user?.role) ? false : null,
+  })
+  const [form, setRawForm] = useState(blankForm)
 
   const { service, lockedStoreId, canChange } = resolveCreateService({
     requestedService: searchParams.get('service'),
@@ -326,7 +331,7 @@ export function ProductCreatePage() {
           validVariants.length > 0 ? t('products.create.createdWithVariantsHint') : t('products.create.success'),
         )
         if (addAnother) {
-          setRawForm((prev) => formForNextProduct(prev, emptyForm()))
+          setRawForm((prev) => formForNextProduct(prev, blankForm()))
           setVariantRows([])
           setShowErrors(false)
           setDescriptionResetTick((tick) => tick + 1)

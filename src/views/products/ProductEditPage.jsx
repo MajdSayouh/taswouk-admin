@@ -9,6 +9,7 @@ import { queryKeys } from '../../query/queryKeys.js'
 import { useCategoriesViewModel } from '../../viewmodels/useCategoriesViewModel.js'
 import { mergeCategoryRows, resolveSavedCategory } from './productSavedCategory.js'
 import { buildProductUpdatePayload } from '../../utils/productWritePayload.js'
+import { feeExemptReason } from '../../utils/feeExempt.js'
 import { extraCategoryIdsFromApi } from '../../utils/productCategoryIds.js'
 import { Button } from '../../components/ui/Button'
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard.js'
@@ -169,6 +170,7 @@ export function ProductEditPage() {
     isOffer: false,
     newPrice: '',
     isActive: true,
+    feeExempt: /** @type {boolean | null} */ (null),
     videoFile: null,
   })
 
@@ -411,6 +413,7 @@ export function ProductEditPage() {
       isOffer: Boolean(raw?.is_offer),
       newPrice: raw?.new_price != null ? String(raw.new_price) : '',
       isActive: Boolean(raw?.is_active ?? true),
+      feeExempt: typeof raw?.fee_exempt === 'boolean' ? raw.fee_exempt : null,
       videoFile: null,
     })
   }, [raw, id])
@@ -690,6 +693,7 @@ export function ProductEditPage() {
             onSetFeaturedImage={handleSetFeaturedImage}
             settingFeaturedId={settingFeaturedId}
             variantPricingManaged={variantPricingManaged}
+            feeExemptReason={feeExemptReason(raw)}
             onPriceChange={(value) => {
               priceEditedRef.current = true
               setVariantRows((rows) =>

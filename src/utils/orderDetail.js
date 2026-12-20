@@ -162,6 +162,8 @@ export function normalizeOrderDetail(raw) {
       // Admin only: the unit price at the store's own prices, before a subscription fee the
       // customer pays («رسم الاشتراك»). `productPrice` is the customer's price. Null for anyone else.
       storePrice: optionalNumber(row.store_price),
+      // Admin only: no subscription fee was taken on this line («استثناء من نسبة التطبيق»).
+      feeExempt: row.fee_exempt === true,
       quantity: Number(row.quantity ?? 0),
       lineTotal: Number(row.line_total ?? row.lineTotal ?? 0),
       // External-store items (product_source: 'store') have no product_id — the backend gives a

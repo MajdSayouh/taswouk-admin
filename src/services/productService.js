@@ -11,6 +11,7 @@ import {
 import { parseVariantIdFromDto, variantStatusForApiRow } from '../utils/productVariants.js'
 import { buildBulkOfferPayload, normalizeBulkOfferResult } from '../utils/bulkOffer.js'
 import { buildCategoryOfferPayload } from '../utils/categoryOffer.js'
+import { buildBulkFeeExemptPayload, normalizeBulkFeeExemptResult } from '../utils/feeExempt.js'
 
 function waitForRetry(delayMs) {
   return new Promise((resolve) => globalThis.setTimeout(resolve, delayMs))
@@ -160,6 +161,19 @@ export async function deleteProduct(productId) {
 export async function bulkOffer(input) {
   const { data } = await apiClient.post('/api/products/bulk-offer', buildBulkOfferPayload(input))
   return normalizeBulkOfferResult(data)
+}
+
+/**
+ * Leave the app's percentage off several products at once, or put it back — admin only.
+ *
+ * @param {{ productIds: Array<number | string>, feeExempt: boolean }} input
+ */
+export async function bulkFeeExempt(input) {
+  const { data } = await apiClient.post(
+    '/api/products/bulk-fee-exempt',
+    buildBulkFeeExemptPayload(input),
+  )
+  return normalizeBulkFeeExemptResult(data)
 }
 
 /**

@@ -136,11 +136,18 @@ export function normalizeUndoResult(data) {
 }
 
 /**
- * @param {{ action: 'apply' | 'remove', discountType?: 'percent' | 'amount', value?: number }} input
+ * `feeExempt` is the admin's: the store carries no app percentage while the offer runs. A seller
+ * leaves it out, and what the admin chose stays. Removing the offer ends it on the server.
+ * @param {{ action: 'apply' | 'remove', discountType?: 'percent' | 'amount', value?: number, feeExempt?: boolean }} input
  */
-export function buildStoreOfferPayload({ action, discountType, value }) {
+export function buildStoreOfferPayload({ action, discountType, value, feeExempt }) {
   if (action === 'remove') return { action: 'remove' }
-  return { action: 'apply', discount_type: discountType, value }
+  return {
+    action: 'apply',
+    discount_type: discountType,
+    value,
+    ...(typeof feeExempt === 'boolean' ? { fee_exempt: feeExempt } : {}),
+  }
 }
 
 /** @param {unknown} data */

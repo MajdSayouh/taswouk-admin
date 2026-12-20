@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Modal, Tag, message } from 'antd'
+import { Alert, Modal, Tag, message } from 'antd'
 import { PercentageOutlined, RiseOutlined, UndoOutlined } from '@ant-design/icons'
 import * as storeService from '../../services/storeService.js'
 import { queryKeys } from '../../query/queryKeys.js'
@@ -18,14 +18,29 @@ import { showSkippedProducts } from './showSkippedProducts.jsx'
  * or the store's seller) and every price moved by a percent (admin only), with
  * the latest price changes and an undo for the newest.
  *
- * @param {{ storeId: number | string, storeName?: string, currency?: string, isAdmin: boolean }} props
+ * `feeExempt` and `contractPercent` are the store's as loaded: the app's percentage may be left off
+ * the whole store while its offer runs (owner, 2026-12-20), which is chosen in the offer dialog and
+ * shown here until it ends.
+ *
+ * @param {{
+ *   storeId: number | string, storeName?: string, currency?: string, isAdmin: boolean
+ *   feeExempt?: boolean, contractPercent?: number
+ * }} props
  */
-export function StorePricingCard({ storeId, storeName = '', currency = 'SYP', isAdmin }) {
+export function StorePricingCard({
+  storeId,
+  storeName = '',
+  currency = 'SYP',
+  isAdmin,
+  feeExempt: savedFeeExempt = false,
+  contractPercent = 0,
+}) {
   const { t } = useTranslation('pages')
   const queryClient = useQueryClient()
   const [offerOpen, setOfferOpen] = useState(0)
   const [priceOpen, setPriceOpen] = useState(0)
   const [undoing, setUndoing] = useState(false)
+  const [feeExempt, setFeeExempt] = useState(savedFeeExempt)
 
   const adjustmentsKey = [...queryKeys.stores.detail(storeId), 'priceAdjustments']
   const adjustmentsQuery = useQuery({
@@ -34,6 +49,35 @@ export function StorePricingCard({ storeId, storeName = '', currency = 'SYP', is
     enabled: isAdmin,
   })
   const adjustments = adjustmentsQuery.data ?? []
+
+  const changeFeeExempt = (next) => {
+    setFeeExempt(next)
+    // Not refetched now: the store form on this page refills itself from a fresh copy of the store,
+    // and would drop whatever the admin typed there and has not saved.
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.stores.detail(storeId),
+      refetchType: 'none',
+    })
+  }
+
+  const endFeeExemption = () => {
+    Modal.confirm({
+      title: t('feeExempt.storeEnd'),
+      content: t('feeExempt.storeEndConfirm'),
+      okText: t('feeExempt.storeEnd'),
+      cancelText: t('shared.cancel'),
+      onOk: async () => {
+        try {
+          await storeService.endStoreFeeExemption(storeId)
+          changeFeeExempt(false)
+          queryClient.invalidateQueries({ queryKey: queryKeys.products.root })
+          message.success(t('feeExempt.storeEnded'))
+        } catch (e) {
+          message.error(e?.message ?? t('stores.wholeStore.error'))
+        }
+      },
+    })
+  }
 
   const undo = (adjustment) => {
     Modal.confirm({
@@ -82,6 +126,19 @@ export function StorePricingCard({ storeId, storeName = '', currency = 'SYP', is
           </div>
         </div>
 
+        {isAdmin && feeExempt ? (
+          <Alert
+            type="success"
+            showIcon
+            title={t('feeExempt.storeActive')}
+            action={
+              <Button type="button" variant="ghost" className="!px-2 !py-1 text-xs" onClick={endFeeExemption}>
+                {t('feeExempt.storeEnd')}
+              </Button>
+            }
+          />
+        ) : null}
+
         {isAdmin && adjustments.length ? (
           <div>
             <h3 className="mb-2 text-xs font-semibold text-slate-700">{t('stores.wholeStore.history')}</h3>
@@ -124,6 +181,9 @@ export function StorePricingCard({ storeId, storeName = '', currency = 'SYP', is
         storeId={storeId}
         storeName={storeName}
         currency={currency}
+        feeExempt={isAdmin ? feeExempt : null}
+        contractPercent={contractPercent}
+        onFeeExemptChange={changeFeeExempt}
         onClose={() => setOfferOpen(0)}
       />
       {isAdmin ? (

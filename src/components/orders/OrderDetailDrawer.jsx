@@ -521,6 +521,11 @@ export function OrderDetailDrawer({
                   name={value}
                   isExternal={Boolean(detail?.isExternal)}
                 />
+                {row.feeExempt ? (
+                  <Tag color="green" className="!m-0 self-start">
+                    {t('feeExempt.tag')}
+                  </Tag>
+                ) : null}
                 {row.note ? (
                   <span className="whitespace-pre-wrap break-words text-xs font-medium text-amber-800" dir="auto">
                     {t('orders.customerNote.itemNote', { note: row.note })}

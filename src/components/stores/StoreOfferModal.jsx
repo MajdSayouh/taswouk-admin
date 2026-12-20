@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { Alert, Button as AntButton, InputNumber, Modal, Segmented, Typography, message } from 'antd'
+import { Alert, Button as AntButton, Checkbox, InputNumber, Modal, Segmented, Typography, message } from 'antd'
 import * as storeService from '../../services/storeService.js'
 import { parseBulkOfferValue } from '../../utils/bulkOffer.js'
 import { normalizeCurrency } from '../../utils/storePricing.js'
@@ -12,21 +12,47 @@ import { showSkippedProducts } from './showSkippedProducts.jsx'
  * One offer on every product of the store — percent or a fixed amount — or every
  * offer taken off. The caller remounts it per opening (a `key`), which clears it.
  *
- * @param {{ open: boolean, storeId: number | string, storeName: string, currency: string, onClose: () => void }} props
+ * `feeExempt` (the admin's view only; null hides it) is whether the store carries no app percentage
+ * now. Ticked, it stays off while the offer runs and comes back when the offer is taken off.
+ *
+ * @param {{
+ *   open: boolean, storeId: number | string, storeName: string, currency: string, onClose: () => void
+ *   feeExempt?: boolean | null
+ *   contractPercent?: number
+ *   onFeeExemptChange?: (feeExempt: boolean) => void
+ * }} props
  */
-export function StoreOfferModal({ open, storeId, storeName, currency, onClose }) {
+export function StoreOfferModal({
+  open,
+  storeId,
+  storeName,
+  currency,
+  onClose,
+  feeExempt = null,
+  contractPercent = 0,
+  onFeeExemptChange,
+}) {
   const { t } = useTranslation('pages')
   const queryClient = useQueryClient()
   const [type, setType] = useState(/** @type {'percent' | 'amount'} */ ('percent'))
   const [raw, setRaw] = useState(/** @type {number | null} */ (null))
   const [error, setError] = useState(/** @type {string | null} */ (null))
   const [busy, setBusy] = useState(/** @type {'apply' | 'remove' | null} */ (null))
+  const [exempt, setExempt] = useState(Boolean(feeExempt))
   const usd = normalizeCurrency(currency) === 'USD'
 
   const run = async (action, value) => {
     setBusy(action)
     try {
-      const result = await storeService.storeOffer(storeId, { action, discountType: type, value })
+      const result = await storeService.storeOffer(storeId, {
+        action,
+        discountType: type,
+        value,
+        feeExempt: feeExempt == null ? undefined : exempt,
+      })
+      // As the server left it: an offer that reached no product changes nothing.
+      if (action === 'remove') onFeeExemptChange?.(false)
+      else if (feeExempt != null && result.updated.length) onFeeExemptChange?.(exempt)
       await queryClient.invalidateQueries({ queryKey: queryKeys.products.root })
       if (result.updated.length) {
         message.success(
@@ -127,6 +153,18 @@ export function StoreOfferModal({ open, storeId, storeName, currency, onClose })
                 : t('products.list.bulkOfferAmountHint'))}
           </Typography.Text>
         </div>
+        {feeExempt == null ? null : (
+          <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3">
+            <Checkbox checked={exempt} onChange={(e) => setExempt(e.target.checked)}>
+              <span className="font-medium">{t('feeExempt.storeLabel')}</span>
+            </Checkbox>
+            <p className="mt-1 text-xs text-slate-600">
+              {contractPercent > 0
+                ? t('feeExempt.storeHint', { percent: contractPercent })
+                : t('feeExempt.storeNoFee')}
+            </p>
+          </div>
+        )}
         <Alert type="info" showIcon title={t('stores.wholeStore.offerNote')} />
       </div>
     </Modal>

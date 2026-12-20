@@ -49,6 +49,7 @@ export const PRODUCT_SIZE_OPTIONS = [
  * @property {boolean} isOffer
  * @property {string} newPrice
  * @property {boolean} isActive
+ * @property {boolean | null} [feeExempt] — null: not the viewer's to see, the switch is hidden
  * @property {File[]} [imageFiles]
  * @property {File | null} [videoFile]
  */
@@ -93,6 +94,8 @@ function RequiredMark() {
  *   variantsAnchorRef?: import('react').RefObject<HTMLElement | null>
  *   variantPricingManaged?: boolean
  *   onPriceChange?: (value: string) => void
+ *   feeExemptReason?: 'product' | 'category' | 'store' | null — as saved, to explain an exemption
+ *     that does not come from this switch
  *   videoUploading?: boolean
  *   descriptionResetKey?: string | number
  * }} props
@@ -126,6 +129,7 @@ export function ProductEditorForm({
   variantsAnchorRef,
   variantPricingManaged = false,
   onPriceChange,
+  feeExemptReason = null,
   videoUploading = false,
   descriptionResetKey,
 }) {
@@ -448,6 +452,24 @@ export function ProductEditorForm({
                   {offerProblem ? (
                     <p className="mt-1 text-xs font-medium text-amber-700" role="status">
                       {t('products.form.offerNotLower')}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {form.feeExempt != null ? (
+                <div className="md:col-span-2 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3">
+                  <label className="flex cursor-pointer select-none items-center justify-between gap-3">
+                    <span className="text-sm font-medium text-slate-800">{t('feeExempt.label')}</span>
+                    <Switch
+                      checked={form.feeExempt}
+                      onChange={(checked) => edit((prev) => ({ ...prev, feeExempt: checked }))}
+                    />
+                  </label>
+                  <p className="mt-1 text-xs text-slate-600">{t('feeExempt.productHint')}</p>
+                  {!form.feeExempt && (feeExemptReason === 'category' || feeExemptReason === 'store') ? (
+                    <p className="mt-1 text-xs font-medium text-emerald-700" role="status">
+                      {t(`feeExempt.reason.${feeExemptReason}`)}
                     </p>
                   ) : null}
                 </div>
