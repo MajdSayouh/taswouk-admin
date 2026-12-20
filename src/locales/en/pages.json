@@ -1782,6 +1782,23 @@
       "fixPartly": "{{applied}} rows applied; {{count}} still rejected",
       "fixErr": "Could not apply the category fix"
     },
+    "banner": {
+      "title": "Advertising banner inside the store",
+      "hint": "An advertising picture customers see inside this store's page only, above its products. The Taswouk team puts it up here or the merchant from their app. There is one picture: a new one replaces the old.",
+      "sizeHint": "A wide picture works best, three times as wide as it is tall (such as 1200×400), up to 10 MB.",
+      "empty": "This store has no banner",
+      "choose": "Choose a picture",
+      "change": "Change the picture",
+      "save": "Publish banner",
+      "delete": "Delete banner",
+      "unsaved": "Preview — not published yet",
+      "alt": "The store's advertising banner",
+      "saved": "The banner is on the store's page",
+      "deleted": "Banner deleted",
+      "deleteConfirm": "Delete the banner from the store's page?",
+      "deleteDetails": "Customers stop seeing it at once, and its picture is deleted for good.",
+      "error": "Could not save the banner"
+    },
     "pin": {
       "title": "Order in the customer app",
       "hint": "Customers see stores ordered by most ordered (delivered orders in the last 30 days), their own governorate first. Pin the store here when its merchant asks to come first: it leads every unpinned store of its governorate.",

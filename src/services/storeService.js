@@ -274,6 +274,30 @@ export async function patchStoreLogo(storeId, logoFile) {
 }
 
 /**
+ * POST /api/stores/{store_id}/banner — multipart `banner_image`: the advertising banner inside
+ * the store's page. One per store; a new picture replaces the old. Admin or the store's seller.
+ * @param {number | string} storeId
+ * @param {File | Blob} bannerFile
+ */
+export async function uploadStoreBanner(storeId, bannerFile) {
+  if (!isFileLike(bannerFile)) {
+    throw new Error('Banner must be a file')
+  }
+  const body = toMultipart({ banner_image: bannerFile })
+  const { data } = await apiClient.post(`/api/stores/${storeId}/banner`, body, multipartConfig())
+  return data
+}
+
+/**
+ * DELETE /api/stores/{store_id}/banner
+ * @param {number | string} storeId
+ */
+export async function deleteStoreBanner(storeId) {
+  const { data } = await apiClient.delete(`/api/stores/${storeId}/banner`)
+  return data
+}
+
+/**
  * DELETE /api/stores/{store_id}
  * @param {number | string} storeId
  */
