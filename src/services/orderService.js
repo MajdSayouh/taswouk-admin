@@ -4,7 +4,7 @@
  */
 import { apiClient } from './apiClient.js'
 import { cleanCancelReason } from '../utils/adminCancelReason.js'
-import { buildDepositFormData } from '../utils/orderDeposits.js'
+import { buildDepositFormData, buildShippingFormData } from '../utils/orderDeposits.js'
 
 /** Lets the browser set the multipart boundary instead of a JSON content type. */
 function multipartConfig() {
@@ -279,7 +279,7 @@ export async function getOrderDeposits(orderId, options = {}) {
  * Answers 400 with an Arabic `detail` (more than is due, wrong stage, outside-shop order…).
  *
  * @param {number} orderId - the store row (`items[].order_id`)
- * @param {{ amount: number, method: string, note?: string | null, receipt?: Blob | null }} values
+ * @param {Parameters<typeof buildDepositFormData>[0]} values
  * @returns {Promise<unknown>}
  */
 export async function recordOrderDeposit(orderId, values) {
@@ -305,6 +305,25 @@ export async function voidOrderDeposit(orderId, depositId, reason) {
   const { data } = await apiClient.post(`/api/orders/${orderId}/deposits/${depositId}/void`, {
     reason: cleanCancelReason(reason),
   })
+  return data
+}
+
+/**
+ * POST /api/orders/{order_id}/deposits/{deposit_id}/shipping — admin only, multipart. What the
+ * delivery company charged and its waybill, either or both, on a deposit that came through one,
+ * in any stage of the order. Changes no amount. Answers with the row's deposits, like the GET.
+ *
+ * @param {number} orderId - the store row (`items[].order_id`)
+ * @param {number} depositId
+ * @param {{ shippingCost?: number | null, receipt?: Blob | null }} values
+ * @returns {Promise<unknown>}
+ */
+export async function recordDepositShipping(orderId, depositId, values) {
+  const { data } = await apiClient.post(
+    `/api/orders/${orderId}/deposits/${depositId}/shipping`,
+    buildShippingFormData(values),
+    multipartConfig(),
+  )
   return data
 }
 

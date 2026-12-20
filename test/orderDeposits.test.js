@@ -2,12 +2,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
+  DEPOSIT_CARRIER_MAX,
   DEPOSIT_METHODS,
   DEPOSIT_NOTE_MAX,
   DEPOSIT_RECEIPT_MAX_BYTES,
   DEPOSIT_STATUSES,
   buildDepositFormData,
+  buildShippingFormData,
   canVoidDeposit,
+  canWriteShipping,
+  cleanCarrierName,
   depositAmountProblem,
   depositFormFields,
   depositMax,
@@ -15,9 +19,12 @@ import {
   depositParts,
   depositState,
   liveDepositTotal,
+  methodTakesCarrier,
   normalizeDeposits,
   receiptProblem,
   recordableDepositParts,
+  shippingCostProblem,
+  shippingFormFields,
 } from '../src/utils/orderDeposits.js'
 import { normalizeOrderDetail } from '../src/utils/orderDetail.js'
 
@@ -184,10 +191,10 @@ test('the form sends amount with 2 decimals and the method; note and receipt onl
   ])
   const receipt = new File(['%PDF'], 'إيصال.pdf', { type: 'application/pdf' })
   assert.deepEqual(
-    depositFormFields({ amount: 0.1 + 0.2, method: 'bank_transfer', note: '  حوالة رقم 55  ', receipt }),
+    depositFormFields({ amount: 0.1 + 0.2, method: 'sham_cash', note: '  حوالة رقم 55  ', receipt }),
     [
       ['amount', '0.30'],
-      ['method', 'bank_transfer'],
+      ['method', 'sham_cash'],
       ['note', 'حوالة رقم 55'],
       ['receipt', receipt],
     ],
@@ -198,9 +205,9 @@ test('the form sends amount with 2 decimals and the method; note and receipt onl
 
 test('buildDepositFormData carries the same fields, the receipt under its own name', () => {
   const receipt = new File(['img'], 'receipt.jpg', { type: 'image/jpeg' })
-  const fd = buildDepositFormData({ amount: 7500, method: 'bank_transfer', note: 'ملاحظة', receipt })
+  const fd = buildDepositFormData({ amount: 7500, method: 'cash_office', note: 'ملاحظة', receipt })
   assert.equal(fd.get('amount'), '7500.00')
-  assert.equal(fd.get('method'), 'bank_transfer')
+  assert.equal(fd.get('method'), 'cash_office')
   assert.equal(fd.get('note'), 'ملاحظة')
   const sent = fd.get('receipt')
   assert.ok(sent instanceof Blob)
@@ -209,6 +216,72 @@ test('buildDepositFormData carries the same fields, the receipt under its own na
 
   const bare = buildDepositFormData({ amount: 1, method: 'cash_office', note: '', receipt: null })
   assert.deepEqual([...bare.keys()], ['amount', 'method'])
+})
+
+test('who brought it and the shipping cost go only with the methods that take them', () => {
+  assert.deepEqual(depositFormFields({ amount: 10, method: 'courier', carrierName: '  أبو   أحمد ' }), [
+    ['amount', '10.00'],
+    ['method', 'courier'],
+    ['carrier_name', 'أبو أحمد'],
+  ])
+  // The delivery person's name is optional; a cost typed for a company before switching is dropped.
+  assert.deepEqual(depositFormFields({ amount: 10, method: 'courier', carrierName: ' ', shippingCost: 25 }), [
+    ['amount', '10.00'],
+    ['method', 'courier'],
+  ])
+  assert.deepEqual(
+    depositFormFields({ amount: 10, method: 'delivery_company', carrierName: 'القدموس', shippingCost: 25.5, note: 'ن' }),
+    [
+      ['amount', '10.00'],
+      ['method', 'delivery_company'],
+      ['carrier_name', 'القدموس'],
+      ['shipping_cost', '25.50'],
+      ['note', 'ن'],
+    ],
+  )
+  // The waybill has not arrived: no cost is sent, not a zero.
+  assert.deepEqual(depositFormFields({ amount: 10, method: 'delivery_company', carrierName: 'القدموس' }), [
+    ['amount', '10.00'],
+    ['method', 'delivery_company'],
+    ['carrier_name', 'القدموس'],
+  ])
+  assert.deepEqual(depositFormFields({ amount: 10, method: 'sham_cash', carrierName: 'س', shippingCost: 5 }), [
+    ['amount', '10.00'],
+    ['method', 'sham_cash'],
+  ])
+  assert.equal(cleanCarrierName('س'.repeat(DEPOSIT_CARRIER_MAX + 5)).length, DEPOSIT_CARRIER_MAX)
+  assert.equal(methodTakesCarrier('courier'), true)
+  assert.equal(methodTakesCarrier('delivery_company'), true)
+  assert.equal(methodTakesCarrier('cash_office'), false)
+  assert.equal(methodTakesCarrier(undefined), false)
+})
+
+test('the shipping written later sends the cost, the waybill, or both', () => {
+  const waybill = new File(['img'], 'waybill.jpg', { type: 'image/jpeg' })
+  assert.deepEqual(shippingFormFields({ shippingCost: 25 }), [['shipping_cost', '25.00']])
+  assert.deepEqual(shippingFormFields({ shippingCost: 0 }), [['shipping_cost', '0.00']])
+  assert.deepEqual(shippingFormFields({ shippingCost: null, receipt: waybill }), [['receipt', waybill]])
+  assert.deepEqual(shippingFormFields({}), [])
+  const fd = buildShippingFormData({ shippingCost: 12.5, receipt: waybill })
+  assert.deepEqual([...fd.keys()], ['shipping_cost', 'receipt'])
+  assert.equal(/** @type {File} */ (fd.get('receipt')).name, 'waybill.jpg')
+
+  assert.equal(shippingCostProblem(null), null)
+  assert.equal(shippingCostProblem(''), null)
+  assert.equal(shippingCostProblem(0), null)
+  assert.equal(shippingCostProblem(25.5), null)
+  assert.equal(shippingCostProblem(-1), 'invalid')
+  assert.equal(shippingCostProblem('abc'), 'invalid')
+  assert.equal(shippingCostProblem(1.234), 'precision')
+})
+
+test('the shipping is written on a live deposit through a company, in any stage, by an admin', () => {
+  const company = { method: 'delivery_company', voidedAt: null }
+  assert.equal(canWriteShipping(company, { isAdmin: true }), true)
+  assert.equal(canWriteShipping({ ...company, refundedAt: '2026-12-20T10:00:00Z' }, { isAdmin: true }), true)
+  assert.equal(canWriteShipping(company, { isAdmin: false }), false)
+  assert.equal(canWriteShipping({ ...company, voidedAt: '2026-12-20T10:00:00Z' }, { isAdmin: true }), false)
+  assert.equal(canWriteShipping({ method: 'courier' }, { isAdmin: true }), false)
 })
 
 test('a receipt is an image or a PDF of at most 8 MB', () => {
@@ -228,16 +301,18 @@ test('a receipt is an image or a PDF of at most 8 MB', () => {
 
 // --- method labels --------------------------------------------------------------------------
 
-test('the three methods carry the owner’s Arabic labels', () => {
-  assert.deepEqual([...DEPOSIT_METHODS], ['cash_office', 'sham_cash', 'bank_transfer'])
+test('the methods offered, with the owner’s Arabic labels; the bank only named', () => {
+  assert.deepEqual([...DEPOSIT_METHODS], ['cash_office', 'courier', 'delivery_company', 'sham_cash'])
   const ar = locale('ar').orders.deposits.methods
   assert.deepEqual(ar, {
     cash_office: 'نقداً في مكتب تسوق',
+    courier: 'بيد شب التوصيل',
+    delivery_company: 'شركة توصيل',
     sham_cash: 'شام كاش',
     bank_transfer: 'تحويل بنكي',
   })
   const en = locale('en').orders.deposits.methods
-  for (const method of DEPOSIT_METHODS) assert.ok(en[method], method)
+  for (const method of [...DEPOSIT_METHODS, 'bank_transfer']) assert.ok(en[method], method)
 })
 
 test('a method label is the panel’s own, then the server’s, then the raw value', () => {
@@ -245,6 +320,8 @@ test('a method label is the panel’s own, then the server’s, then the raw val
   const t = (key) => key.split('.').reduce((node, part) => node?.[part], ar) ?? key
   assert.equal(depositMethodLabel({ method: 'sham_cash', methodLabel: 'Sham' }, t), 'شام كاش')
   assert.equal(depositMethodLabel({ method: 'cash_office' }, t), 'نقداً في مكتب تسوق')
+  // Deposits recorded by it before 2026-12-20.
+  assert.equal(depositMethodLabel({ method: 'bank_transfer' }, t), 'تحويل بنكي')
   assert.equal(depositMethodLabel({ method: 'crypto', methodLabel: 'عملة رقمية' }, t), 'عملة رقمية')
   assert.equal(depositMethodLabel({ method: 'crypto', methodLabel: '' }, t), 'crypto')
 })
@@ -293,7 +370,10 @@ test('the deposits answer is read into numbers and states', () => {
         void_reason: 'سُجّل مرتين',
       }),
       apiDeposit({ id: 3, amount: '2000.00', method: 'bank_transfer', refunded_to_wallet_at: '2026-12-09T12:00:00Z' }),
-      apiDeposit({ id: 4, receipt_url: 'javascript:alert(1)' }),
+      apiDeposit({
+        id: 4, receipt_url: 'javascript:alert(1)',
+        method: 'delivery_company', carrier_name: ' القدموس ', shipping_cost: '25.00',
+      }),
       { id: null, amount: '1' },
     ],
   })
@@ -305,6 +385,8 @@ test('the deposits answer is read into numbers and states', () => {
     amount: 5000,
     method: 'sham_cash',
     methodLabel: 'شام كاش',
+    carrierName: '',
+    shippingCost: null,
     note: 'دفعة أولى',
     receiptUrl: 'https://cdn.example.com/r/1.jpg',
     recordedBy: { id: 3, name: 'دانة' },
@@ -322,6 +404,8 @@ test('the deposits answer is read into numbers and states', () => {
   assert.equal(refunded.refundedAt, '2026-12-09T12:00:00Z')
   // Only an http(s) receipt link is kept.
   assert.equal(unsafe.receiptUrl, null)
+  assert.equal(unsafe.carrierName, 'القدموس')
+  assert.equal(unsafe.shippingCost, 25)
 
   assert.deepEqual(normalizeDeposits(null), { depositAmount: null, results: [] })
   assert.equal(normalizeDeposits({ results: [] }).depositAmount, null)
