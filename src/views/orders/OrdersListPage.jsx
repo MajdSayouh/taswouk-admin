@@ -1,4 +1,4 @@
-// View: orders — status tabs, one search box, «فلاتر متقدمة», and per row the next step as one
+// View: orders — status tabs (and the external orders by stage), one search box, «فلاتر متقدمة», and per row the next step as one
 // button (the rest in «⋯»). Filters live in the link (?status=pending&q=…&page=2). Clicking a row
 // opens the order in a side drawer; expanding it shows the fulfillment stepper.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -26,7 +26,12 @@ import { useDriversViewModel } from '../../viewmodels/useDriversViewModel.js'
 import { useAuthStore, isAdminRole } from '../../store/authStore.js'
 import { Card } from '../../components/ui/Card'
 import { Table, Tag, Button, Alert, Spin, Select, Tabs, Input, message, Tooltip, Pagination, Empty } from 'antd'
-import { canAdminCancelOrder } from '../../utils/orderFulfillment.js'
+import {
+  EXTERNAL_STAGES,
+  canAdminCancelOrder,
+  orderStage,
+  stageLabelKey,
+} from '../../utils/orderFulfillment.js'
 import { buildDashboardPagination, DASHBOARD_TABLE_PROPS } from '../../components/tables/tableDefaults.js'
 import {
   ORDER_STATUSES,
@@ -34,6 +39,7 @@ import {
   buildOrdersListParams,
   clampPage,
   countAdvancedFilters,
+  countExternalByStage,
   countOrdersByTab,
   filterOrders,
   newOrderIds,
@@ -68,6 +74,7 @@ const STATUS_TAG_COLORS = {
   confirmed: 'blue',
   preparing: 'geekblue',
   out_for_delivery: 'cyan',
+  shipped: 'purple',
   delivered: 'green',
   cancelled: 'red',
 }
@@ -127,7 +134,11 @@ export function OrdersListPage() {
     [orders, filters, effectiveDriverId],
   )
   const tabCounts = useMemo(() => countOrdersByTab(searched), [searched])
-  const displayData = useMemo(() => ordersInTab(searched, filters.tab), [searched, filters.tab])
+  const stageCounts = useMemo(() => countExternalByStage(searched), [searched])
+  const displayData = useMemo(
+    () => ordersInTab(searched, filters.tab, filters.stage),
+    [searched, filters.tab, filters.stage],
+  )
   const displayTotal = displayData.length
   const page = clampPage(displayTotal, pageSize, filters.page)
   const statusChoices = useMemo(() => presentOrderStatuses(orders), [orders])
@@ -424,9 +435,9 @@ export function OrdersListPage() {
   )
 
   const renderStatusTag = (record) => {
-    const key = String(record.status || '').toLowerCase()
+    const key = orderStage(record)
     const label = ORDER_STATUSES.includes(key)
-      ? t(`orders.status.${key}`)
+      ? t(stageLabelKey(key, record.isExternal))
       : String(record.status || '').replace(/_/g, ' ') || t('shared.emDash')
     return (
       <Tag color={STATUS_TAG_COLORS[key]} style={{ marginInlineEnd: 0, borderRadius: 999 }}>
@@ -595,7 +606,9 @@ export function OrdersListPage() {
         })
       : t('orders.cardTitle', { suffix: t('shared.count', { count: displayTotal }) })
 
-  const emptyText = filtering ? t('orders.empty.filtered') : t(`orders.empty.${filters.tab}`)
+  const emptyText = filtering
+    ? t('orders.empty.filtered')
+    : t(`orders.empty.${filters.stage ? 'externalStage' : filters.tab}`)
   const pageRows = displayData.slice((page - 1) * pageSize, page * pageSize)
 
   const changePage = (p, ps) => {
@@ -645,8 +658,8 @@ export function OrdersListPage() {
         <Spin spinning={loading}>
           <Tabs
             activeKey={filters.tab}
-            onChange={(key) => updateFilters({ tab: key }, { push: true })}
-            items={ORDER_TABS.map((tab) => {
+            onChange={(key) => updateFilters({ tab: key, stage: '' }, { push: true })}
+            items={ORDER_TABS.filter((tab) => isAdmin || !tab.external).map((tab) => {
               const count = tabCounts[tab.key] ?? 0
               const highlight = tab.key === 'pending' && count > 0
               return {
@@ -667,6 +680,30 @@ export function OrdersListPage() {
               }
             })}
           />
+
+          {filters.tab === 'external' ? (
+            <div
+              role="group"
+              aria-label={t('orders.externalStage.label')}
+              className="mb-4 flex flex-wrap items-center gap-2"
+            >
+              {['', ...EXTERNAL_STAGES].map((stage) => {
+                const active = filters.stage === stage
+                return (
+                  <Button
+                    key={stage || 'all'}
+                    shape="round"
+                    type={active ? 'primary' : 'default'}
+                    aria-pressed={active}
+                    onClick={() => updateFilters({ stage }, { push: true })}
+                  >
+                    {stage ? t(stageLabelKey(stage, true)) : t('orders.externalStage.all')}{' '}
+                    <span className="tabular-nums">({stageCounts[stage].toLocaleString()})</span>
+                  </Button>
+                )
+              })}
+            </div>
+          ) : null}
 
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <Input.Search
@@ -748,7 +785,7 @@ export function OrdersListPage() {
                           </span>
                         )}
                       </div>
-                      <OrderFulfillmentStepper status={record.status} />
+                      <OrderFulfillmentStepper order={record} />
                     </div>
                   )
                 },

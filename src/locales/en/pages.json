@@ -879,7 +879,8 @@
       "pending": "New",
       "in_progress": "In progress",
       "delivered": "Delivered",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "external": "External orders"
     },
     "empty": {
       "all": "No orders yet.",
@@ -887,7 +888,13 @@
       "in_progress": "No orders in progress right now.",
       "delivered": "No delivered orders yet.",
       "cancelled": "No cancelled orders.",
+      "external": "No external orders yet.",
+      "externalStage": "No external orders at this stage.",
       "filtered": "No orders match the search or filters."
+    },
+    "externalStage": {
+      "label": "External order stage",
+      "all": "All"
     },
     "advancedFilters": {
       "title": "Advanced filters",
@@ -1140,6 +1147,14 @@
         "confirmDesc": "The customer will be notified. Assign the driver first: this screen cannot assign one afterwards.",
         "success": "The order is out for delivery."
       },
+      "shipped": {
+        "action": "Shipped",
+        "confirmTitle": "Mark order {{order}} as shipped?",
+        "confirmDesc": "The order shows as shipped in the dashboard until it is delivered, and the customer can no longer cancel it. The customer is not notified, and you can undo this before delivery.",
+        "success": "The order is marked shipped.",
+        "undo": "Undo «Shipped»",
+        "undone": "Undone: the order is back to its previous status."
+      },
       "delivered": {
         "action": "Delivered",
         "confirmTitle": "Confirm order {{order}} was delivered?",
@@ -1234,6 +1249,8 @@
       "confirmed": "Confirmed",
       "preparing": "Preparing",
       "out_for_delivery": "Out for delivery",
+      "out_for_delivery_external": "Out for delivery",
+      "shipped": "Shipped",
       "delivered": "Delivered",
       "cancelled": "Cancelled"
     },

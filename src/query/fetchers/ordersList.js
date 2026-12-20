@@ -73,6 +73,10 @@ export function normalizeOrderListItem(raw) {
     // «وقت التسليم»: stamped by the server when the driver confirms delivery.
     // Empty for a split cart until every live part is delivered.
     deliveredAt: r.delivered_at ?? r.deliveredAt ?? null,
+    // «تم الشحن» on an external order (see orderStage), and whether the server takes it now:
+    // false for any other order, and from a server that does not know it.
+    shippedAt: r.shipped_at ?? null,
+    shippedEditable: Boolean(r.shipped_editable),
     cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     progressiveDiscountApplied: Number(r.progressive_discount_applied ?? 0),
     // A cart split across sellers is one row here and several orders behind it.

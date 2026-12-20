@@ -31,6 +31,7 @@ import { ProductTableThumbnail } from '../products/ProductTableThumbnail.jsx'
 import { OrderTrackingMap } from '../maps/OrderTrackingMap.jsx'
 import { AssignmentRouteMap } from '../maps/AssignmentRouteMap.jsx'
 import { OrderFulfillmentStepper } from './OrderFulfillmentStepper.jsx'
+import { orderStage, stageLabelKey } from '../../utils/orderFulfillment.js'
 import { OrderDeliveryStatusButton } from './OrderDeliveryStatusButton.jsx'
 import { CancelReasonModal } from './CancelReasonModal.jsx'
 import { AddOrderItemsModal } from './AddOrderItemsModal.jsx'
@@ -483,7 +484,7 @@ export function OrderDetailDrawer({
   })()
 
   const statusLabel = detail?.status
-    ? t(`orders.status.${detail.status}`, { defaultValue: detail.status })
+    ? t(stageLabelKey(orderStage(detail), detail.isExternal), { defaultValue: detail.status })
     : '—'
 
   const itemColumns = useMemo(
@@ -862,7 +863,7 @@ export function OrderDetailDrawer({
                       <h4 className="text-sm font-semibold text-slate-800">{t('orders.detail.fulfillment')}</h4>
                       <OrderDeliveryStatusButton order={detail} />
                     </div>
-                    <OrderFulfillmentStepper status={detail.status} />
+                    <OrderFulfillmentStepper order={detail} />
                   </div>
                 </div>
               ),

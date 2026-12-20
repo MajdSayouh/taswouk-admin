@@ -267,6 +267,9 @@ export function normalizeOrderDetail(raw) {
     items,
     createdAt: String(r.created_at ?? r.createdAt ?? ''),
     deliveredAt: r.delivered_at ?? r.deliveredAt ?? null,
+    // «تم الشحن» on an external order, and whether an admin may write or take it back now.
+    shippedAt: r.shipped_at ?? null,
+    shippedEditable: Boolean(r.shipped_editable),
     cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     isMock: Boolean(r.isMock),
     isExternal: isExternalOrderRaw(r),

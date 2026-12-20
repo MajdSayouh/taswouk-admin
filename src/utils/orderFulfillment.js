@@ -8,6 +8,50 @@ export const FULFILLMENT_PIPELINE = [
 ]
 
 /**
+ * «تم الشحن» (owner, 2026-12-19): an external order's stage between «جاري التوصيل» and «تم
+ * التسليم». Not an API status: the order keeps its own, and the server dates the stage beside it
+ * (`shipped_at`), so the stage is what the dashboard shows, filters and counts by.
+ */
+export const SHIPPED_STAGE = 'shipped'
+
+/** The pipeline an external order goes through: the API's, with «تم الشحن» in its place. */
+export const EXTERNAL_PIPELINE = [
+  'pending',
+  'confirmed',
+  'preparing',
+  'out_for_delivery',
+  SHIPPED_STAGE,
+  'delivered',
+]
+
+/** The stages the external orders' filter offers, in the owner's order. */
+export const EXTERNAL_STAGES = ['confirmed', 'out_for_delivery', SHIPPED_STAGE, 'delivered']
+
+const SHIPPED_FROM = new Set(['confirmed', 'preparing', 'out_for_delivery'])
+
+/**
+ * The order's stage: its status, or «تم الشحن» from when an admin marks it until it is delivered
+ * or cancelled.
+ * @param {{ status?: string, shippedAt?: string | null } | null | undefined} order
+ * @returns {string}
+ */
+export function orderStage(order) {
+  const s = String(order?.status ?? '').toLowerCase()
+  return order?.shippedAt && SHIPPED_FROM.has(s) ? SHIPPED_STAGE : s
+}
+
+/**
+ * The `pages` key of a stage's label. External orders say «جاري التوصيل», the owner's word for it.
+ * @param {string} stage
+ * @param {boolean} [isExternal]
+ */
+export function stageLabelKey(stage, isExternal = false) {
+  return isExternal && stage === 'out_for_delivery'
+    ? 'orders.status.out_for_delivery_external'
+    : `orders.status.${stage}`
+}
+
+/**
  * @param {string} status
  * @returns {number} Active step index in [0, pipeline.length - 1], or -1 if cancelled / unknown terminal
  */
@@ -20,14 +64,15 @@ export function getActivePipelineIndex(status) {
 
 /**
  * @param {string} status
+ * @param {string[]} [pipeline]
  * @returns {number} 0–100 for progress bar
  */
-export function getFulfillmentProgressPercent(status) {
+export function getFulfillmentProgressPercent(status, pipeline = FULFILLMENT_PIPELINE) {
   const s = String(status || '').toLowerCase()
   if (s === 'cancelled') return 0
-  const i = FULFILLMENT_PIPELINE.indexOf(s)
+  const i = pipeline.indexOf(s)
   if (i === -1) return 0
-  const last = FULFILLMENT_PIPELINE.length - 1
+  const last = pipeline.length - 1
   return Math.round((i / last) * 100)
 }
 
@@ -94,15 +139,16 @@ export function orderReachedStatus(order, status) {
  * Ant Steps item status per step index for the given order status.
  * @param {string} orderStatus
  * @param {number} stepIndex
+ * @param {string[]} [pipeline]
  * @returns {'wait' | 'process' | 'finish' | 'error'}
  */
-export function fulfillmentStepItemStatus(orderStatus, stepIndex) {
+export function fulfillmentStepItemStatus(orderStatus, stepIndex, pipeline = FULFILLMENT_PIPELINE) {
   const s = String(orderStatus || '').toLowerCase()
   if (s === 'cancelled') {
     return stepIndex === 0 ? 'error' : 'wait'
   }
-  const activeIdx = FULFILLMENT_PIPELINE.indexOf(s)
-  const lastIdx = FULFILLMENT_PIPELINE.length - 1
+  const activeIdx = pipeline.indexOf(s)
+  const lastIdx = pipeline.length - 1
   if (activeIdx === -1) {
     return stepIndex === 0 ? 'process' : 'wait'
   }

@@ -326,6 +326,20 @@ export async function setOrderDeliveryFee(orderId, deliveryFee) {
 }
 
 /**
+ * PATCH /api/orders/{order_id}/shipped — admin only («تم الشحن»). Marks an external order shipped,
+ * or takes it back. From confirmation until delivery; 400 with an Arabic `detail` otherwise. Its
+ * status does not change and the customer is not notified. Answers with the order.
+ *
+ * @param {number} orderId
+ * @param {boolean} shipped
+ * @returns {Promise<unknown>}
+ */
+export async function setOrderShipped(orderId, shipped) {
+  const { data } = await apiClient.patch(`/api/orders/${orderId}/shipped`, { shipped })
+  return data
+}
+
+/**
  * POST /api/orders/{order_id}/adjustments — admin only («مبلغ إضافي»). Writes one signed amount
  * on a store row's e-invoice for what was changed with the customer's consent: `merchant` (the
  * merchant is owed it too) or `taswouk` (the customer's alone). Before delivery and on local
