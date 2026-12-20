@@ -1,6 +1,8 @@
 // «العربون» on one store part of an order (owner, 2026-12-09): what the customer paid ahead, what
 // the driver still collects, and every deposit recorded — voided ones struck through with their
-// reason, refunded ones marked as returned to the wallet. Admin only, as the API is.
+// reason, refunded ones marked as returned to the wallet. One through a delivery company says who
+// and what the shipping cost, with «إضافة وصل الشحن» until both are there (owner, 2026-12-20).
+// Admin only, as the API is.
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
@@ -10,8 +12,11 @@ import { getOrderDeposits, voidOrderDeposit } from '../../services/orderService.
 import { queryClient } from '../../query/queryClient.js'
 import { queryKeys } from '../../query/queryKeys.js'
 import { CancelReasonModal } from './CancelReasonModal.jsx'
+import { DepositShippingModal } from './DepositShippingModal.jsx'
 import {
+  DELIVERY_COMPANY,
   canVoidDeposit,
+  canWriteShipping,
   depositMethodLabel,
   liveDepositTotal,
   normalizeDeposits,
@@ -43,6 +48,10 @@ export function OrderDepositsPanel({ part, isAdmin, showStoreName = false, disab
   )
   // Kept after the dialog closes so its title does not change while it fades out.
   const [voidOpen, setVoidOpen] = useState(false)
+  const [shippingTarget, setShippingTarget] = useState(
+    /** @type {import('../../utils/orderDeposits.js').OrderDeposit | null} */ (null),
+  )
+  const [shippingOpen, setShippingOpen] = useState(false)
 
   // A pending row cannot hold a deposit yet, so it is not asked.
   const depositsQuery = useQuery({
@@ -97,11 +106,21 @@ export function OrderDepositsPanel({ part, isAdmin, showStoreName = false, disab
     {
       title: t('orders.deposits.colMethod'),
       key: 'method',
-      width: 140,
+      width: 170,
       render: (_value, deposit) => (
-        <span className={deposit.state === 'voided' ? 'text-slate-400 line-through' : ''}>
-          {depositMethodLabel(deposit, t) || t('shared.emDash')}
-        </span>
+        <div className={deposit.state === 'voided' ? 'text-slate-400 line-through' : ''}>
+          <div>{depositMethodLabel(deposit, t) || t('shared.emDash')}</div>
+          {deposit.carrierName ? (
+            <div className="max-w-[200px] break-words text-xs font-medium" dir="auto">
+              {deposit.carrierName}
+            </div>
+          ) : null}
+          {deposit.shippingCost != null ? (
+            <div className="text-xs tabular-nums">
+              {t('orders.deposits.shippingLine', { amount: money(deposit.shippingCost) })}
+            </div>
+          ) : null}
+        </div>
       ),
     },
     {
@@ -121,16 +140,39 @@ export function OrderDepositsPanel({ part, isAdmin, showStoreName = false, disab
     {
       title: t('orders.deposits.colReceipt'),
       key: 'receipt',
-      width: 100,
-      render: (_value, deposit) =>
-        deposit.receiptUrl ? (
-          <a href={deposit.receiptUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1">
-            <PaperClipOutlined />
-            {t('orders.deposits.openReceipt')}
-          </a>
-        ) : (
-          t('shared.emDash')
-        ),
+      width: 130,
+      render: (_value, deposit) => {
+        const writes = canWriteShipping(deposit, { isAdmin })
+        const complete = deposit.receiptUrl && deposit.shippingCost != null
+        return (
+          <div className="flex flex-col items-start gap-1">
+            {deposit.receiptUrl ? (
+              <a href={deposit.receiptUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1">
+                <PaperClipOutlined />
+                {deposit.method === DELIVERY_COMPANY ? t('orders.deposits.waybill') : t('orders.deposits.openReceipt')}
+              </a>
+            ) : writes ? (
+              <Tag color="orange" className="!m-0">{t('orders.deposits.shippingMissing')}</Tag>
+            ) : (
+              t('shared.emDash')
+            )}
+            {writes ? (
+              <Button
+                type={complete ? 'link' : 'default'}
+                size="small"
+                className={complete ? '!px-0' : ''}
+                disabled={disabled}
+                onClick={() => {
+                  setShippingTarget(deposit)
+                  setShippingOpen(true)
+                }}
+              >
+                {complete ? t('orders.deposits.shippingEdit') : t('orders.deposits.shippingAdd')}
+              </Button>
+            ) : null}
+          </div>
+        )
+      },
     },
     {
       title: t('orders.deposits.colNote'),
@@ -253,6 +295,15 @@ export function OrderDepositsPanel({ part, isAdmin, showStoreName = false, disab
         onSubmit={handleVoid}
         onClose={() => setVoidOpen(false)}
       />
+      {shippingTarget ? (
+        <DepositShippingModal
+          open={shippingOpen}
+          orderId={part.orderId}
+          deposit={shippingTarget}
+          onClose={() => setShippingOpen(false)}
+          afterClose={() => setShippingTarget(null)}
+        />
+      ) : null}
     </div>
   )
 }

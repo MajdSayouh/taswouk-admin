@@ -1,21 +1,25 @@
 // «تسجيل عربون» (owner, 2026-12-09): an admin records an amount the customer paid ahead on one
 // store row while it is confirmed or preparing. It comes off what the driver collects, and the
-// server notifies the customer of the amount and what is left to pay on delivery.
+// server notifies the customer of the amount and what is left to pay on delivery. By hand of a
+// delivery person it takes their name; through a delivery company, the company's, what it charged
+// and its waybill, these two now or later from the deposits list (owner, 2026-12-20).
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Form, Input, InputNumber, Modal, Select, Upload, message } from 'antd'
-import { UploadOutlined } from '@ant-design/icons'
+import { Form, Input, InputNumber, Modal, Select, message } from 'antd'
 import { recordOrderDeposit } from '../../services/orderService.js'
 import { queryClient } from '../../query/queryClient.js'
 import { queryKeys } from '../../query/queryKeys.js'
 import {
+  DELIVERY_COMPANY,
+  DEPOSIT_CARRIER_MAX,
   DEPOSIT_METHODS,
   DEPOSIT_NOTE_MAX,
-  DEPOSIT_RECEIPT_ACCEPT,
+  cleanCarrierName,
   depositAmountProblem,
   depositMax,
-  receiptProblem,
+  shippingCostProblem,
 } from '../../utils/orderDeposits.js'
+import { DepositReceiptUpload } from './DepositReceiptUpload.jsx'
 
 /** @param {number} value */
 function money(value) {
@@ -35,6 +39,8 @@ function money(value) {
 export function RecordDepositModal({ open, orderId, storeName = '', maxAmount, onClose }) {
   const { t } = useTranslation('pages')
   const [form] = Form.useForm()
+  const method = Form.useWatch('method', form)
+  const byCompany = method === DELIVERY_COMPANY
   const [receipt, setReceipt] = useState(/** @type {File | null} */ (null))
   const [submitting, setSubmitting] = useState(false)
   const max = depositMax(maxAmount)
@@ -52,6 +58,8 @@ export function RecordDepositModal({ open, orderId, storeName = '', maxAmount, o
       await recordOrderDeposit(Number(orderId), {
         amount: Number(values.amount),
         method: values.method,
+        carrierName: values.method === DELIVERY_COMPANY ? values.companyName : values.courierName,
+        shippingCost: values.shippingCost,
         note: values.note ?? '',
         receipt,
       })
@@ -138,27 +146,72 @@ export function RecordDepositModal({ open, orderId, storeName = '', maxAmount, o
               }))}
             />
           </Form.Item>
-          <Form.Item label={t('orders.deposits.receipt')} extra={t('orders.deposits.receiptHint')}>
-            <Upload
-              accept={DEPOSIT_RECEIPT_ACCEPT}
-              maxCount={1}
-              fileList={receipt ? [{ uid: 'receipt', name: receipt.name, status: 'done' }] : []}
-              beforeUpload={(file) => {
-                const problem = receiptProblem(file)
-                if (problem) {
-                  message.error(
-                    problem === 'size' ? t('orders.deposits.receiptTooLarge') : t('orders.deposits.receiptBadType'),
-                  )
-                  return Upload.LIST_IGNORE
-                }
-                setReceipt(file)
-                // Kept here and sent with the form, not uploaded on its own.
-                return false
-              }}
-              onRemove={() => setReceipt(null)}
-            >
-              <Button icon={<UploadOutlined />}>{t('orders.deposits.receiptPick')}</Button>
-            </Upload>
+          {method === 'courier' ? (
+            <Form.Item name="courierName" label={t('orders.deposits.courierName')}>
+              <Input
+                dir="auto"
+                maxLength={DEPOSIT_CARRIER_MAX}
+                autoComplete="off"
+                placeholder={t('orders.deposits.courierNamePlaceholder')}
+                className="!w-60"
+              />
+            </Form.Item>
+          ) : null}
+          {byCompany ? (
+            <>
+              <Form.Item
+                name="companyName"
+                label={t('orders.deposits.companyName')}
+                rules={[
+                  {
+                    validator: async (_rule, value) => {
+                      if (!cleanCarrierName(value)) throw new Error(t('orders.deposits.companyNameRequired'))
+                    },
+                  },
+                ]}
+              >
+                <Input
+                  dir="auto"
+                  maxLength={DEPOSIT_CARRIER_MAX}
+                  autoComplete="off"
+                  placeholder={t('orders.deposits.companyNamePlaceholder')}
+                  className="!w-60"
+                />
+              </Form.Item>
+              <Form.Item
+                name="shippingCost"
+                label={t('orders.deposits.shippingCost')}
+                extra={t('orders.deposits.shippingLater')}
+                rules={[
+                  {
+                    validator: async (_rule, value) => {
+                      const problem = shippingCostProblem(value)
+                      if (problem === 'invalid') throw new Error(t('orders.deposits.shippingCostInvalid'))
+                      if (problem === 'precision') throw new Error(t('orders.deposits.amountPrecision'))
+                    },
+                  },
+                ]}
+              >
+                <InputNumber
+                  min={0}
+                  precision={2}
+                  placeholder={t('orders.deposits.shippingCostPlaceholder')}
+                  suffix="SYP"
+                  className="!w-60"
+                />
+              </Form.Item>
+            </>
+          ) : null}
+          <Form.Item
+            label={byCompany ? t('orders.deposits.waybill') : t('orders.deposits.receipt')}
+            extra={t('orders.deposits.receiptHint')}
+          >
+            <DepositReceiptUpload
+              receipt={receipt}
+              label={byCompany ? t('orders.deposits.waybillPick') : t('orders.deposits.receiptPick')}
+              disabled={submitting}
+              onChange={setReceipt}
+            />
           </Form.Item>
           <Form.Item name="note" label={t('orders.deposits.note')} className="!mb-0">
             <Input.TextArea

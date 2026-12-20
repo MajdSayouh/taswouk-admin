@@ -4,8 +4,13 @@
  * collects (the row's `total_amount`), the customer is notified, a wrong one is voided with a
  * reason (never deleted), and a cancelled order returns every live one to the Taswouk wallet.
  *
+ * Since 2026-12-20 (Dana's request) it may come by hand of a delivery person, with their name
+ * when known, or through a delivery company, with its name; the company's charge and its
+ * waybill are written with it or later, when the waybill arrives, and change no amount. The
+ * bank transfer is no longer offered (there is no bank); the old ones keep their label.
+ *
  * Backend: GET/POST /api/orders/{order_id}/deposits and
- * POST /api/orders/{order_id}/deposits/{deposit_id}/void, where `order_id` is the store row
+ * POST /api/orders/{order_id}/deposits/{deposit_id}/void and …/shipping, where `order_id` is the store row
  * (`stores[].order_id` / `items[].order_id`), as for /items/remove and /items/add.
  */
 import { isExternalPart } from './orderAddItems.js'
@@ -14,7 +19,14 @@ import { isExternalPart } from './orderAddItems.js'
 export const DEPOSIT_STATUSES = new Set(['confirmed', 'preparing'])
 
 /** The methods, in the order the form lists them. */
-export const DEPOSIT_METHODS = /** @type {const} */ (['cash_office', 'sham_cash', 'bank_transfer'])
+export const DEPOSIT_METHODS = /** @type {const} */ (['cash_office', 'courier', 'delivery_company', 'sham_cash'])
+/** Recorded before 2026-12-20 and not offered since: only named. */
+const RETIRED_DEPOSIT_METHODS = new Set(['bank_transfer'])
+/** Methods with someone who brought the money: a name is asked with them. */
+const CARRIER_METHODS = new Set(['courier', 'delivery_company'])
+/** The method whose shipping cost and waybill are kept. */
+export const DELIVERY_COMPANY = 'delivery_company'
+export const DEPOSIT_CARRIER_MAX = 150
 
 /** The receipt's size limit, as the backend's: 8 MB, under the front nginx's 10M cap on the whole request. */
 export const DEPOSIT_RECEIPT_MAX_BYTES = 8 * 1024 * 1024
@@ -71,6 +83,25 @@ export function isDepositMethod(method) {
   return DEPOSIT_METHODS.includes(/** @type {any} */ (method))
 }
 
+/** Whether the form asks who brought it, for this method. */
+export function methodTakesCarrier(method) {
+  return CARRIER_METHODS.has(String(method ?? ''))
+}
+
+/**
+ * Why a shipping cost cannot be sent, or null: `invalid` (not a number, below zero) or
+ * `precision` (finer than a cent). Empty is fine: the waybill may come later.
+ * @param {unknown} cost
+ * @returns {'invalid' | 'precision' | null}
+ */
+export function shippingCostProblem(cost) {
+  if (cost == null || cost === '') return null
+  const n = toNumber(cost)
+  if (n == null || n < 0) return 'invalid'
+  if (Math.abs(n * 100 - cents(n)) > 1e-6) return 'precision'
+  return null
+}
+
 /**
  * Why a receipt cannot be attached, or null. The extension decides; a name without one falls
  * back on the file's type.
@@ -92,17 +123,44 @@ export function receiptProblem(file) {
 
 /**
  * The multipart fields of POST …/deposits, in order: `amount` (2 decimals), `method`, then
- * `note` and `receipt` only when given.
- * @param {{ amount: unknown, method: string, note?: string | null, receipt?: Blob | null }} values
+ * `carrier_name`, `shipping_cost`, `note` and `receipt` only when given, the first two only
+ * for a method that takes them (the form may still hold what was typed for another one).
+ * @param {{
+ *   amount: unknown, method: string, carrierName?: string | null, shippingCost?: unknown,
+ *   note?: string | null, receipt?: Blob | null
+ * }} values
  * @returns {[string, string | Blob][]}
  */
-export function depositFormFields({ amount, method, note, receipt }) {
+export function depositFormFields({ amount, method, carrierName, shippingCost, note, receipt }) {
   const fields = /** @type {[string, string | Blob][]} */ ([
     ['amount', (cents(Number(amount)) / 100).toFixed(2)],
     ['method', String(method)],
   ])
+  const name = cleanCarrierName(carrierName)
+  if (name && methodTakesCarrier(method)) fields.push(['carrier_name', name])
+  if (method === DELIVERY_COMPANY) fields.push(...shippingFormFields({ shippingCost }))
   const cleanNote = String(note ?? '').trim().slice(0, DEPOSIT_NOTE_MAX)
   if (cleanNote) fields.push(['note', cleanNote])
+  if (receipt) fields.push(['receipt', receipt])
+  return fields
+}
+
+/** One line, no outer spaces, at most the column's length. */
+export function cleanCarrierName(value) {
+  return String(value ?? '').trim().replace(/\s+/g, ' ').slice(0, DEPOSIT_CARRIER_MAX)
+}
+
+/**
+ * The multipart fields of POST …/deposits/{id}/shipping: `shipping_cost` (2 decimals) and
+ * `receipt`, the waybill, each only when given.
+ * @param {{ shippingCost?: unknown, receipt?: Blob | null }} values
+ * @returns {[string, string | Blob][]}
+ */
+export function shippingFormFields({ shippingCost, receipt }) {
+  const fields = /** @type {[string, string | Blob][]} */ ([])
+  if (shippingCost != null && shippingCost !== '') {
+    fields.push(['shipping_cost', (cents(Number(shippingCost)) / 100).toFixed(2)])
+  }
   if (receipt) fields.push(['receipt', receipt])
   return fields
 }
@@ -112,8 +170,21 @@ export function depositFormFields({ amount, method, note, receipt }) {
  * @returns {FormData}
  */
 export function buildDepositFormData(values) {
+  return toFormData(depositFormFields(values))
+}
+
+/**
+ * @param {Parameters<typeof shippingFormFields>[0]} values
+ * @returns {FormData}
+ */
+export function buildShippingFormData(values) {
+  return toFormData(shippingFormFields(values))
+}
+
+/** @param {[string, string | Blob][]} fields */
+function toFormData(fields) {
   const fd = new FormData()
-  for (const [key, value] of depositFormFields(values)) {
+  for (const [key, value] of fields) {
     if (typeof value === 'string') {
       fd.append(key, value)
     } else {
@@ -132,7 +203,7 @@ export function buildDepositFormData(values) {
  */
 export function depositMethodLabel(deposit, t) {
   const method = String(deposit?.method ?? '')
-  if (isDepositMethod(method)) return t(`orders.deposits.methods.${method}`)
+  if (isDepositMethod(method) || RETIRED_DEPOSIT_METHODS.has(method)) return t(`orders.deposits.methods.${method}`)
   return String(deposit?.methodLabel ?? '').trim() || method
 }
 
@@ -158,6 +229,17 @@ export function canVoidDeposit(deposit, { isAdmin, status }) {
   return Boolean(isAdmin) && depositState(deposit) === 'live' && DEPOSIT_STATUSES.has(String(status ?? ''))
 }
 
+/**
+ * Whether the shipping cost and the waybill can be written on a deposit: one through a
+ * delivery company and not voided, in any stage of the order (the waybill may come after it
+ * left or arrived).
+ * @param {{ method?: string, voidedAt?: unknown }} deposit
+ * @param {{ isAdmin: boolean }} context
+ */
+export function canWriteShipping(deposit, { isAdmin }) {
+  return Boolean(isAdmin) && deposit?.method === DELIVERY_COMPANY && !deposit?.voidedAt
+}
+
 /** Only an http(s) link opens; anything else is dropped. */
 function safeUrl(value) {
   const s = String(value ?? '').trim()
@@ -177,7 +259,8 @@ function person(value) {
 
 /**
  * @typedef {{
- *   id: number, amount: number, method: string, methodLabel: string, note: string,
+ *   id: number, amount: number, method: string, methodLabel: string, carrierName: string,
+ *   shippingCost: number | null, note: string,
  *   receiptUrl: string | null, recordedBy: { id: unknown, name: string } | null,
  *   recordedAt: string | null, voidedAt: string | null, voidedBy: { id: unknown, name: string } | null,
  *   voidReason: string, refundedAt: string | null, state: 'voided' | 'refunded' | 'live'
@@ -203,6 +286,8 @@ export function normalizeDeposits(data) {
           amount: toNumber(row.amount) ?? 0,
           method: String(row.method ?? ''),
           methodLabel: String(row.method_label ?? ''),
+          carrierName: String(row.carrier_name ?? '').trim(),
+          shippingCost: toNumber(row.shipping_cost),
           note: String(row.note ?? '').trim(),
           receiptUrl: safeUrl(row.receipt_url),
           recordedBy: person(row.recorded_by),
