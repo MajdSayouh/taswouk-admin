@@ -2622,6 +2622,26 @@
     "noMatch": "لا يوجد عملاء نشطون يطابقون الفلترة",
     "paginationTotal": "{{count}} عميل"
   },
+  "signupCodes": {
+    "title": "لم يصلهم رمز التحقق (OTP)",
+    "intro": "من حاول إنشاء حساب ولم يكمل التحقق من رقمه. من يفعّل حسابه يختفي من القائمة تلقائياً.",
+    "loadError": "تعذر تحميل القائمة",
+    "noName": "بدون اسم",
+    "noAccount": "لم يُنشأ الحساب",
+    "status": {
+      "not_delivered": "لم يصله الرمز",
+      "waiting": "بانتظار التأكيد",
+      "delivered": "وصله ولم يكمل",
+      "unknown": "غير معروف"
+    },
+    "codes": "الرموز",
+    "deliveredOf": "وصل {{delivered}} من {{sent}}",
+    "refused": "إرسال مرفوض: {{n}}",
+    "lastAttempt": "آخر محاولة",
+    "searchPlaceholder": "الاسم أو الهاتف…",
+    "unknownHint": "لا توجد سجلات إرسال لهذه الحسابات، فلا يمكن معرفة إن وصلها الرمز.",
+    "empty": "لا أحد في هذه القائمة"
+  },
   "adminUsers": {
     "searchPlaceholder": "ابحث في هذا الجدول بالاسم أو المعرف أو الهاتف…",
     "searchResults": "{{shown}} من أصل {{total}} مستخدم",

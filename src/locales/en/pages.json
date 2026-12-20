@@ -2618,6 +2618,26 @@
     "noMatch": "No active customer matches the filters",
     "paginationTotal": "{{count}} customers"
   },
+  "signupCodes": {
+    "title": "Verification code (OTP) not received",
+    "intro": "People who tried to sign up and never verified their number. Anyone who activates leaves the list.",
+    "loadError": "Could not load the list",
+    "noName": "No name",
+    "noAccount": "No account created",
+    "status": {
+      "not_delivered": "Not delivered",
+      "waiting": "Awaiting receipt",
+      "delivered": "Delivered, not finished",
+      "unknown": "Unknown"
+    },
+    "codes": "Codes",
+    "deliveredOf": "{{delivered}} of {{sent}} delivered",
+    "refused": "Refused sends: {{n}}",
+    "lastAttempt": "Last attempt",
+    "searchPlaceholder": "Name or phone…",
+    "unknownHint": "These accounts have no sending records, so whether a code arrived is not known.",
+    "empty": "Nobody in this list"
+  },
   "adminUsers": {
     "searchPlaceholder": "Search this table by name, ID, or phone…",
     "searchResults": "{{shown}} of {{total}} users",
