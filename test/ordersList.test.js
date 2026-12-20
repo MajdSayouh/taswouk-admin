@@ -22,6 +22,8 @@ import {
 import { getOrderActions, isRealOrder } from '../src/views/orders/orderNextAction.js'
 import {
   buildDriverSelectOptions,
+  driverPickerAfter,
+  driverPickerKey,
   pickableDrivers,
   resolveAssignedDriver,
   sellerDriverText,
@@ -206,6 +208,18 @@ test('API drivers come first; the busy and the disabled cannot be picked', () =>
   }
   assert.deepEqual(resolveAssignedDriver(71, API_DRIVERS), { name: 'سامر', phone: '0944' })
   assert.equal(resolveAssignedDriver(null, API_DRIVERS), null)
+})
+
+test('one driver list open at a time: the table and the phone card never open theirs together', () => {
+  const table = driverPickerKey('table', 7)
+  const card = driverPickerKey('card', '7')
+  assert.notEqual(table, card)
+  assert.equal(driverPickerKey('table', '7'), table)
+  assert.equal(driverPickerAfter(null, table, true), table)
+  assert.equal(driverPickerAfter(table, table, false), null)
+  // A list that closes late does not close the one opened after it.
+  assert.equal(driverPickerAfter(driverPickerKey('table', 8), table, false), 'table:8')
+  assert.equal(driverPickerAfter(table, card, false), table)
 })
 
 test('the driver the API sends with an order, in whichever shape it comes', () => {

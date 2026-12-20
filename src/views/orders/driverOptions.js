@@ -54,6 +54,29 @@ export function buildDriverSelectOptions(apiDrivers, assignments, t, config = {}
 }
 
 /**
+ * Names one driver list of the orders page. Each order has two, the table's and the phone card's, and
+ * CSS hides one of them. Both must never be open together: the hidden one takes a press on the other's
+ * options for a press outside itself, and closes it before the choice registers.
+ * @param {'table' | 'card'} view
+ * @param {unknown} orderId
+ */
+export function driverPickerKey(view, orderId) {
+  return `${view}:${String(orderId)}`
+}
+
+/**
+ * The list that is open after one of them opened or closed. Closing a list leaves another's open.
+ * @param {string | null} current
+ * @param {string} key
+ * @param {boolean} open
+ * @returns {string | null}
+ */
+export function driverPickerAfter(current, key, open) {
+  if (open) return key
+  return current === key ? null : current
+}
+
+/**
  * Name and phone of the assigned driver, for showing it: from the driver list, else from what the
  * order itself carries (`known`), else just the id.
  * @param {string | number | null | undefined} driverId
