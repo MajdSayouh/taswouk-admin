@@ -52,6 +52,8 @@ import {
 import { ASSIGN_DRIVER_STATUSES, isRealOrder } from './orderNextAction.js'
 import {
   buildDriverSelectOptions,
+  driverPickerAfter,
+  driverPickerKey,
   pickableDrivers,
   resolveAssignedDriver,
   sellerDriverText,
@@ -172,7 +174,7 @@ export function OrdersListPage() {
   const [assigningOrderId, setAssigningOrderId] = useState(/** @type {string | null} */ (null))
   const [acceptingOrderId, setAcceptingOrderId] = useState(/** @type {string | null} */ (null))
   const [cancellingOrderId, setCancellingOrderId] = useState(/** @type {string | null} */ (null))
-  /** The row whose driver list «تعيين سائق» opened. */
+  /** The driver list that is open, by `driverPickerKey`: the table's or the phone card's, never both. */
   const [driverPickerFor, setDriverPickerFor] = useState(/** @type {string | null} */ (null))
   const driverSelectRefs = useRef(/** @type {Record<string, { focus?: () => void } | null>} */ ({}))
   // The order whose cancel reason is being asked for.
@@ -219,10 +221,10 @@ export function OrdersListPage() {
     [driverDisplay, effectiveDriverId],
   )
 
-  const openDriverPicker = useCallback((record) => {
-    const idKey = String(record.id)
-    setDriverPickerFor(idKey)
-    driverSelectRefs.current[idKey]?.focus?.()
+  const openDriverPicker = useCallback((record, view) => {
+    const pickerKey = driverPickerKey(view, record.id)
+    setDriverPickerFor(pickerKey)
+    driverSelectRefs.current[pickerKey]?.focus?.()
   }, [])
 
   const handleAcceptOrder = useCallback(
@@ -458,8 +460,10 @@ export function OrdersListPage() {
     </div>
   )
 
-  const renderDriverCell = (record) => {
+  /** @param {Record<string, any>} record @param {'table' | 'card'} view */
+  const renderDriverCell = (record, view) => {
     const idKey = String(record.id)
+    const pickerKey = driverPickerKey(view, record.id)
     const status = String(record.status || '').toLowerCase()
     const savedId = effectiveDriverId(record)
 
@@ -510,7 +514,7 @@ export function OrdersListPage() {
       <div className="flex min-w-[180px] max-w-[260px] flex-col items-stretch gap-1" onClick={(e) => e.stopPropagation()} role="presentation">
         <Select
           ref={(node) => {
-            driverSelectRefs.current[idKey] = node
+            driverSelectRefs.current[pickerKey] = node
           }}
           size="small"
           showSearch
@@ -519,8 +523,8 @@ export function OrdersListPage() {
           placeholder={t('orders.assignDriver')}
           allowClear
           loading={driversLoading}
-          open={driverPickerFor === idKey}
-          onOpenChange={(open) => setDriverPickerFor(open ? idKey : null)}
+          open={driverPickerFor === pickerKey}
+          onOpenChange={(open) => setDriverPickerFor((current) => driverPickerAfter(current, pickerKey, open))}
           value={selectValue}
           onChange={(v) => {
             setPendingDriverEdits((prev) => ({
@@ -545,15 +549,16 @@ export function OrdersListPage() {
     )
   }
 
-  const renderActionCell = (record, block = false) => (
+  /** @param {Record<string, any>} record @param {'table' | 'card'} view */
+  const renderActionCell = (record, view) => (
     <OrderActionCell
       order={record}
       isAdmin={isAdmin}
-      block={block}
+      block={view === 'card'}
       accepting={acceptingOrderId === String(record.id)}
       cancelling={cancellingOrderId === String(record.id)}
       onAccept={(r) => void handleAcceptOrder(r)}
-      onAssignDriver={openDriverPicker}
+      onAssignDriver={(r) => openDriverPicker(r, view)}
       onCancel={setCancelTarget}
       onOpenDetail={openOrderDetail}
     />
@@ -580,7 +585,7 @@ export function OrdersListPage() {
       title: t('orders.driver'),
       key: 'driver',
       width: 240,
-      render: (_, record) => renderDriverCell(record),
+      render: (_, record) => renderDriverCell(record, 'table'),
     },
     {
       // «وقت التسليم» sits under the tag now; the column sorts by it, as its own column did.
@@ -595,7 +600,7 @@ export function OrdersListPage() {
       title: t('orders.colAction'),
       key: 'action',
       width: 200,
-      render: (_, record) => renderActionCell(record),
+      render: (_, record) => renderActionCell(record, 'table'),
     },
   ]
 
@@ -861,10 +866,10 @@ export function OrdersListPage() {
 
                     <div className="space-y-2">
                       <p className="text-xs font-medium text-slate-500">{t('orders.driver')}</p>
-                      {renderDriverCell(record)}
+                      {renderDriverCell(record, 'card')}
                     </div>
 
-                    {renderActionCell(record, true)}
+                    {renderActionCell(record, 'card')}
                   </div>
                 </article>
               ))
