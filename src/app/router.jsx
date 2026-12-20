@@ -174,6 +174,9 @@ const ActiveCustomersPage = lazy(() =>
 const SignupCodesPage = lazy(() =>
   import('../views/users/SignupCodesPage.jsx').then((m) => ({ default: m.SignupCodesPage })),
 )
+const UsageReportPage = lazy(() =>
+  import('../views/users/UsageReportPage.jsx').then((m) => ({ default: m.UsageReportPage })),
+)
 const CustomerDetailPage = lazy(() =>
   import('../views/users/CustomerDetailPage.jsx').then((m) => ({ default: m.CustomerDetailPage })),
 )
@@ -524,6 +527,14 @@ export function AppRoutes() {
                 element={
                   <LazyPage>
                     <SignupCodesPage />
+                  </LazyPage>
+                }
+              />
+              <Route
+                path="behavior"
+                element={
+                  <LazyPage>
+                    <UsageReportPage />
                   </LazyPage>
                 }
               />

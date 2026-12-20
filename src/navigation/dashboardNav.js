@@ -3,6 +3,7 @@ import {
   AppstoreOutlined,
   BellOutlined,
   BankOutlined,
+  BarChartOutlined,
   DashboardOutlined,
   DiffOutlined,
   EnvironmentOutlined,
@@ -85,6 +86,8 @@ const ITEMS = /** @type {Record<string, NavItemDef>} */ ({
   usersActiveCustomers: { key: 'usersActiveCustomers', to: '/users/active-customers', match: 'exact', labelKey: 'nav.usersActiveCustomers', Icon: ThunderboltOutlined },
   /** Admin-only (the API is): signups whose SMS code did not arrive (owner, 2026-12-19). */
   signupCodes: { key: 'signupCodes', to: '/users/signup-codes', match: 'exact', labelKey: 'nav.signupCodes', Icon: MessageOutlined },
+  /** Admin-only (the API is): what people open and press in the app (owner, 2026-12-20). */
+  usageReport: { key: 'usageReport', to: '/users/behavior', match: 'exact', labelKey: 'nav.usageReport', Icon: BarChartOutlined },
   /** «حسابات البائعين»: view only. */
   usersSellers: { key: 'usersSellers', to: '/users/sellers', match: 'exact', labelKey: 'nav.usersSellers', Icon: SolutionOutlined },
   usersDelivery: { key: 'usersDelivery', to: '/users/delivery', match: 'exact', labelKey: 'nav.usersDelivery', Icon: RocketOutlined },
@@ -117,7 +120,7 @@ const ADMIN_GROUPS = [
   {
     key: 'users',
     labelKey: 'nav.groups.users',
-    items: ['usersCustomers', 'usersActiveCustomers', 'signupCodes', 'usersSellers', 'usersDelivery', 'usersAdmins'],
+    items: ['usersCustomers', 'usersActiveCustomers', 'usageReport', 'signupCodes', 'usersSellers', 'usersDelivery', 'usersAdmins'],
   },
   {
     key: 'financeSettings',
