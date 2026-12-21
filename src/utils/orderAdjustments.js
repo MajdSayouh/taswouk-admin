@@ -153,11 +153,6 @@ export function liveAdjustmentTotal(rows) {
   return (Array.isArray(rows) ? rows : []).reduce((sum, row) => sum + (row.live ? cents(row.amount) : 0), 0) / 100
 }
 
-/** The parts' sums together, in whole cents. @param {AdjustmentPart[]} parts */
-export function adjustmentSum(parts) {
-  return (Array.isArray(parts) ? parts : []).reduce((sum, part) => sum + cents(part.adjustmentAmount ?? 0), 0) / 100
-}
-
 /**
  * Why a typed amount cannot be sent: `required`, `zero`, `precision` (more than 2 decimals), or
  * null. The sign comes from the direction the admin picked, so the amount itself is positive.

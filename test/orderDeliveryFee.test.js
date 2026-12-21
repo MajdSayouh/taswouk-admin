@@ -5,7 +5,6 @@ import {
   LOCAL_STORE_TYPES,
   deliveryFeeParts,
   deliveryFeeProblem,
-  deliveryFeeSum,
   dueWithFee,
 } from '../src/utils/orderDeliveryFee.js'
 import { normalizeOrderDetail } from '../src/utils/orderDetail.js'
@@ -96,11 +95,6 @@ test('a single row read with ?split=true carries its fee on the order itself', (
   ])
 })
 
-test('the sum of the parts, in whole cents', () => {
-  assert.equal(deliveryFeeSum([{ fee: 0.1 }, { fee: 0.2 }]), 0.3)
-  assert.equal(deliveryFeeSum([]), 0)
-})
-
 test('what a typed fee may be', () => {
   assert.equal(deliveryFeeProblem(null), 'required')
   assert.equal(deliveryFeeProblem(''), 'required')
@@ -120,7 +114,7 @@ test('what the customer owes with another fee, never below zero', () => {
 
 test('every text the row and the dialog read exists in both languages', () => {
   const keys = [
-    'label', 'edit', 'editTo', 'sum', 'rowHint', 'modalTitle', 'modalTitleStore', 'hint', 'amount',
+    'label', 'edit', 'editTo', 'rowHint', 'modalTitle', 'modalTitleStore', 'hint', 'amount',
     'duePreview', 'zeroHint', 'required', 'negative', 'precision', 'submit', 'success', 'error',
   ]
   for (const lang of ['ar', 'en']) {

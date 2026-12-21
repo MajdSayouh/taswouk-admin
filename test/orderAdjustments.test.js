@@ -4,7 +4,6 @@ import test from 'node:test'
 import {
   adjustmentAmountProblem,
   adjustmentParts,
-  adjustmentSum,
   canVoidAdjustment,
   dueWithAdjustment,
   liveAdjustmentTotal,
@@ -111,7 +110,6 @@ test('the admin reads each store row’s amounts and whether it can still take o
       [13, 'متجر 13', 0, 0, true],
     ],
   )
-  assert.equal(adjustmentSum(parts), 2500)
 })
 
 test('nobody but the admin, never a mock preview, and a mall part is skipped', () => {
@@ -213,7 +211,7 @@ test('what a typed amount may be, and what the customer will owe', () => {
 
 test('every text the row, the panel and the dialog read exists in both languages', () => {
   const keys = [
-    'label', 'rowHint', 'title', 'titleStore', 'sumLine', 'action', 'actionTo', 'panelHint', 'empty',
+    'label', 'rowHint', 'title', 'titleStore', 'sumLine', 'action', 'panelHint', 'empty',
     'colDescription', 'colAmount', 'colBeneficiary', 'colCreatedBy', 'modalTitle', 'modalTitleStore',
     'hint', 'description', 'descriptionPlaceholder', 'descriptionRequired', 'descriptionTooLong',
     'direction', 'increase', 'decrease', 'amount', 'amountRequired', 'precision', 'duePreview',
