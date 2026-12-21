@@ -1,6 +1,7 @@
 // Shared table column builders for the admin users views (all-roles accordion + per-role tabs).
 import { Tag } from 'antd'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
+import { DriverLink } from '../../components/drivers/DriverLink.jsx'
 
 export function fullName(row) {
   const a = [row?.first_name, row?.last_name].filter(Boolean).join(' ').trim()
@@ -26,7 +27,7 @@ export function matchesUserSearch(row, query) {
 
 /**
  * @param {(key: string, opts?: object) => string} t
- * @param {string} [role] a customer's name opens their page
+ * @param {string} [role] a customer's or a driver's name opens their page
  */
 export function buildBaseColumns(t, role) {
   return [
@@ -43,6 +44,8 @@ export function buildBaseColumns(t, role) {
       render: (_, row) =>
         role === 'CUSTOMER' ? (
           <CustomerLink id={row?.id} name={fullName(row)} />
+        ) : role === 'DELIVERY' ? (
+          <DriverLink id={row?.id} name={fullName(row)} />
         ) : (
           <span className="text-slate-800">{fullName(row)}</span>
         ),

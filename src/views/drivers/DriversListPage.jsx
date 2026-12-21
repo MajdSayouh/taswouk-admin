@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Table, Tag, Alert, Spin } from 'antd'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
+import { DriverLink } from '../../components/drivers/DriverLink.jsx'
 import { DashboardTableToolbar } from '../../components/tables/DashboardTableToolbar.jsx'
 import { ColumnTextFilterDropdown } from '../../components/tables/ColumnTextFilterDropdown.jsx'
 import { TriStateYesNoColumnFilter } from '../../components/tables/TriStateYesNoColumnFilter.jsx'
@@ -82,7 +83,7 @@ export function DriversListPage() {
           confirm={confirm}
         />
       ),
-      render: (v) => <span className="font-medium text-slate-900">{v}</span>,
+      render: (v, row) => <DriverLink id={row.id} name={v} />,
     },
     {
       title: t('drivers.colPhone'),

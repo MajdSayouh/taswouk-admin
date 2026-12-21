@@ -40,7 +40,7 @@ import { isAdminRole } from '../store/authStore.js'
  * @typedef {Object} NavItemDef
  * @property {string} key — stable id for React keys
  * @property {string} to
- * @property {'exact' | 'prefix'} match
+ * @property {'exact' | 'prefix' | 'record'} match
  * @property {string} labelKey — i18n key under common namespace
  * @property {import('react').ComponentType<{ className?: string }>} Icon
  */
@@ -59,7 +59,7 @@ const ITEMS = /** @type {Record<string, NavItemDef>} */ ({
   /** Admin-only (the API is): «تغييرات طلبات المتاجر السورية» (owner, 2026-12-03). */
   orderChanges: { key: 'orderChanges', to: '/order-changes', match: 'exact', labelKey: 'nav.orderChanges', Icon: DiffOutlined },
   externalInvoices: { key: 'externalInvoices', to: '/external-invoices', match: 'exact', labelKey: 'nav.externalInvoices', Icon: FileDoneOutlined },
-  drivers: { key: 'drivers', to: '/drivers', match: 'exact', labelKey: 'nav.drivers', Icon: CarOutlined },
+  drivers: { key: 'drivers', to: '/drivers', match: 'record', labelKey: 'nav.drivers', Icon: CarOutlined },
   /** Admin-only (the API is). */
   liveDrivers: { key: 'liveDrivers', to: '/drivers/live', match: 'exact', labelKey: 'nav.liveDrivers', Icon: EnvironmentOutlined },
   /** Admin-only (the API is): «جداول تسليم الطلبات» for local orders. */
@@ -171,11 +171,15 @@ export function getDashboardNavItems(user, options = {}) {
 /**
  * @param {string} pathname
  * @param {string} to
- * @param {'exact' | 'prefix'} match
+ * @param {'exact' | 'prefix' | 'record'} match — `record`: the list and one record's page
+ *   (/drivers/12), not a page of its own beside it (/drivers/live)
  */
 export function isNavActive(pathname, to, match) {
   if (match === 'prefix') {
     return pathname === to || pathname.startsWith(`${to}/`)
+  }
+  if (match === 'record') {
+    return pathname === to || (pathname.startsWith(`${to}/`) && /^\d+$/.test(pathname.slice(to.length + 1)))
   }
   return pathname === to
 }

@@ -52,6 +52,7 @@ export function DashboardLayout() {
     if (p.startsWith('/orders')) return t('titles.orders')
     if (p.startsWith('/order-changes')) return t('titles.orderChanges')
     if (p.startsWith('/drivers/live')) return t('titles.liveDrivers')
+    if (p.match(/^\/drivers\/[^/]+$/)) return t('titles.driverDetails')
     if (p.startsWith('/drivers')) return t('titles.drivers')
     if (p.startsWith('/banners')) return t('titles.banners')
     if (p.startsWith('/points')) return t('titles.points')

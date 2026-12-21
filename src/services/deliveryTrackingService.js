@@ -3,6 +3,7 @@
  * Spec: docs/live-drivers-map.md
  */
 import { apiClient } from './apiClient.js'
+import { mapDriverProfile } from '../utils/driverProfile.js'
 
 /**
  * GET /api/delivery/drivers/live — every active driver, last position (null if never
@@ -16,6 +17,20 @@ export async function getLiveDrivers(options = {}) {
     signal: options.signal,
   })
   return Array.isArray(data) ? data : []
+}
+
+/**
+ * GET /api/delivery/drivers/{driver_id}/profile — a delivery worker's details and every order
+ * they delivered, newest first.
+ * @param {number | string} driverId
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+export async function getDriverProfile(driverId, options = {}) {
+  const { data } = await apiClient.get(
+    `/api/delivery/drivers/${encodeURIComponent(driverId)}/profile`,
+    { signal: options.signal },
+  )
+  return mapDriverProfile(data)
 }
 
 /**
