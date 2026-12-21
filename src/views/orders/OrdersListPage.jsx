@@ -13,6 +13,7 @@ import {
 import { queryClient } from '../../query/queryClient.js'
 import { queryKeys } from '../../query/queryKeys.js'
 import { OrderFulfillmentStepper } from '../../components/orders/OrderFulfillmentStepper.jsx'
+import { OrderAmountCell } from '../../components/orders/OrderAmountCell.jsx'
 import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { CancelReasonModal } from '../../components/orders/CancelReasonModal.jsx'
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
@@ -564,6 +565,7 @@ export function OrdersListPage() {
     />
   )
 
+  const amountLabel = t(isAdmin ? 'orders.colValue' : 'orders.colDueToYou')
   const columns = [
     {
       title: t('orders.colOrder'),
@@ -576,10 +578,10 @@ export function OrdersListPage() {
       render: (_, record) => renderCustomerCell(record),
     },
     {
-      title: t('orders.colTotal'),
+      title: amountLabel,
       dataIndex: 'total',
       key: 'total',
-      render: (value) => <span className="tabular-nums text-slate-900">{Number(value).toFixed(2)}</span>,
+      render: (_, record) => <OrderAmountCell order={record} isAdmin={isAdmin} />,
     },
     {
       title: t('orders.driver'),
@@ -843,9 +845,9 @@ export function OrdersListPage() {
                         <dd className="mt-1 truncate font-medium text-slate-800">{renderCustomerCell(record)}</dd>
                       </div>
                       <div className="min-w-0">
-                        <dt className="text-xs text-slate-500">{t('orders.colTotal')}</dt>
-                        <dd className="mt-1 font-semibold text-slate-900 tabular-nums">
-                          {Number(record.total).toFixed(2)}
+                        <dt className="text-xs text-slate-500">{amountLabel}</dt>
+                        <dd className="mt-1 font-semibold">
+                          <OrderAmountCell order={record} isAdmin={isAdmin} />
                         </dd>
                       </div>
                       {record.status === 'cancelled' || showsDeliveryTime(record) ? (

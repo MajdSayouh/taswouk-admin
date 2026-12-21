@@ -50,7 +50,7 @@ export function OrdersAdvancedFilters({ filters, statuses, showDriverFilter = fa
         />
       </label>
       <label className="block space-y-1">
-        <span className="text-xs font-medium text-slate-600">{t('orders.colTotal')}</span>
+        <span className="text-xs font-medium text-slate-600">{t('orders.filterAmount')}</span>
         <Input
           allowClear
           inputMode="decimal"

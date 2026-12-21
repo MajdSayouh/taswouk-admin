@@ -103,6 +103,26 @@ function merchantAdjustmentsOf(r) {
   return optionalNumber(r.invoice?.merchant_adjustments)
 }
 
+/**
+ * A store row's e-invoice, the part of it the merchant reads (backend `orders.invoice`). Null for a
+ * row without one: an outside-shop order, a legacy mall order.
+ * @param {any} invoice
+ */
+function normalizeInvoice(invoice) {
+  if (!invoice || typeof invoice !== 'object') return null
+  const storeTotal = optionalNumber(invoice.store_total)
+  if (storeTotal == null) return null
+  const merchantFee = optionalNumber(invoice.merchant_fee) ?? 0
+  const merchantAdjustments = optionalNumber(invoice.merchant_adjustments) ?? 0
+  return {
+    storeTotal,
+    storeGross: optionalNumber(invoice.store_gross) ?? storeTotal + merchantFee - merchantAdjustments,
+    merchantFee,
+    merchantFeePercent: optionalNumber(invoice.merchant_fee_percent),
+    merchantAdjustments,
+  }
+}
+
 export function normalizeOrderDetail(raw) {
   if (raw == null || typeof raw !== 'object') {
     return null
@@ -249,6 +269,7 @@ export function normalizeOrderDetail(raw) {
     // the invoice's `merchant_adjustments` (inside «المستحق للتاجر»).
     adjustmentAmount: optionalNumber(r.adjustment_amount),
     merchantAdjustmentAmount: merchantAdjustmentsOf(r),
+    invoice: normalizeInvoice(r.invoice),
     adjustments: normalizeAdjustments(r.adjustments),
     adjustmentsEditable: Boolean(r.adjustments_editable),
     // Admin only («رسم الاشتراك»): the basket at store prices, the fee deducted from merchants and
@@ -301,6 +322,7 @@ export function normalizeOrderDetail(raw) {
       deliveryFeeEditable: Boolean(part.delivery_fee_editable),
       adjustmentAmount: optionalNumber(part.adjustment_amount),
       merchantAdjustmentAmount: optionalNumber(part.invoice?.merchant_adjustments),
+      invoice: normalizeInvoice(part.invoice),
       adjustments: normalizeAdjustments(part.adjustments),
       adjustmentsEditable: Boolean(part.adjustments_editable),
       contractPercent: optionalNumber(part.contract_percent),

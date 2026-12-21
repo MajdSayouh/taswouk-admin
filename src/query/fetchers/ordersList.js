@@ -1,6 +1,7 @@
 import * as orderService from '../../services/orderService.js'
 import { createOrder } from '../../models/Order.js'
 import { normalizeCancellationReason } from '../../utils/cancellationReason.js'
+import { orderListMoney } from '../../utils/orderListAmounts.js'
 import { isExternalOrderRaw, summarizePrimaryProductName } from '../../utils/externalOrder.js'
 import { orderDriverFromApi } from './orderDriverFields.js'
 import { aggregateOrderLines } from './orderLineStats.js'
@@ -79,6 +80,7 @@ export function normalizeOrderListItem(raw) {
     shippedEditable: Boolean(r.shipped_editable),
     cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     progressiveDiscountApplied: Number(r.progressive_discount_applied ?? 0),
+    ...orderListMoney(r),
     // A cart split across sellers is one row here and several orders behind it.
     // `id` above names only the row the cart is numbered after, so anything that
     // writes has to go through `cartGroup` — or through a part's own `orderId`.
