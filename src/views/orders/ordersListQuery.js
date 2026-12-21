@@ -2,6 +2,7 @@
 // size, and which rows just arrived. The list is loaded whole, so all of this runs in the browser.
 import { matchesStatusMultiFilter, rowMatchesSearch } from '../../utils/tableFilters.js'
 import { cancellationReasons } from '../../utils/cancellationReason.js'
+import { orderListAmounts } from '../../utils/orderListAmounts.js'
 import { EXTERNAL_STAGES, SHIPPED_STAGE, orderStage } from '../../utils/orderFulfillment.js'
 
 /** What the status tag and the status filter know: the API's statuses, and «تم الشحن». */
@@ -128,6 +129,8 @@ export function filterOrders(orders, filters, { driverIdOf = () => null } = {}) 
   const order = filters.order.toLowerCase()
   const customer = filters.customer.toLowerCase()
   return orders.filter((o) => {
+    // Either amount the row shows: the order's value, or the cash due on it.
+    const amounts = [orderListAmounts(o).value, o.total ?? '']
     if (filters.driver === 'none' && driverIdOf(o)) return false
     if (!matchesStatusMultiFilter(filters.statuses, orderStage(o))) return false
     if (
@@ -138,7 +141,7 @@ export function filterOrders(orders, filters, { driverIdOf = () => null } = {}) 
         o.customerPhone,
         o.id,
         o.status,
-        o.total,
+        ...amounts,
         o.orderType,
         o.storeName,
         o.mallName,
@@ -151,7 +154,7 @@ export function filterOrders(orders, filters, { driverIdOf = () => null } = {}) 
     }
     if (order && !String(o.number ?? '').toLowerCase().includes(order)) return false
     if (customer && !String(o.customerName ?? '').toLowerCase().includes(customer)) return false
-    if (filters.total && !String(o.total ?? '').includes(filters.total)) return false
+    if (filters.total && !amounts.some((amount) => String(amount).includes(filters.total))) return false
     return true
   })
 }

@@ -4,69 +4,10 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Alert, Button, Tag, Tooltip } from 'antd'
-import { EditOutlined, InfoCircleOutlined, WalletOutlined } from '@ant-design/icons'
+import { EditOutlined, WalletOutlined } from '@ant-design/icons'
 import { signedMoney } from '../../utils/orderAdjustments.js'
-
-/** «−250.00 SYP»: a line added to or taken off the sum shows its sign, 0 shows none. */
-function moneyText(amount, signed = false) {
-  if (amount !== 0 && (signed || amount < 0)) return `${signedMoney(amount)} SYP`
-  return `${amount.toFixed(2)} SYP`
-}
-
-function Block({ title, children }) {
-  return (
-    <section className="overflow-hidden rounded-lg border border-slate-200">
-      <h4 className="!m-0 border-b border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">
-        {title}
-      </h4>
-      <dl className="!m-0 divide-y divide-slate-100">{children}</dl>
-    </section>
-  )
-}
-
-/**
- * One line of a block. `total` is the block's own result («المطلوب نقداً من الزبون»), `subtotal`
- * a sum on the way to it; `amountNode` replaces the plain amount, and `children` go under the label.
- */
-function Line({ label, hint, amount, signed, kind, tone = 'text-slate-900', amountNode, children }) {
-  const { t } = useTranslation('pages')
-  const strong = kind != null
-  return (
-    <div
-      className={`flex items-start justify-between gap-3 px-3 py-2 ${kind === 'total' ? 'bg-slate-50' : ''}`}
-    >
-      <dt className={`min-w-0 text-sm ${strong ? '!font-semibold text-slate-900' : '!font-normal text-slate-600'}`}>
-        <span className="inline-flex items-center gap-1">
-          {label}
-          {hint ? (
-            // On a tablet there is no hover: a tap opens it too.
-            <Tooltip title={hint} trigger={['hover', 'focus', 'click']}>
-              <button
-                type="button"
-                aria-label={t('orders.statement.helpAria', { label })}
-                className="inline-flex cursor-help items-center border-0 bg-transparent p-1 !text-slate-400 hover:!text-slate-600"
-              >
-                <InfoCircleOutlined aria-hidden />
-              </button>
-            </Tooltip>
-          ) : null}
-        </span>
-        {children ? <div className="mt-1 flex flex-wrap items-center gap-1.5 font-normal">{children}</div> : null}
-      </dt>
-      <dd
-        className={`!m-0 shrink-0 whitespace-nowrap ${kind === 'total' ? 'text-base' : 'text-sm'} ${
-          strong ? 'font-semibold' : 'font-medium'
-        } ${tone}`}
-      >
-        {amountNode ?? (
-          <span className="tabular-nums" dir="ltr">
-            {moneyText(amount, signed)}
-          </span>
-        )}
-      </dd>
-    </div>
-  )
-}
+import { moneyText } from '../../utils/moneyText.js'
+import { CurrencyNote, MoneyBlock, MoneyLine } from './MoneyLines.jsx'
 
 /**
  * @param {{
@@ -104,20 +45,22 @@ export function OrderMoneyStatement({
         />
       ) : null}
 
-      <Block title={t('orders.statement.customerTitle')}>
-        <Line label={t('orders.statement.products')} amount={customer.products} />
+      <CurrencyNote />
+
+      <MoneyBlock title={t('orders.statement.customerTitle')}>
+        <MoneyLine label={t('orders.statement.products')} amount={customer.products} />
         {customer.discount !== 0 || detail.couponCode ? (
-          <Line label={t('orders.detail.discount')} amount={customer.discount} signed>
+          <MoneyLine label={t('orders.detail.discount')} amount={customer.discount} signed>
             {detail.couponCode ? (
               <Tag color="blue" className="!m-0">
                 {t('orders.detail.coupon')}: {detail.couponCode}
                 {detail.discountPercent > 0 ? ` (${detail.discountPercent}%)` : ''}
               </Tag>
             ) : null}
-          </Line>
+          </MoneyLine>
         ) : null}
         {customer.progressiveDiscount !== 0 || detail.progressiveCouponCode ? (
-          <Line label={t('orders.detail.progressiveDiscount')} amount={customer.progressiveDiscount} signed>
+          <MoneyLine label={t('orders.detail.progressiveDiscount')} amount={customer.progressiveDiscount} signed>
             {detail.progressiveCouponCode ? (
               <Tag color="purple" className="!m-0">
                 {detail.progressiveCouponCode}
@@ -126,10 +69,10 @@ export function OrderMoneyStatement({
                   : ''}
               </Tag>
             ) : null}
-          </Line>
+          </MoneyLine>
         ) : null}
         {customer.adjustment !== 0 ? (
-          <Line
+          <MoneyLine
             label={t('orders.adjustments.label')}
             hint={t('orders.adjustments.rowHint')}
             amount={customer.adjustment}
@@ -137,7 +80,7 @@ export function OrderMoneyStatement({
           />
         ) : null}
         {feeParts.length > 0 || customer.deliveryFee !== 0 ? (
-          <Line
+          <MoneyLine
             label={t('orders.deliveryFee.label')}
             hint={t('orders.deliveryFee.rowHint')}
             amount={customer.deliveryFee}
@@ -173,9 +116,9 @@ export function OrderMoneyStatement({
                     </Button>
                   )
                 : null}
-          </Line>
+          </MoneyLine>
         ) : null}
-        <Line
+        <MoneyLine
           label={t('orders.statement.orderValue')}
           hint={t('orders.statement.orderValueHint')}
           amount={customer.orderValue}
@@ -184,7 +127,7 @@ export function OrderMoneyStatement({
         {customer.wallet !== 0 ? (
           // «رصيد التطبيق» (owner, 2026-12-15): the customer's Taswouk balance, not cash — linked to
           // where that balance came from.
-          <Line
+          <MoneyLine
             label={t('orders.statement.wallet')}
             hint={t('orders.statement.walletHint')}
             amount={customer.wallet}
@@ -207,7 +150,7 @@ export function OrderMoneyStatement({
           />
         ) : null}
         {customer.deposit !== 0 ? (
-          <Line
+          <MoneyLine
             label={t('orders.statement.deposit')}
             hint={t('orders.statement.depositHint')}
             amount={customer.deposit}
@@ -215,7 +158,7 @@ export function OrderMoneyStatement({
           />
         ) : null}
         {customer.difference !== 0 ? (
-          <Line
+          <MoneyLine
             label={t('orders.statement.difference')}
             hint={t('orders.statement.differenceHint')}
             amount={customer.difference}
@@ -224,9 +167,9 @@ export function OrderMoneyStatement({
         ) : null}
         {detail.isExternal ? (
           // Priced later by purchase batch: its total is not yet cash on delivery.
-          <Line label={t('orders.detail.total')} amount={customer.due} kind="total" />
+          <MoneyLine label={t('orders.detail.total')} amount={customer.due} kind="total" />
         ) : (
-          <Line
+          <MoneyLine
             label={t('orders.statement.customerDue')}
             hint={t('orders.statement.customerDueHint')}
             amount={customer.due}
@@ -234,16 +177,16 @@ export function OrderMoneyStatement({
             tone="text-emerald-700"
           />
         )}
-      </Block>
+      </MoneyBlock>
 
       {merchant && contract ? (
-        <Block title={t('orders.statement.merchantTitle')}>
-          <Line
+        <MoneyBlock title={t('orders.statement.merchantTitle')}>
+          <MoneyLine
             label={t('orders.statement.merchantProducts')}
             hint={t('orders.statement.merchantProductsHint')}
             amount={merchant.products}
           />
-          <Line
+          <MoneyLine
             label={t('orders.statement.fee')}
             hint={t(merchant.fee !== 0 ? 'orders.statement.feeHintMerchant' : 'orders.statement.feeHintCustomer')}
             amount={merchant.fee}
@@ -260,16 +203,16 @@ export function OrderMoneyStatement({
                 {manyStores && store.merchantFee > 0 ? ` · ${store.merchantFee.toFixed(2)} SYP` : ''}
               </Tag>
             ))}
-          </Line>
+          </MoneyLine>
           {merchant.adjustment !== 0 ? (
-            <Line
+            <MoneyLine
               label={t('orders.statement.merchantAdjustment')}
               hint={t('orders.statement.merchantAdjustmentHint')}
               amount={merchant.adjustment}
               signed
             />
           ) : null}
-          <Line
+          <MoneyLine
             label={t('orders.statement.merchantDue')}
             hint={t('orders.statement.merchantDueHint')}
             amount={merchant.due}
@@ -283,15 +226,15 @@ export function OrderMoneyStatement({
                   </Tag>
                 ))
               : null}
-          </Line>
-        </Block>
+          </MoneyLine>
+        </MoneyBlock>
       ) : null}
 
       {taswouk ? (
-        <Block title={t('orders.statement.taswoukTitle')}>
-          <Line label={t('orders.statement.collected')} amount={taswouk.collected} />
-          <Line label={t('orders.statement.paid')} amount={taswouk.paid} signed />
-          <Line
+        <MoneyBlock title={t('orders.statement.taswoukTitle')}>
+          <MoneyLine label={t('orders.statement.collected')} amount={taswouk.collected} />
+          <MoneyLine label={t('orders.statement.paid')} amount={taswouk.paid} signed />
+          <MoneyLine
             label={t('orders.statement.left')}
             hint={t('orders.statement.leftHint')}
             amount={taswouk.left}
@@ -307,8 +250,8 @@ export function OrderMoneyStatement({
                 </span>
               </Tag>
             ))}
-          </Line>
-        </Block>
+          </MoneyLine>
+        </MoneyBlock>
       ) : null}
     </div>
   )

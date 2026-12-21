@@ -26,6 +26,7 @@ import { normalizeOrderDetail, extractDriverLocation, coordsFromLatLng } from '.
 import { cancellationReasons } from '../../utils/cancellationReason.js'
 import { contractBreakdown } from '../../utils/orderContract.js'
 import { orderStatement } from '../../utils/orderStatement.js'
+import { merchantStatement } from '../../utils/merchantStatement.js'
 import { buildOrderItemProductUrl } from '../../utils/publicSiteLinks.js'
 import { normalizeSupplierSources } from '../../utils/supplierSources.js'
 import { ProductTableThumbnail } from '../products/ProductTableThumbnail.jsx'
@@ -42,6 +43,7 @@ import { AddAdjustmentModal } from './AddAdjustmentModal.jsx'
 import { OrderAdjustmentsPanel } from './OrderAdjustmentsPanel.jsx'
 import { OrderDepositsPanel } from './OrderDepositsPanel.jsx'
 import { OrderMoneyStatement } from './OrderMoneyStatement.jsx'
+import { MerchantMoneyStatement } from './MerchantMoneyStatement.jsx'
 import { CustomerLink } from '../customers/CustomerLink.jsx'
 import { ExternalOrderTag } from './ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from './ExternalOrderProductCell.jsx'
@@ -213,6 +215,8 @@ export function OrderDetailDrawer({
   const showContract = contract != null
   // The payment tab's three sums: the customer's, the merchant's and Taswouk's cash.
   const statement = useMemo(() => orderStatement(detail, contract), [detail, contract])
+  // The same tab for a merchant: how what they are owed was reached. Null without an e-invoice.
+  const ownStatement = useMemo(() => (isAdmin ? null : merchantStatement(detail)), [isAdmin, detail])
   // Why the customer cancelled — also the backend's to send to the admin only.
   const cancelReasons = useMemo(() => cancellationReasons(detail), [detail])
   // «ملاحظات العميل»: what the customer wrote or chose at checkout.
@@ -1034,8 +1038,10 @@ export function OrderDetailDrawer({
                       }}
                       onEditDeliveryFee={openDeliveryFee}
                     />
+                  ) : ownStatement ? (
+                    <MerchantMoneyStatement statement={ownStatement} />
                   ) : (
-                    // A merchant's figures are their own: the total is what they are owed.
+                    // No e-invoice (an outside-shop or a legacy mall order): the amounts as sent.
                     <Descriptions bordered size="small" column={1} styles={{ label: descriptionLabelStyle }}>
                       <Descriptions.Item label={t('orders.detail.subtotal')}>
                         {detail.subtotal.toFixed(2)} SYP
