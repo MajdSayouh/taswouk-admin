@@ -74,11 +74,6 @@ export function deliveryFeeParts(detail, { isAdmin }) {
     .map(({ storeType: _storeType, fee, ...part }) => ({ ...part, fee: /** @type {number} */ (fee) }))
 }
 
-/** The parts' fees together, in whole cents. */
-export function deliveryFeeSum(parts) {
-  return (Array.isArray(parts) ? parts : []).reduce((sum, part) => sum + cents(part.fee ?? 0), 0) / 100
-}
-
 /**
  * Why a typed fee cannot be sent: `required`, `negative`, `precision` (more than 2 decimals),
  * or null. 0 is a fee: it takes a written one back off.

@@ -25,6 +25,7 @@ import { useAuthStore, isAdminRole } from '../../store/authStore.js'
 import { normalizeOrderDetail, extractDriverLocation, coordsFromLatLng } from '../../utils/orderDetail.js'
 import { cancellationReasons } from '../../utils/cancellationReason.js'
 import { contractBreakdown } from '../../utils/orderContract.js'
+import { orderStatement } from '../../utils/orderStatement.js'
 import { buildOrderItemProductUrl } from '../../utils/publicSiteLinks.js'
 import { normalizeSupplierSources } from '../../utils/supplierSources.js'
 import { ProductTableThumbnail } from '../products/ProductTableThumbnail.jsx'
@@ -40,6 +41,7 @@ import { DeliveryFeeModal } from './DeliveryFeeModal.jsx'
 import { AddAdjustmentModal } from './AddAdjustmentModal.jsx'
 import { OrderAdjustmentsPanel } from './OrderAdjustmentsPanel.jsx'
 import { OrderDepositsPanel } from './OrderDepositsPanel.jsx'
+import { OrderMoneyStatement } from './OrderMoneyStatement.jsx'
 import { CustomerLink } from '../customers/CustomerLink.jsx'
 import { ExternalOrderTag } from './ExternalOrderTag.jsx'
 import { ExternalOrderProductCell } from './ExternalOrderProductCell.jsx'
@@ -49,8 +51,8 @@ import { localNoteParts } from '../../utils/orderChangeNotes.js'
 import { rowsEmptiedByRemoval } from '../../utils/adminCancelReason.js'
 import { addableParts } from '../../utils/orderAddItems.js'
 import { depositParts } from '../../utils/orderDeposits.js'
-import { deliveryFeeParts, deliveryFeeSum } from '../../utils/orderDeliveryFee.js'
-import { adjustmentParts, adjustmentSum, signedMoney } from '../../utils/orderAdjustments.js'
+import { deliveryFeeParts } from '../../utils/orderDeliveryFee.js'
+import { adjustmentParts } from '../../utils/orderAdjustments.js'
 import { customerNotes, DELIVERY_INSTRUCTIONS } from '../../utils/customerNotes.js'
 import { customerWalletPath } from '../../utils/customerWallet.js'
 
@@ -209,6 +211,8 @@ export function OrderDetailDrawer({
   // «رسم الاشتراك»: the backend sends it to the admin only; null hides every fee column/row.
   const contract = useMemo(() => contractBreakdown(detail), [detail])
   const showContract = contract != null
+  // The payment tab's three sums: the customer's, the merchant's and Taswouk's cash.
+  const statement = useMemo(() => orderStatement(detail, contract), [detail, contract])
   // Why the customer cancelled — also the backend's to send to the admin only.
   const cancelReasons = useMemo(() => cancellationReasons(detail), [detail])
   // «ملاحظات العميل»: what the customer wrote or chose at checkout.
@@ -383,7 +387,6 @@ export function OrderDetailDrawer({
   // Read again after every refresh, so the preview starts from what is due now.
   const adjustTargetPart =
     adjustTarget != null ? adjustParts.find((part) => part.orderId === adjustTarget.orderId) : null
-  const adjustTotal = adjustmentSum(adjustParts)
 
   const refreshOrders = () => queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
 
@@ -1018,222 +1021,68 @@ export function OrderDetailDrawer({
               label: t('orders.detail.tabs.payment'),
               children: (
                 <div className="flex flex-col gap-5">
-                  <Descriptions bordered size="small" column={1} styles={{ label: descriptionLabelStyle }}>
-                    <Descriptions.Item label={t('orders.detail.subtotal')}>
-                      {detail.subtotal.toFixed(2)} SYP
-                    </Descriptions.Item>
-                    <Descriptions.Item label={t('orders.detail.discount')}>
-                      {detail.discountAmount > 0 || detail.couponCode ? (
-                        <>
-                          {detail.discountAmount.toFixed(2)} SYP
-                          {detail.discountPercent > 0 ? ` (${detail.discountPercent}%)` : ''}
-                          {detail.couponCode ? (
-                            <Tag color="blue" className="ms-1.5">
-                              {t('orders.detail.coupon')}: {detail.couponCode}
-                            </Tag>
-                          ) : null}
-                        </>
-                      ) : (
-                        t('orders.detail.noDiscount')
-                      )}
-                    </Descriptions.Item>
-                    {detail.progressiveCouponCode ? (
-                      <Descriptions.Item label={t('orders.detail.progressiveCoupon')} span="filled">
-                        <span className="inline-flex flex-wrap items-center gap-2">
-                          <Tag color="purple">{detail.progressiveCouponCode}</Tag>
-                          {detail.progressiveTierApplied != null ? (
-                            <span className="text-slate-700">
-                              {t('orders.detail.progressiveTier')}: {detail.progressiveTierApplied}
-                            </span>
-                          ) : null}
-                          <span className="text-slate-700">
-                            {t('orders.detail.progressiveDiscount')}:{' '}
-                            <span className="font-medium">
-                              {detail.progressiveDiscountApplied.toFixed(2)} SYP
-                            </span>
-                          </span>
-                        </span>
+                  {isAdmin ? (
+                    <OrderMoneyStatement
+                      detail={detail}
+                      statement={statement}
+                      contract={contract}
+                      feeParts={feeParts}
+                      walletPath={isMockPreview ? null : customerWalletPath(detail.customerId)}
+                      onWalletOpen={(e) => {
+                        // A new tab leaves the drawer open here.
+                        if (!e.ctrlKey && !e.metaKey && !e.shiftKey) onClose?.()
+                      }}
+                      onEditDeliveryFee={openDeliveryFee}
+                    />
+                  ) : (
+                    // A merchant's figures are their own: the total is what they are owed.
+                    <Descriptions bordered size="small" column={1} styles={{ label: descriptionLabelStyle }}>
+                      <Descriptions.Item label={t('orders.detail.subtotal')}>
+                        {detail.subtotal.toFixed(2)} SYP
                       </Descriptions.Item>
-                    ) : null}
-                    {detail.walletAmountApplied > 0 ? (
-                      // «رصيد التطبيق» (owner, 2026-12-15): the customer's Taswouk balance, not cash —
-                      // linked, for the admin, to where that balance came from.
-                      <Descriptions.Item label={t('orders.detail.walletAmount')} span="filled">
-                        {isAdmin && !isMockPreview && customerWalletPath(detail.customerId) ? (
-                          <Link
-                            to={customerWalletPath(detail.customerId)}
-                            title={t('customer.walletOpen')}
-                            className="inline-flex items-center gap-1 font-semibold text-[#FF7D29] hover:underline"
-                            onClick={(e) => {
-                              // A new tab leaves the drawer open here.
-                              if (!e.ctrlKey && !e.metaKey && !e.shiftKey) onClose?.()
-                            }}
-                          >
-                            <WalletOutlined />
-                            <span className="tabular-nums" dir="ltr">
-                              {detail.walletAmountApplied.toFixed(2)} SYP
-                            </span>
-                          </Link>
+                      <Descriptions.Item label={t('orders.detail.discount')}>
+                        {detail.discountAmount > 0 || detail.couponCode ? (
+                          <>
+                            {detail.discountAmount.toFixed(2)} SYP
+                            {detail.discountPercent > 0 ? ` (${detail.discountPercent}%)` : ''}
+                            {detail.couponCode ? (
+                              <Tag color="blue" className="ms-1.5">
+                                {t('orders.detail.coupon')}: {detail.couponCode}
+                              </Tag>
+                            ) : null}
+                          </>
                         ) : (
-                          <span className="font-semibold tabular-nums" dir="ltr">
-                            {detail.walletAmountApplied.toFixed(2)} SYP
-                          </span>
+                          t('orders.detail.noDiscount')
                         )}
-                        <span className="block text-xs text-slate-500">{t('orders.detail.walletAmountHint')}</span>
                       </Descriptions.Item>
-                    ) : null}
-                    {feeParts.length > 0 ? (
-                      <Descriptions.Item label={t('orders.deliveryFee.label')} span="filled">
-                        <span className="flex flex-wrap items-center gap-2">
-                          {feeParts.length > 1 ? (
-                            feeParts.map((part) => (
-                              <Tag key={part.orderId} className="!m-0 inline-flex items-center gap-1">
-                                {part.storeName || t('shared.emDash')}: {part.fee.toFixed(2)} SYP
-                                {part.canEdit ? (
-                                  <Tooltip title={t('orders.deliveryFee.editTo', { store: part.storeName || t('shared.emDash') })}>
-                                    <Button
-                                      type="text"
-                                      size="small"
-                                      icon={<EditOutlined />}
-                                      aria-label={t('orders.deliveryFee.editTo', { store: part.storeName || t('shared.emDash') })}
-                                      onClick={() => openDeliveryFee(part)}
-                                    />
-                                  </Tooltip>
-                                ) : null}
-                              </Tag>
-                            ))
-                          ) : (
-                            <>
-                              <span className="font-semibold">{feeParts[0].fee.toFixed(2)} SYP</span>
-                              {feeParts[0].canEdit ? (
-                                <Button
-                                  type="link"
-                                  size="small"
-                                  icon={<EditOutlined />}
-                                  className="!px-0"
-                                  onClick={() => openDeliveryFee(feeParts[0])}
-                                >
-                                  {t('orders.deliveryFee.edit')}
-                                </Button>
-                              ) : null}
-                            </>
-                          )}
-                          {feeParts.length > 1 ? (
-                            <span className="text-slate-700">
-                              {t('orders.deliveryFee.sum', { amount: deliveryFeeSum(feeParts).toFixed(2) })}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="block text-xs text-slate-500">{t('orders.deliveryFee.rowHint')}</span>
-                      </Descriptions.Item>
-                    ) : null}
-                    {adjustParts.length > 0 ? (
-                      <Descriptions.Item label={t('orders.adjustments.label')} span="filled">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`font-semibold tabular-nums ${adjustTotal < 0 ? 'text-red-700' : 'text-slate-900'}`}
-                            dir="ltr"
-                          >
-                            {signedMoney(adjustTotal)} SYP
-                          </span>
-                          {adjustParts
-                            .filter((part) => part.canEdit)
-                            .map((part) => (
-                              <Button
-                                key={part.orderId}
-                                type="link"
-                                size="small"
-                                icon={<PlusOutlined />}
-                                className="!px-0"
-                                disabled={removing}
-                                onClick={() => openAddAdjustment(part)}
-                              >
-                                {adjustParts.length > 1
-                                  ? t('orders.adjustments.actionTo', { store: part.storeName || t('shared.emDash') })
-                                  : t('orders.adjustments.action')}
-                              </Button>
-                            ))}
-                        </span>
-                        <span className="block text-xs text-slate-500">{t('orders.adjustments.rowHint')}</span>
-                      </Descriptions.Item>
-                    ) : null}
-                    <Descriptions.Item label={t('orders.detail.total')} span="filled">
-                      <span className="font-semibold text-slate-900">{detail.total.toFixed(2)} SYP</span>
-                    </Descriptions.Item>
-                    {showContract ? (
-                      <>
-                        <Descriptions.Item label={t('orders.detail.contractPercent')} span="filled">
-                          <span className="flex flex-wrap items-center gap-2">
-                            {contract.stores.map((store) => (
-                              <Tag
-                                key={store.key}
-                                color={store.feeMode === 'merchant' ? 'blue' : 'gold'}
-                                className="!m-0"
-                              >
-                                {contract.stores.length > 1 ? `${store.name || t('shared.emDash')}: ` : ''}
-                                {store.percent}% · {t(`stores.feeMode.${store.feeMode}Short`)}
-                              </Tag>
-                            ))}
-                          </span>
-                        </Descriptions.Item>
-                        {contract.merchantFee > 0 ? (
-                          <Descriptions.Item label={t('orders.detail.merchantFee')} span="filled">
-                            {contract.stores.length > 1 ? (
-                              <span className="flex flex-wrap items-center gap-2">
-                                {contract.stores
-                                  .filter((store) => store.merchantFee > 0)
-                                  .map((store) => (
-                                    <Tag key={store.key} className="!m-0">
-                                      {store.name || t('shared.emDash')}: {store.merchantFee.toFixed(2)} SYP
-                                    </Tag>
-                                  ))}
+                      {detail.progressiveCouponCode ? (
+                        <Descriptions.Item label={t('orders.detail.progressiveCoupon')} span="filled">
+                          <span className="inline-flex flex-wrap items-center gap-2">
+                            <Tag color="purple">{detail.progressiveCouponCode}</Tag>
+                            {detail.progressiveTierApplied != null ? (
+                              <span className="text-slate-700">
+                                {t('orders.detail.progressiveTier')}: {detail.progressiveTierApplied}
                               </span>
-                            ) : (
-                              <span className="font-semibold">{contract.merchantFee.toFixed(2)} SYP</span>
-                            )}
-                            <span className="block text-xs text-slate-500">
-                              {t('orders.detail.merchantFeeHint')}
+                            ) : null}
+                            <span className="text-slate-700">
+                              {t('orders.detail.progressiveDiscount')}:{' '}
+                              <span className="font-medium">
+                                {detail.progressiveDiscountApplied.toFixed(2)} SYP
+                              </span>
                             </span>
-                          </Descriptions.Item>
-                        ) : null}
-                        <Descriptions.Item label={t('orders.detail.invoicePayStore')} span="filled">
-                          {contract.stores.length > 1 ? (
-                            <span className="flex flex-wrap items-center gap-2">
-                              {contract.stores.map((store) => (
-                                <Tag key={store.key} color="blue" className="!m-0">
-                                  {store.name || t('shared.emDash')}:{' '}
-                                  {(store.storeTotal ?? 0).toFixed(2)} SYP
-                                </Tag>
-                              ))}
-                            </span>
-                          ) : (
-                            <span className="font-semibold text-blue-700">
-                              {contract.storeDue.toFixed(2)} SYP
-                            </span>
-                          )}
-                          <span className="block text-xs text-slate-500">
-                            {t('orders.detail.invoicePayStoreHint')}
                           </span>
                         </Descriptions.Item>
-                        <Descriptions.Item label={t('orders.detail.invoiceCustomerDue')}>
-                          <span className="font-semibold text-emerald-700">
-                            {detail.total.toFixed(2)} SYP
-                          </span>
-                          <span className="block text-xs text-slate-500">
-                            {t('orders.detail.invoiceCustomerDueHint')}
-                          </span>
+                      ) : null}
+                      {detail.walletAmountApplied > 0 ? (
+                        <Descriptions.Item label={t('orders.statement.wallet')}>
+                          {detail.walletAmountApplied.toFixed(2)} SYP
                         </Descriptions.Item>
-                        <Descriptions.Item label={t('orders.detail.contractAmount')}>
-                          <span className="font-semibold text-amber-700">
-                            {contract.amount.toFixed(2)} SYP
-                          </span>
-                          <span className="block text-xs text-slate-500">
-                            {t('orders.detail.contractAmountHint')}
-                          </span>
-                        </Descriptions.Item>
-                      </>
-                    ) : null}
-                  </Descriptions>
+                      ) : null}
+                      <Descriptions.Item label={t('orders.detail.total')} span="filled">
+                        <span className="font-semibold text-slate-900">{detail.total.toFixed(2)} SYP</span>
+                      </Descriptions.Item>
+                    </Descriptions>
+                  )}
 
                   {detail.isExternal && isAdmin && !isMockPreview ? (
                     <div>
