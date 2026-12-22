@@ -19,6 +19,7 @@ import { QuickActions } from '../../components/dashboard/QuickActions.jsx'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { getFulfillmentProgressPercent } from '../../utils/orderFulfillment.js'
+import { orderListAmounts } from '../../utils/orderListAmounts.js'
 import { ordersAwaitingDriver } from '../orders/ordersListQuery.js'
 import { effectiveDriverId } from '../orders/driverOptions.js'
 import { attentionCards, mostOrderedProducts, quickActions, sellerItemFilter } from './dashboardHome.js'
@@ -258,6 +259,7 @@ export function DashboardPage() {
               {!ordersLoading
                 ? recentOrders.map((order) => {
                     const pct = getFulfillmentProgressPercent(order.status)
+                    const { value, cash } = orderListAmounts(order)
                     return (
                       <div
                         key={order.id}
@@ -282,8 +284,13 @@ export function DashboardPage() {
                         </div>
                         <div className="text-end shrink-0">
                           <p className="text-sm font-semibold tabular-nums text-slate-900">
-                            {formatMoney(order.total)}
+                            {formatMoney(value)}
                           </p>
+                          {isAdmin && cash != null ? (
+                            <p className="text-xs tabular-nums text-slate-500">
+                              {t('orders.cashPart')} {formatMoney(cash)}
+                            </p>
+                          ) : null}
                           <div className="mt-1 flex items-center gap-2 justify-end">
                             <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">
                               <div

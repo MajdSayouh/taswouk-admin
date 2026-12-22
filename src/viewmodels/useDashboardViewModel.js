@@ -12,6 +12,7 @@ import { fetchProductsList } from '../query/fetchers/productList.js'
 import { queryKeys } from '../query/queryKeys.js'
 import { useAuthStore, isAdminRole } from '../store/authStore.js'
 import { FULFILLMENT_PIPELINE } from '../utils/orderFulfillment.js'
+import { orderListAmounts } from '../utils/orderListAmounts.js'
 
 const NO_LINE_STATS = []
 
@@ -133,7 +134,8 @@ function aggregateOrders(rows) {
       statusCounts.other += 1
     }
 
-    const amt = Number(o.total ?? 0)
+    // The order's value, as the orders list shows it; `total` is only its part in cash.
+    const amt = orderListAmounts(o).value
     const created = Date.parse(o.createdAt)
     const isToday = !Number.isNaN(created) && created >= todayStart
 

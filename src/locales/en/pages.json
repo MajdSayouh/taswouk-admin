@@ -950,7 +950,6 @@
     },
     "colProduct": "Product",
     "colImage": "Image",
-    "colTotal": "Total (SYP)",
     "colValue": "Order value (SYP)",
     "colDueToYou": "Owed to you (SYP)",
     "cashPart": "of which cash",

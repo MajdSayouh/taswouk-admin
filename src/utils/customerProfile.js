@@ -80,7 +80,11 @@ export function mapCustomerProfile(raw) {
       number: o.number ?? `#${o.id}`,
       status: String(o.status ?? ''),
       bucket: orderBucket(String(o.status ?? '')),
+      // The order's value, however it was paid. The orders list's `total` is only the cash.
       total: Number(o.total ?? 0),
+      // What the driver collects, when it is another figure (as orderListAmounts' `cash`). The
+      // server sends null for a cancelled order and for one priced by its purchase batch.
+      cash: o.cash_due == null || Number(o.cash_due) === Number(o.total) ? null : Number(o.cash_due),
       stores: Array.isArray(o.stores) ? o.stores : [],
       isExternal: Boolean(o.is_external),
       createdAt: o.created_at ?? null,
