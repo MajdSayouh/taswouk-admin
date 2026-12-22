@@ -976,6 +976,14 @@
     "assignError": "Could not assign the order.",
     "assignStatusChanged": "This order's status has changed to \"{{status}}\" since the list last loaded, so it can no longer be assigned. The row has been refreshed.",
     "assignDemoLocal": "Demo order: saved on this device only (not sent to the server).",
+    "sendToAll": {
+      "option": "Send to all drivers",
+      "sent": "Sent to the drivers on shift ({{count}}). The first to accept gets the order.",
+      "nobodyOnShift": "Sent, but no driver is on shift now. Drivers who start a shift within 30 minutes will see it.",
+      "error": "Could not send the order to the drivers.",
+      "waiting": "Sent to all drivers, waiting for the first to accept · {{minutes}} min left",
+      "onOffer": "Offered to the drivers since it was accepted · {{minutes}} min left"
+    },
     "acceptOrder": "Accept order",
     "acceptSuccess": "Order accepted.",
     "acceptError": "Could not accept the order.",

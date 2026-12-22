@@ -109,6 +109,28 @@ export async function assignMallDeliveryOrder(orderId, deliveryUserId) {
 }
 
 /**
+ * POST /api/delivery/offers/send-to-all — «إرسال لجميع السائقين» (admin, owner 2026-12-22): instead of
+ * naming a driver, the order's cart is offered to every driver on shift for 30 minutes, and the first
+ * to take it carries it. Store orders only.
+ * @param {number} orderId
+ * @returns {Promise<{ offer_id: number, order_ids: number[], recipients: number, seconds_left: number }>}
+ */
+export async function sendOrderToAllDrivers(orderId) {
+  const { data } = await apiClient.post('/api/delivery/offers/send-to-all', { order_id: orderId })
+  return data
+}
+
+/**
+ * GET /api/delivery/offers/open — what is on offer to the drivers now and nobody took yet (admin):
+ * the orders sent to all, and those offered on acceptance.
+ * @returns {Promise<unknown[]>}
+ */
+export async function getOpenDeliveryOffers() {
+  const { data } = await apiClient.get('/api/delivery/offers/open')
+  return Array.isArray(data) ? data : []
+}
+
+/**
  * Routes to the correct assign endpoint for the order's type — store and mall orders are
  * disambiguated by endpoint on this backend, not by a shared request field.
  * @param {number} orderId

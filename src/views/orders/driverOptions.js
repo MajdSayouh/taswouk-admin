@@ -53,6 +53,41 @@ export function buildDriverSelectOptions(apiDrivers, assignments, t, config = {}
   return [...map.values()].sort((a, b) => a.label.localeCompare(b.label))
 }
 
+/** The driver list's first choice (owner, 2026-12-22): every driver on shift instead of one. */
+export const SEND_TO_ALL = 'all'
+
+/**
+ * One order's driver options: «إرسال لجميع السائقين» first, then the drivers. Not for a mall order:
+ * the backend offers store carts only, and a mall order is assigned by name.
+ * @param {{ orderType?: unknown }} order
+ * @param {{ value: string, label: string, disabled?: boolean }[]} options
+ * @param {(key: string) => string} t
+ */
+export function driverOptionsFor(order, options, t) {
+  if (String(order?.orderType ?? 'store').toLowerCase() === 'mall') return options
+  return [{ value: SEND_TO_ALL, label: t('orders.sendToAll.option') }, ...options]
+}
+
+/**
+ * GET /api/delivery/offers/open by order id: every order of an offered cart points at its offer.
+ * @param {unknown} rows
+ * @returns {Map<string, { sentToAll: boolean, minutesLeft: number, recipients: number }>}
+ */
+export function openOffersByOrder(rows) {
+  const byOrder = new Map()
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const seconds = Math.max(0, Number(row?.seconds_left) || 0)
+    if (seconds === 0) continue
+    const offer = {
+      sentToAll: Boolean(row?.sent_to_all),
+      minutesLeft: Math.ceil(seconds / 60),
+      recipients: Number(row?.recipients) || 0,
+    }
+    for (const id of Array.isArray(row?.order_ids) ? row.order_ids : []) byOrder.set(String(id), offer)
+  }
+  return byOrder
+}
+
 /**
  * Names one driver list of the orders page. Each order has two, the table's and the phone card's, and
  * CSS hides one of them. Both must never be open together: the hidden one takes a press on the other's

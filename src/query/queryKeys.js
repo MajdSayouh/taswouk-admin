@@ -24,6 +24,8 @@ export const queryKeys = {
     all: () => ['orders'],
     // Under 'orders' so any order change that refreshes the list refreshes the badge too.
     pending: () => ['orders', 'pending'],
+    // Under 'orders': an order that changes may leave the drivers' offers.
+    openOffers: () => ['orders', 'openOffers'],
     detail: (id, orderType) => ['orders', 'detail', String(id ?? ''), String(orderType ?? '')],
     supplierSources: (id) => ['orders', 'supplierSources', String(id ?? '')],
     addable: (id, params) => ['orders', 'addable', String(id ?? ''), params ?? {}],
