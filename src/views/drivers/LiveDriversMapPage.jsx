@@ -6,6 +6,7 @@ import { Alert, Empty, Input, Segmented, Spin, Tag } from 'antd'
 import { EnvironmentOutlined, PhoneOutlined, SearchOutlined } from '@ant-design/icons'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
+import { DriverLink } from '../../components/drivers/DriverLink.jsx'
 import { LiveDriversMap } from '../../components/maps/LiveDriversMap.jsx'
 import { RouteDrawer } from '../../components/maps/RouteDrawer.jsx'
 import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
@@ -60,7 +61,7 @@ export function LiveDriversMapPage() {
 
   const renderPopup = (/** @type {any} */ d) => (
     <div className="space-y-1.5 text-sm" dir="auto">
-      <div className="font-semibold text-slate-900">{d.name}</div>
+      <DriverLink id={d.driver_id} name={d.name} />
       {d.phone ? (
         <a href={`tel:${d.phone}`} className="inline-flex items-center gap-1 tabular-nums" dir="ltr">
           <PhoneOutlined /> {d.phone}

@@ -114,6 +114,7 @@ export const queryKeys = {
   drivers: {
     all: () => ['drivers'],
     live: () => ['drivers', 'live'],
+    profile: (id) => ['drivers', 'profile', String(id ?? '')],
     route: (assignmentId) => ['drivers', 'route', String(assignmentId)],
   },
   notifications: {

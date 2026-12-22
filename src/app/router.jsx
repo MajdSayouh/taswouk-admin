@@ -40,6 +40,9 @@ const OrdersListPage = lazy(() =>
 const DriversListPage = lazy(() =>
   import('../views/drivers/DriversListPage.jsx').then((m) => ({ default: m.DriversListPage })),
 )
+const DriverDetailPage = lazy(() =>
+  import('../views/drivers/DriverDetailPage.jsx').then((m) => ({ default: m.DriverDetailPage })),
+)
 const LiveDriversMapPage = lazy(() =>
   import('../views/drivers/LiveDriversMapPage.jsx').then((m) => ({ default: m.LiveDriversMapPage })),
 )
@@ -337,6 +340,14 @@ export function AppRoutes() {
               element={
                 <LazyPage>
                   <LiveDriversMapPage />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="drivers/:id"
+              element={
+                <LazyPage>
+                  <DriverDetailPage />
                 </LazyPage>
               }
             />
