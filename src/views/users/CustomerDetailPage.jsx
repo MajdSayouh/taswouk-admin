@@ -282,7 +282,7 @@ function OrdersCard({ customer, bucket, onBucketChange, onOpen }) {
             render: (status) => <StatusTag status={status} />,
           },
           {
-            title: t('orders.colTotal'),
+            title: t('orders.colValue'),
             dataIndex: 'total',
             sorter: (a, b) => a.total - b.total,
             // An outside order has no price until its purchase batch is entered.
@@ -290,7 +290,14 @@ function OrdersCard({ customer, bucket, onBucketChange, onOpen }) {
               order.isExternal && total === 0 ? (
                 <span className="text-slate-400">{t('customer.unpriced')}</span>
               ) : (
-                <span className="tabular-nums">{formatSyp(total)}</span>
+                <span className="tabular-nums">
+                  {formatSyp(total)}
+                  {order.cash != null ? (
+                    <span className="block text-xs text-slate-500">
+                      {t('orders.cashPart')} {formatSyp(order.cash)}
+                    </span>
+                  ) : null}
+                </span>
               ),
           },
           {

@@ -51,6 +51,17 @@ test('a store order and a mall order may share an id', () => {
   )
 })
 
+test('the cash is named only when it is not the whole value', () => {
+  const cashOf = (o) => mapCustomerProfile({ orders: [{ id: 1, order_type: 'store', ...o }] }).orders[0].cash
+  assert.equal(cashOf({ total: 6520, cash_due: 6270 }), 6270)
+  // The wallet paid all of it: the driver collects nothing, and the page says so.
+  assert.equal(cashOf({ total: 40, cash_due: 0 }), 0)
+  assert.equal(cashOf({ total: 40, cash_due: 40 }), null)
+  assert.equal(cashOf({ total: 40, cash_due: null }), null)
+  // A backend that does not send it yet.
+  assert.equal(cashOf({ total: 40 }), null)
+})
+
 test('an empty answer maps to an empty page', () => {
   const c = mapCustomerProfile({})
   assert.deepEqual([c.ordersCount, c.orders, c.stores, c.addresses], [0, [], [], []])
