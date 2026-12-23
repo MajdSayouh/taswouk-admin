@@ -182,3 +182,34 @@ export function referralSummary(sources) {
     unmetRemaining: cents(unmet.reduce((sum, s) => sum + s.remaining, 0)),
   }
 }
+
+/** The longest note the server keeps with a credit. */
+export const CREDIT_NOTE_MAX = 500
+
+/**
+ * A new id for one credit. `crypto.randomUUID` exists on https and localhost only.
+ * @returns {string} a version 4 UUID
+ */
+export function newCreditRequestId() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+}
+
+/**
+ * What a failed credit means:
+ * - 'unknown': no answer, or the server broke. The amount may be in the wallet already, so the
+ *   same request id must go with the next try.
+ * - 'recorded': the id was used with another amount or note, so an earlier try did go through.
+ * - 'unavailable': a server without the route.
+ * - 'refused': nothing was added, and the server says why.
+ * @param {any} err
+ */
+export function creditFailure(err) {
+  if (err?.status === 409) return 'recorded'
+  if (isWalletRouteMissing(err)) return 'unavailable'
+  return err?.status >= 400 && err.status < 500 ? 'refused' : 'unknown'
+}

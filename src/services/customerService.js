@@ -31,6 +31,23 @@ export async function getCustomerWallet(customerId, options = {}) {
 }
 
 /**
+ * POST /api/customers/{customer_id}/wallet/credit — an admin adds to the balance.
+ * @param {string | number} customerId
+ * @param {{ amount: number, note: string, requestId: string }} credit - the server adds one
+ *   `requestId` once, however many times it is sent.
+ * @returns {Promise<{ balance: number, transactionId: number }>}
+ */
+export async function creditCustomerWallet(customerId, { amount, note, requestId }) {
+  const { data } = await apiClient.post(
+    `/api/customers/${encodeURIComponent(customerId)}/wallet/credit`,
+    { amount, note, request_id: requestId },
+    // The dialog says what happened, and what to do about an answer that never came.
+    { skipGlobalErrorMessage: true },
+  )
+  return { balance: Number(data.balance), transactionId: data.transaction_id }
+}
+
+/**
  * GET /api/customers/active — who bought at least once in the last `days` days.
  * @param {ReturnType<typeof import('../utils/activeCustomers.js').activeCustomersParams>} params
  * @param {{ signal?: AbortSignal }} [options]
