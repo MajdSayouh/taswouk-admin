@@ -7,9 +7,10 @@ import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert, Empty, Skeleton, Table, Tag } from 'antd'
-import { ArrowLeftOutlined, ArrowRightOutlined, UserOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, ArrowRightOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
+import { CreditWalletModal } from '../../components/customers/CreditWalletModal.jsx'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { queryKeys } from '../../query/queryKeys.js'
@@ -398,6 +399,7 @@ function CustomerWallet({ id }) {
   const { t, i18n } = useTranslation('pages')
   const navigate = useNavigate()
   const [openOrder, setOpenOrder] = useState(/** @type {any} */ (null))
+  const [creditOpen, setCreditOpen] = useState(false)
   const valid = customerPath(id) != null
 
   const query = useQuery({
@@ -487,7 +489,16 @@ function CustomerWallet({ id }) {
             {t('customer.wallet.backToCustomer')}
           </Link>
         </div>
-        {header}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* The server refuses a deleted account. */}
+          {wallet.customer.isDeleted ? null : (
+            <Button type="button" onClick={() => setCreditOpen(true)}>
+              <PlusOutlined className="me-2" />
+              {t('customer.wallet.credit.button')}
+            </Button>
+          )}
+          {header}
+        </div>
       </div>
 
       <p className="text-sm text-slate-600">{t('customer.wallet.intro')}</p>
@@ -540,6 +551,13 @@ function CustomerWallet({ id }) {
         orderId={openOrder ? String(openOrder.id) : null}
         previewRecord={openOrder ? { orderType: openOrder.orderType } : null}
         onClose={() => setOpenOrder(null)}
+      />
+      <CreditWalletModal
+        open={creditOpen}
+        customerId={id}
+        name={name}
+        balance={wallet.balance}
+        onClose={() => setCreditOpen(false)}
       />
     </div>
   )

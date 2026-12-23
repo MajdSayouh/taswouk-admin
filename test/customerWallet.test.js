@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  creditFailure,
   customerWalletPath,
   isWalletRouteMissing,
   mapCustomerWallet,
+  newCreditRequestId,
   referralSummary,
   sourceState,
 } from '../src/utils/customerWallet.js'
@@ -142,4 +144,29 @@ test('a server without the wallet route is told apart from an unknown customer',
   assert.equal(isWalletRouteMissing({ status: 404, data: { detail: 'العميل غير موجود' } }), false)
   assert.equal(isWalletRouteMissing({ status: 500, data: '' }), false)
   assert.equal(isWalletRouteMissing(null), false)
+})
+
+test('a credit that may have gone through is told apart from one that was refused', () => {
+  // No answer at all, or the server broke after or before writing it.
+  assert.equal(creditFailure({ status: undefined }), 'unknown')
+  assert.equal(creditFailure(new Error('timeout')), 'unknown')
+  assert.equal(creditFailure({ status: 502, data: '<html>' }), 'unknown')
+  assert.equal(creditFailure({ status: 400, data: { detail: 'الحد الأقصى' } }), 'refused')
+  assert.equal(creditFailure({ status: 422, data: { detail: 'x' } }), 'refused')
+  assert.equal(creditFailure({ status: 404, data: { detail: 'العميل غير موجود' } }), 'refused')
+  assert.equal(creditFailure({ status: 409, data: { detail: 'x' } }), 'recorded')
+  assert.equal(creditFailure({ status: 404, data: '<!doctype html><h1>Not Found</h1>' }), 'unavailable')
+})
+
+test('a credit id is a UUID, also where crypto.randomUUID is missing (http)', () => {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+  assert.match(newCreditRequestId(), uuid)
+  Object.defineProperty(crypto, 'randomUUID', { value: undefined, configurable: true })
+  try {
+    assert.match(newCreditRequestId(), uuid)
+    assert.notEqual(newCreditRequestId(), newCreditRequestId())
+  } finally {
+    // Its own method, on the prototype, shows again.
+    delete crypto.randomUUID
+  }
 })
