@@ -5,6 +5,7 @@ import { resolveCreateService } from '../src/views/products/productServiceStep.j
 import {
   SECTION_STORE_BUTTONS_MAX,
   activeListService,
+  listActiveParam,
   productListTabs,
   productRowService,
   sectionStoreId,
@@ -152,4 +153,12 @@ test("a store's page opens its products on its section's tab, and the add page l
       create: '/products/create?service=global&storeId=9',
     }, String(storeType))
   }
+})
+
+test('the status filter is the server\'s; the column\'s counts only while the toolbar shows all', () => {
+  assert.equal(listActiveParam('all', null), null)
+  assert.equal(listActiveParam('active', null), true)
+  assert.equal(listActiveParam('inactive', ['active']), false)
+  assert.equal(listActiveParam('all', ['inactive']), false)
+  assert.equal(listActiveParam('all', ['active', 'inactive']), null)
 })

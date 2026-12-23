@@ -611,7 +611,13 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
           confirm={confirm}
         />
       ),
-      render: (_, row) => <StoreBrandSwitch row={row} mutation={setStoreBrandMutation} />,
+      // The brand flag and deleting a store are the admin's.
+      render: (_, row) =>
+        isAdmin ? (
+          <StoreBrandSwitch row={row} mutation={setStoreBrandMutation} />
+        ) : (
+          <span className="text-sm text-slate-600">{t(row.isBrand ? 'shared.yes' : 'shared.no')}</span>
+        ),
     },
     // Rows arrive in the customer app's order (GET /api/stores/ ranks them for an
     // admin), so with no sorter picked the table reads top to bottom as the app does.
@@ -678,7 +684,7 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
       render: (_, row) => (
         <TableRowActions
           editTo={`${section.path}/${row.id}/edit`}
-          showDelete
+          showDelete={isAdmin}
           deleteLoading={String(deletingId) === String(row.id)}
           onDelete={async () => {
             setDeletingId(row.id)

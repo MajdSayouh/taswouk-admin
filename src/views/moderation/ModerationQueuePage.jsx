@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Table, Tabs, Tag, Select, Space, Modal, Input, message } from 'antd'
+import { Alert, Table, Tabs, Tag, Select, Space, Modal, Input, message } from 'antd'
 import { storesListQuery } from '../../query/fetchers/storesList.js'
 import { useAuthStore } from '../../store/authStore.js'
 import { useModerationQueueViewModel } from '../../viewmodels/useProductModerationViewModel.js'
@@ -102,6 +102,20 @@ export function ModerationQueuePage() {
     setPrevFilterSignature(filterSignature)
     setSelectedRowKeys([])
   }
+
+  // The last page emptied by a decision: back to one that still has products waiting.
+  const lastPage = Math.max(1, Math.ceil(vm.count / pageSize))
+  useEffect(() => {
+    if (vm.loading || vm.items.length > 0 || vm.count === 0 || page <= lastPage) return
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('page', String(lastPage))
+        return next
+      },
+      { replace: true },
+    )
+  }, [vm.loading, vm.items.length, vm.count, page, lastPage, setSearchParams])
 
   const [rejectTarget, setRejectTarget] = useState(/** @type {'single'|'bulk'|null} */ (null))
   const [rejectProductId, setRejectProductId] = useState(null)
@@ -273,6 +287,19 @@ export function ModerationQueuePage() {
 
   return (
     <div className="space-y-4">
+      {vm.error ? (
+        <Alert
+          type="error"
+          showIcon
+          title={t('moderation.queue.loadError')}
+          description={vm.error}
+          action={
+            <Button type="button" variant="ghost" onClick={() => vm.refetch()}>
+              {t('shared.retry')}
+            </Button>
+          }
+        />
+      ) : null}
       <Card title={t('moderation.queue.title')}>
         <Tabs
           activeKey={status}
@@ -339,7 +366,7 @@ export function ModerationQueuePage() {
             page,
             pageSize,
             total: vm.count,
-            showTotal: (total) => t('shared.shownOfTotal', { count: vm.items.length, total }),
+            showTotal: (total) => t('shared.shownOfTotal', { shown: vm.items.length, total }),
             onChange: (nextPage, nextPageSize) =>
               updateParams({ page: nextPage, pageSize: nextPageSize }),
           })}

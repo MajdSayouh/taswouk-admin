@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query'
 import * as adminService from '../services/adminService.js'
 import { queryKeys } from '../query/queryKeys.js'
+import { userListParams } from '../utils/userDirectory.js'
 
 /**
  * @param {unknown} u
@@ -42,7 +43,10 @@ export function useDriversViewModel(options = {}) {
   const listQuery = useQuery({
     queryKey: queryKeys.drivers.all(),
     queryFn: async () => {
-      const raw = await adminService.listAdminUsersByRole('DELIVERY')
+      const raw = await adminService.listAdminUsersByRole('DELIVERY', {
+        // The most one page may hold: the pickers need every driver.
+        params: userListParams({ pageSize: 200 }),
+      })
       const users = Array.isArray(raw?.users)
         ? raw.users
         : Array.isArray(raw)

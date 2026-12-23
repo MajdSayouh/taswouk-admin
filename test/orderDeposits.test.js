@@ -17,7 +17,9 @@ import {
   depositMax,
   depositMethodLabel,
   depositParts,
+  depositReviewTag,
   depositState,
+  heldDepositAmount,
   liveDepositTotal,
   methodTakesCarrier,
   normalizeDeposits,
@@ -394,7 +396,10 @@ test('the deposits answer is read into numbers and states', () => {
     voidedAt: null,
     voidedBy: null,
     voidReason: '',
+    refundedAmount: 0,
     refundedAt: null,
+    review: '',
+    reviewReason: '',
     state: 'live',
   })
   assert.equal(voided.state, 'voided')
@@ -442,4 +447,39 @@ test('«إلغاء» shows on a live deposit, for an admin, while the part is co
   assert.equal(canVoidDeposit(live, { isAdmin: false, status: 'confirmed' }), false)
   assert.equal(canVoidDeposit({ voidedAt: '2026-12-09' }, { isAdmin: true, status: 'confirmed' }), false)
   assert.equal(canVoidDeposit({ refundedAt: '2026-12-09' }, { isAdmin: true, status: 'confirmed' }), false)
+})
+
+// --- the accountants' word -------------------------------------------------------------------
+
+test('a live deposit says when the accountants have not confirmed it', () => {
+  const tag = (row) => depositReviewTag(normalizeDeposits({ results: [{ id: 1, amount: '10', ...row }] }).results[0])
+  assert.equal(tag({ review: 'waiting' }), 'waiting')
+  assert.equal(tag({ review: 'refused' }), 'refused')
+  assert.equal(tag({ review: 'confirmed' }), null)
+  assert.equal(tag({ review: '' }), null)
+  assert.equal(tag({ review: 'refused', voided_at: '2026-12-20T10:00:00Z' }), null)
+  for (const lang of ['ar', 'en']) {
+    const labels = locale(lang).orders.deposits
+    assert.ok(labels.review.waiting && labels.review.refused && labels.reviewReason && labels.heldLine, lang)
+  }
+})
+
+test('what waits for the accountants before it goes to the wallet', () => {
+  const held = (status, depositAmount, ...rows) =>
+    heldDepositAmount(
+      normalizeDeposits({ results: rows.map((row, i) => ({ id: i + 1, ...row })) }).results,
+      { status, depositAmount },
+    )
+  const waiting = { amount: '150.00', review: 'waiting' }
+  // Nothing removed from the order: it all counts.
+  assert.equal(held('confirmed', 150, waiting), 0)
+  assert.equal(held('confirmed', 100, waiting), 50)
+  assert.equal(held('cancelled', 100, waiting), 150)
+  // Money refused never goes back, and money received already did.
+  assert.equal(held('cancelled', 150, { amount: '150.00', review: 'refused' }), 0)
+  assert.equal(held('confirmed', 100, { amount: '120.00', refunded_amount: '20.00', review: 'confirmed' }), 0)
+  assert.equal(
+    held('confirmed', 100, { amount: '120.00', refunded_amount: '20.00', review: 'confirmed' }, { amount: '30.00', review: 'waiting' }),
+    30,
+  )
 })

@@ -116,13 +116,16 @@ export function buildMallCreatePayload(form) {
 }
 
 /**
+ * A text the user emptied goes out as "", which clears it; null (left out) means "not sent" and kept
+ * the old one. The name and the hours cannot be empty.
  * @param {Record<string, unknown>} form
  */
 export function buildMallUpdatePayload(form) {
+  const text = (value) => (value != null ? String(value).trim() : null)
   /** @type {Record<string, unknown>} */
   const payload = {
     name: form.name != null ? String(form.name).trim() || null : null,
-    description: form.description != null ? String(form.description).trim() || null : null,
+    description: text(form.description),
     start_working_at:
       form.start_working_at != null ? String(form.start_working_at).trim() || null : null,
     end_working_at:
@@ -132,12 +135,11 @@ export function buildMallUpdatePayload(form) {
       form.minimum_order === '' || form.minimum_order == null
         ? null
         : Number(form.minimum_order),
-    phone: form.phone != null ? String(form.phone).trim() || null : null,
-    address: form.address != null ? String(form.address).trim() || null : null,
-    latitude: form.latitude != null ? String(form.latitude).trim() || null : null,
-    longitude: form.longitude != null ? String(form.longitude).trim() || null : null,
-    contact_email:
-      form.contact_email != null ? String(form.contact_email).trim() || null : null,
+    phone: text(form.phone),
+    address: text(form.address),
+    latitude: text(form.latitude),
+    longitude: text(form.longitude),
+    contact_email: text(form.contact_email),
     is_active: form.is_active != null ? Boolean(form.is_active) : null,
     // Mirrors Stores: currency travels on the main update payload, exchange_rate goes through
     // the dedicated PUT /api/malls/{id}/exchange-rate endpoint instead (see MallEditPage).

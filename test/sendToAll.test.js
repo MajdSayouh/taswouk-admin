@@ -9,17 +9,25 @@ const t = (key) => key
 const drivers = [{ value: '7', label: 'سامر' }]
 
 test('sending to all is the first choice for a store order', () => {
-  assert.deepEqual(
-    driverOptionsFor({ orderType: 'store' }, drivers, t).map((o) => o.value),
-    [SEND_TO_ALL, '7'],
-  )
-  assert.deepEqual(driverOptionsFor({}, drivers, t)[0].label, 'orders.sendToAll.option')
+  for (const status of ['confirmed', 'preparing']) {
+    assert.deepEqual(
+      driverOptionsFor({ orderType: 'store', status }, drivers, t).map((o) => o.value),
+      [SEND_TO_ALL, '7'],
+    )
+  }
+  assert.deepEqual(driverOptionsFor({ status: 'confirmed' }, drivers, t)[0].label, 'orders.sendToAll.option')
   // No driver id is the word itself.
   assert.ok(!/^\d+$/.test(SEND_TO_ALL))
 })
 
 test('a mall order is assigned by name only', () => {
-  assert.deepEqual(driverOptionsFor({ orderType: 'mall' }, drivers, t), drivers)
+  assert.deepEqual(driverOptionsFor({ orderType: 'mall', status: 'confirmed' }, drivers, t), drivers)
+})
+
+test('only a status the backend takes offers it: not before confirming, nor once a driver has it', () => {
+  for (const status of ['pending', 'out_for_delivery', 'delivered', 'cancelled', undefined]) {
+    assert.deepEqual(driverOptionsFor({ orderType: 'store', status }, drivers, t), drivers, String(status))
+  }
 })
 
 test('every order of an offered cart shows its offer', () => {

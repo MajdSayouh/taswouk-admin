@@ -19,6 +19,19 @@ import { sumProductCounts } from '../../utils/storeProductCounts.js'
 export const SECTION_STORE_BUTTONS_MAX = 8
 
 /**
+ * `is_active` of the list request, from the toolbar's status filter or, when that shows all, the
+ * column's. The server filters: the page used to, over the 50 products it had, so «غير النشطة» of a
+ * large catalogue looked almost empty.
+ * @param {'all' | 'active' | 'inactive'} statusFilter
+ * @param {string[] | null} columnStatus
+ * @returns {boolean | null} null = both
+ */
+export function listActiveParam(statusFilter, columnStatus) {
+  if (statusFilter === 'active' || statusFilter === 'inactive') return statusFilter === 'active'
+  return columnStatus?.length === 1 ? columnStatus[0] === 'active' : null
+}
+
+/**
  * How a section tab offers its stores (owner, 2026-12-17).
  * @param {number} storeCount
  * @returns {'buttons' | 'select'}

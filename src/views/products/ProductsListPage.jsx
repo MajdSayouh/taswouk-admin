@@ -38,6 +38,7 @@ import {
 } from '../../components/products/ProductListSections.jsx'
 import {
   activeListService,
+  listActiveParam,
   productListTabs,
   productRowService,
   sectionStoreId,
@@ -140,6 +141,8 @@ export function ProductsListPage() {
   )
   const [categoryFilterId, setCategoryFilterId] = useState(null)
   const [subcategoryFilterId, setSubcategoryFilterId] = useState(null)
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [colStatus, setColStatus] = useState(null)
 
   const storesQuery = useQuery({
     ...storesListQuery(),
@@ -225,11 +228,6 @@ export function ProductsListPage() {
     [setSearchParams],
   )
 
-  const selectedCategory = useMemo(
-    () => categories.find((category) => String(category.id) === String(categoryFilterId)),
-    [categories, categoryFilterId],
-  )
-
   const categoryOptions = useMemo(
     () =>
       categories
@@ -269,11 +267,11 @@ export function ProductsListPage() {
       page,
       page_size: pageSize,
       ...(searchQuery ? { q: searchQuery } : {}),
-      ...(subcategoryFilterId
-        ? { category_id: Number(subcategoryFilterId) }
-        : selectedCategory?.name
-          ? { category: selectedCategory.name }
-          : {}),
+      // By id, which takes in the category's children: a name also matched the same name in other sections.
+      ...(subcategoryFilterId || categoryFilterId
+        ? { category_id: Number(subcategoryFilterId || categoryFilterId) }
+        : {}),
+      is_active: listActiveParam(statusFilter, colStatus),
     }
     let storeId = null
     if (activeService) {
@@ -292,7 +290,9 @@ export function ProductsListPage() {
     storesForFilter,
     searchQuery,
     subcategoryFilterId,
-    selectedCategory,
+    categoryFilterId,
+    statusFilter,
+    colStatus,
     page,
     pageSize,
   ])
@@ -323,7 +323,6 @@ export function ProductsListPage() {
   const [selectedRowKeys, setSelectedRowKeys] = useState(/** @type {Array<string | number>} */ ([]))
   const [bulkOfferOpen, setBulkOfferOpen] = useState(false)
   const [bulkBusy, setBulkBusy] = useState(false)
-  const [statusFilter, setStatusFilter] = useState('all')
   const [variantFilter, setVariantFilter] = useState('all')
   const [migrationOpen, setMigrationOpen] = useState(false)
   const [migrationStatus, setMigrationStatus] = useState('idle')
@@ -384,7 +383,6 @@ export function ProductsListPage() {
   const [colSku, setColSku] = useState('')
   const [colDesc, setColDesc] = useState('')
   const [colPrice, setColPrice] = useState('')
-  const [colStatus, setColStatus] = useState(null)
 
   const displayData = useMemo(() => {
     return products.filter((p) => {

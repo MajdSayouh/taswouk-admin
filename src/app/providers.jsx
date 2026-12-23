@@ -8,6 +8,8 @@ import { I18nextProvider, useTranslation } from 'react-i18next'
 import { queryClient } from '../query/queryClient.js'
 import { UiStoreProvider } from '../store/uiStore.jsx'
 import i18n from '../i18n/i18n.js'
+import { openNotificationUrl } from '../utils/notificationLink.js'
+import { router } from './dataRouter.js'
 import { BellOutlined, ShoppingOutlined } from '@ant-design/icons'
 import {
   registerDashboardFcmForegroundHandler,
@@ -72,7 +74,7 @@ function DashboardFcmNotificationBridge() {
           placement,
           duration: 0,
           onClick: () => {
-            if (url) window.location.href = url
+            openNotificationUrl(url, (path) => void router.navigate(path))
           },
         })
       },

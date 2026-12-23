@@ -68,6 +68,7 @@ import {
 import { ProductTableThumbnail } from '../../components/products/ProductTableThumbnail.jsx'
 import { fetchProductsList, formatListPrice } from '../../query/fetchers/productList.js'
 import { queryKeys } from '../../query/queryKeys.js'
+import { isAdminRole, useAuthStore } from '../../store/authStore.js'
 
 function ActiveSwitch({ node, vm, t }) {
   // Re-mounted (see `key` at the call site) when the saved value changes, so
@@ -112,6 +113,8 @@ function renderLogo(logoUrl) {
 
 export function CategoriesListPage() {
   const { t } = useTranslation('pages')
+  // The backend takes category changes from admins only; a seller reads the tree and prices from it.
+  const isAdmin = useAuthStore((s) => isAdminRole(s.user?.role))
   const [scope, setScope] = useState('store')
   const vm = useCategoryTreeViewModel({ scope })
   const { tree, loading, error } = vm
@@ -333,7 +336,12 @@ export function CategoriesListPage() {
       title: t('shared.status'),
       key: 'status',
       width: 100,
-      render: (_, node) => <ActiveSwitch key={`${node.id}:${node.isActive}`} node={node} vm={vm} t={t} />,
+      render: (_, node) =>
+        isAdmin ? (
+          <ActiveSwitch key={`${node.id}:${node.isActive}`} node={node} vm={vm} t={t} />
+        ) : (
+          <Tag color={node.isActive ? 'green' : undefined}>{t(node.isActive ? 'shared.active' : 'shared.inactive')}</Tag>
+        ),
     },
     {
       title: t('categories.tree.colOrder'),
@@ -369,12 +377,16 @@ export function CategoriesListPage() {
         const menu = [
           { key: 'products', icon: <EyeOutlined />, label: t('categories.viewProducts') },
           { key: 'offer', icon: <PercentageOutlined />, label: t('categories.offerAction') },
-          { key: 'moveProducts', icon: <SwapOutlined />, label: t('categories.tree.moveProducts') },
-          ...(node.parentId == null
-            ? [{ key: 'scope', icon: <ApartmentOutlined />, label: t('categories.tree.changeScope'), danger: true }]
+          ...(isAdmin
+            ? [
+                { key: 'moveProducts', icon: <SwapOutlined />, label: t('categories.tree.moveProducts') },
+                ...(node.parentId == null
+                  ? [{ key: 'scope', icon: <ApartmentOutlined />, label: t('categories.tree.changeScope'), danger: true }]
+                  : []),
+                { type: 'divider' },
+                { key: 'delete', icon: <DeleteOutlined />, label: t('categories.tree.delete'), danger: true },
+              ]
             : []),
-          { type: 'divider' },
-          { key: 'delete', icon: <DeleteOutlined />, label: t('categories.tree.delete'), danger: true },
         ]
         const onMenu = ({ key }) => {
           if (key === 'products') openProducts(node)
@@ -383,14 +395,16 @@ export function CategoriesListPage() {
         }
         return (
           <Space size="small" wrap>
-            {canAddChild(node) ? (
+            {isAdmin && canAddChild(node) ? (
               <AntButton icon={<PlusOutlined />} onClick={() => setDialog({ kind: 'create', parentId: node.id })}>
                 {t('categories.tree.addChild')}
               </AntButton>
             ) : null}
-            <AntButton icon={<EditOutlined />} onClick={() => setDialog({ kind: 'edit', node })}>
-              {t('categories.edit')}
-            </AntButton>
+            {isAdmin ? (
+              <AntButton icon={<EditOutlined />} onClick={() => setDialog({ kind: 'edit', node })}>
+                {t('categories.edit')}
+              </AntButton>
+            ) : null}
             <Dropdown menu={{ items: menu, onClick: onMenu }} trigger={['click']}>
               <AntButton icon={<MoreOutlined />} aria-label={t('shared.actions')} />
             </Dropdown>
@@ -417,9 +431,11 @@ export function CategoriesListPage() {
           }}
           options={CATEGORY_SCOPES.map((value) => ({ value, label: t(`categories.scopes.${value}`) }))}
         />
-        <AntButton icon={<HistoryOutlined />} onClick={() => setLogOpen(true)}>
-          {t('categories.tree.changeLog')}
-        </AntButton>
+        {isAdmin ? (
+          <AntButton icon={<HistoryOutlined />} onClick={() => setLogOpen(true)}>
+            {t('categories.tree.changeLog')}
+          </AntButton>
+        ) : null}
       </div>
 
       <Alert type="info" showIcon title={t('categories.tree.sectionNote', { scope: t(`categories.scopes.${scope}`) })} />
@@ -431,9 +447,11 @@ export function CategoriesListPage() {
           all: counts.all,
         })}
         actions={
-          <DashboardAddTriggerButton onClick={() => setDialog({ kind: 'create', parentId: null })}>
-            {t('categories.addCategory')}
-          </DashboardAddTriggerButton>
+          isAdmin ? (
+            <DashboardAddTriggerButton onClick={() => setDialog({ kind: 'create', parentId: null })}>
+              {t('categories.addCategory')}
+            </DashboardAddTriggerButton>
+          ) : null
         }
       >
         <Spin spinning={loading}>
@@ -464,7 +482,7 @@ export function CategoriesListPage() {
           />
           <Table
             rowKey="id"
-            columns={columns}
+            columns={isAdmin ? columns : columns.filter((column) => column.key !== 'order')}
             dataSource={rows}
             expandable={{
               expandedRowKeys,

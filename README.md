@@ -13,7 +13,7 @@ npm install
 cp .env.example .env
 ```
 
-Edit `.env` as needed. `VITE_API_BASE_URL` is the API base URL (no trailing slash; defaults to `https://test.taswouk.com` in code if unset). If authenticated requests fail with 401, try `VITE_AUTH_SCHEME=JWT` per `.env.example`.
+Edit `.env` as needed. `VITE_API_BASE_URL` is the API base URL (no trailing slash). Leave it unset for a deployed build: the dashboard then uses the server it is opened from. `npm run dev` proxies to `VITE_DEV_API_PROXY_TARGET`, or the test server if that is unset. If authenticated requests fail with 401, try `VITE_AUTH_SCHEME=JWT` per `.env.example`.
 
 ## Scripts
 

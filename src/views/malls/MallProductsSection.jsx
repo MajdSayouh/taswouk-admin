@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Alert, Form, Input, InputNumber, Modal, Select, Spin, Switch, Table, message } from 'antd'
 import * as mallService from '../../services/mallService.js'
+import { isStoredMallPrice } from '../../models/MallProductAssignment.js'
 import { useMallProductsViewModel } from '../../viewmodels/useMallProductsViewModel.js'
 import { useMallCategoriesViewModel } from '../../viewmodels/useMallCategoriesViewModel.js'
 import { Card } from '../../components/ui/Card.jsx'
@@ -71,7 +72,7 @@ function AssignmentNameCell({ row, renameMutation, t }) {
   )
 }
 
-function AssignmentPriceCell({ row, updateMutation, t }) {
+function AssignmentPriceCell({ row, stored, updateMutation, t }) {
   // `row.price` is the EFFECTIVE price, so on a discounted product it is the
   // sale figure rather than the one this box sets. Editing from it would
   // write the sale price back as the real price and ratchet the product down
@@ -83,6 +84,17 @@ function AssignmentPriceCell({ row, updateMutation, t }) {
     updateMutation.isPending &&
     updateMutation.variables?.productId != null &&
     String(updateMutation.variables.productId) === String(row.productId)
+
+  if (!stored) {
+    return (
+      <div>
+        <span className="tabular-nums">
+          {basePrice} {row.currency}
+        </span>
+        <p className="text-xs text-slate-500">{t('malls.products.priceConverted')}</p>
+      </div>
+    )
+  }
 
   return (
     <div className="flex items-center gap-2">
@@ -160,9 +172,9 @@ function AssignmentAvailableSwitch({ row, updateMutation, t }) {
 }
 
 /**
- * @param {{ mallId: string }} props
+ * @param {{ mallId: string, currency?: string }} props — `currency`: the mall's saved one
  */
-export function MallProductsSection({ mallId }) {
+export function MallProductsSection({ mallId, currency = '' }) {
   const { t } = useTranslation('pages')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
@@ -258,16 +270,23 @@ export function MallProductsSection({ mallId }) {
       key: 'name',
       ellipsis: true,
       render: (_, row) => (
-        <AssignmentNameCell row={row} renameMutation={renameMutation} t={t} />
+        <AssignmentNameCell key={row.productName} row={row} renameMutation={renameMutation} t={t} />
       ),
     },
     { title: t('malls.products.colCategory'), dataIndex: 'productCategory', width: 140 },
     {
-      title: t('malls.products.colPrice'),
+      title: currency ? `${t('malls.products.colPrice')} (${currency.toUpperCase()})` : t('malls.products.colPrice'),
       key: 'price',
       width: 200,
       render: (_, row) => (
-        <AssignmentPriceCell row={row} updateMutation={updateMutation} t={t} />
+        // Keyed on the saved price: a cell that kept the one before an import wrote it back on save.
+        <AssignmentPriceCell
+          key={`${row.price}|${row.comparePrice}|${row.isOffer}|${row.currency}`}
+          row={row}
+          stored={isStoredMallPrice(row, currency)}
+          updateMutation={updateMutation}
+          t={t}
+        />
       ),
     },
     {
@@ -275,7 +294,7 @@ export function MallProductsSection({ mallId }) {
       key: 'available',
       width: 100,
       render: (_, row) => (
-        <AssignmentAvailableSwitch row={row} updateMutation={updateMutation} t={t} />
+        <AssignmentAvailableSwitch key={String(row.isAvailable)} row={row} updateMutation={updateMutation} t={t} />
       ),
     },
     {

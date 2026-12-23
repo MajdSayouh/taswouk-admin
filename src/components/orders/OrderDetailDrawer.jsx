@@ -12,13 +12,14 @@ import { DeleteOutlined, DownOutlined, EditOutlined, PlusOutlined, WalletOutline
 import { DeliveryTimeCell } from './DeliveryTimeCell.jsx'
 import {
   getOrderById,
-  getDeliveryAssignments,
+  getOrderAssignments,
   getOrderSupplierSources,
   removeOrderItems,
   updateOrderStatus,
 } from '../../services/orderService.js'
 import { queryClient } from '../../query/queryClient.js'
 import { listAdminUsersByRole } from '../../services/adminService.js'
+import { userListParams } from '../../utils/userDirectory.js'
 import { deliveryUserDisplayName } from '../../viewmodels/useDriversViewModel.js'
 import { queryKeys } from '../../query/queryKeys.js'
 import { useAuthStore, isAdminRole } from '../../store/authStore.js'
@@ -186,11 +187,10 @@ export function OrderDetailDrawer({
   const assignmentQuery = useQuery({
     queryKey: [...queryKeys.orders.all(), 'assignment', orderId, previewOrderType ?? ''],
     queryFn: async () => {
-      const list = await getDeliveryAssignments()
-      const rows = Array.isArray(list) ? list : []
       // Store and mall order ids are separate sequences, so the same id can name two
       // orders — match the kind too when it is known.
       const kind = previewOrderType === 'mall' ? 'mall' : previewOrderType === 'store' ? 'store' : null
+      const rows = await getOrderAssignments(numericId, kind)
       return (
         rows.find(
           (row) =>
@@ -273,7 +273,8 @@ export function OrderDetailDrawer({
   // happens to already be loaded) so the detail view doesn't fall back to "Driver #{id}".
   const driverDirectoryQuery = useQuery({
     queryKey: queryKeys.adminUsers.byRole('DELIVERY'),
-    queryFn: ({ signal }) => listAdminUsersByRole('DELIVERY', { signal }),
+    queryFn: ({ signal }) =>
+      listAdminUsersByRole('DELIVERY', { signal, params: userListParams({ pageSize: 200 }) }),
     enabled:
       open &&
       !isMockPreview &&

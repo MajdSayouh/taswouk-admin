@@ -5,11 +5,15 @@
 import { apiClient } from './apiClient.js'
 
 /**
- * GET /api/notifications/
+ * GET /api/notifications/ — an admin gets everyone's log; `mine` asks for their own only.
+ * @param {{ signal?: AbortSignal, mine?: boolean }} [options]
  * @returns {Promise<Array<Record<string, unknown>>>}
  */
 export async function listNotifications(options = {}) {
-  const { data } = await apiClient.get('/api/notifications/', { signal: options.signal })
+  const { data } = await apiClient.get('/api/notifications/', {
+    signal: options.signal,
+    params: options.mine ? { mine: true } : undefined,
+  })
   const list = Array.isArray(data) ? data : []
   return [...list].sort((a, b) => {
     const idA = Number(a?.id) || 0
@@ -19,12 +23,13 @@ export async function listNotifications(options = {}) {
 }
 
 /**
- * GET /api/notifications/unread-count
+ * GET /api/notifications/unread-count — the signed-in user's own (without `mine` an admin's is everyone's).
  * @returns {Promise<{ count: number }>}
  */
 export async function getUnreadNotificationCount(options = {}) {
   const { data } = await apiClient.get('/api/notifications/unread-count', {
     signal: options.signal,
+    params: { mine: true },
   })
   const n = Number(data?.count)
   return { count: Number.isFinite(n) ? n : 0 }

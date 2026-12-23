@@ -135,6 +135,15 @@ export async function updatePointsSettings(payload) {
 /** @typedef {{ exchange_rate: number }} ExchangeRateSettingsSchema */
 
 /**
+ * GET /api/exchange-rate — the platform's SYP per dollar, for every USD store without its own rate.
+ * @returns {Promise<ExchangeRateSettingsSchema>}
+ */
+export async function getExchangeRateSettings(options = {}) {
+  const { data } = await apiClient.get('/api/exchange-rate', { signal: options.signal })
+  return data
+}
+
+/**
  * PUT /api/exchange-rate
  * @param {{ exchange_rate: number }} payload
  * @returns {Promise<ExchangeRateSettingsSchema>}
@@ -144,27 +153,18 @@ export async function updateExchangeRateSettings(payload) {
   return data
 }
 
-/** @typedef {{ count: number, users: unknown[] }} UserListWithCountSchema */
-/**
- * Paginated shape the backend team agreed to return once pagination lands on the
- * admin users endpoints: a bounded page of rows plus enough info to page through
- * the rest (`total` record count, echoed `page`/`page_size`).
- * @typedef {{ items: unknown[], total: number, page: number, page_size: number }} PaginatedUserListSchema
- */
+/** One page of users; `count` is everyone who matches, not the page's length.
+ * @typedef {{ count: number, users: unknown[], page: number, limit: number, has_more: boolean }} UserListWithCountSchema */
 
 /**
  * GET /api/accounts/admin/users
- * @param {{ signal?: AbortSignal, page?: number, page_size?: number, params?: Record<string, unknown> }} [options]
- * @returns {Promise<UserListWithCountSchema | PaginatedUserListSchema>}
+ * @param {{ signal?: AbortSignal, params?: ReturnType<import('../utils/userDirectory.js').userListParams> }} [options]
+ * @returns {Promise<UserListWithCountSchema>}
  */
 export async function listAdminUsers(options = {}) {
-  const { signal, page, page_size, params } = options
-  const merged = { ...params }
-  if (page != null) merged.page = page
-  if (page_size != null) merged.page_size = page_size
   const { data } = await apiClient.get('/api/accounts/admin/users', {
-    signal,
-    params: Object.keys(merged).length ? merged : undefined,
+    signal: options.signal,
+    params: options.params,
   })
   return data
 }
@@ -173,17 +173,13 @@ export async function listAdminUsers(options = {}) {
  * GET /api/accounts/admin/users/role/{role}
  *
  * @param {'ADMIN' | 'CUSTOMER' | 'SELLER' | 'DELIVERY'} role
- * @param {{ signal?: AbortSignal, page?: number, page_size?: number, params?: Record<string, unknown> }} [options]
- * @returns {Promise<UserListWithCountSchema | PaginatedUserListSchema>}
+ * @param {{ signal?: AbortSignal, params?: ReturnType<import('../utils/userDirectory.js').userListParams> }} [options]
+ * @returns {Promise<UserListWithCountSchema>}
  */
 export async function listAdminUsersByRole(role, options = {}) {
-  const { signal, page, page_size, params } = options
-  const merged = { ...params }
-  if (page != null) merged.page = page
-  if (page_size != null) merged.page_size = page_size
   const { data } = await apiClient.get(`/api/accounts/admin/users/role/${role}`, {
-    signal,
-    params: Object.keys(merged).length ? merged : undefined,
+    signal: options.signal,
+    params: options.params,
   })
   return data
 }

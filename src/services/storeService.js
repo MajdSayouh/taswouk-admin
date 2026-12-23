@@ -4,6 +4,7 @@
  */
 import { apiClient } from './apiClient.js'
 import { exportPriceSheet, importPriceSheet } from './priceSheetService.js'
+import { buildCurrencyConversionPayload, normalizeCurrencyConversion } from '../utils/storeCurrency.js'
 import {
   STORE_PRICING_TIMEOUT_MS,
   buildPriceChangePayload,
@@ -183,7 +184,9 @@ export async function sellerCreateStore(payload) {
 
 /**
  * PUT /api/stores/{store_id} — JSON only (`StoreUpdateSchema` has no file or exchange-rate fields).
- * Do not send `logo` here; use {@link patchStoreLogo} after updating fields.
+ * Do not send `logo` here; use {@link patchStoreLogo} after updating fields. Nor a new `currency`: it
+ * is refused while the store has products (their prices would stay as they were); use
+ * {@link convertStoreCurrency}. Texts are cleared with "" (null = not sent).
  * @param {number | string} storeId
  * @param {{
  *   name?: string | null
@@ -193,7 +196,6 @@ export async function sellerCreateStore(payload) {
  *   description?: string | null
  *   latitude?: number | null
  *   longitude?: number | null
- *   currency?: 'USD' | 'SYP' | null
  *   start_working_at?: string | null
  *   end_working_at?: string | null
  *   preparation_time?: number | null
@@ -224,6 +226,21 @@ export async function updateStoreExchangeRate(storeId, exchangeRate) {
     exchange_rate: exchangeRate,
   })
   return data
+}
+
+/**
+ * POST /api/stores/{store_id}/convert-currency — admin or the store's seller. Rewrites every price of
+ * the store at one rate and changes its currency with them; `dryRun` only says what it would do.
+ * @param {number | string} storeId
+ * @param {Parameters<typeof buildCurrencyConversionPayload>[0]} input
+ */
+export async function convertStoreCurrency(storeId, input) {
+  const { data } = await apiClient.post(
+    `/api/stores/${storeId}/convert-currency`,
+    buildCurrencyConversionPayload(input),
+    { timeout: STORE_PRICING_TIMEOUT_MS },
+  )
+  return normalizeCurrencyConversion(data)
 }
 
 /**

@@ -1,6 +1,7 @@
 // The driver picker of the orders list. Demo drivers (src/mock) are for local development only:
 // in production an empty driver list means «لا يوجد سائقون متاحون», never made-up names.
 import { getMockDriverById, MOCK_DRIVERS } from '../../mock/driversAndOrdersMock.js'
+import { SEND_TO_ALL_STATUSES } from './orderNextAction.js'
 
 /**
  * @typedef {{ id: string, name: string, phone?: string, active: boolean, available?: boolean }} DriverRow
@@ -57,14 +58,16 @@ export function buildDriverSelectOptions(apiDrivers, assignments, t, config = {}
 export const SEND_TO_ALL = 'all'
 
 /**
- * One order's driver options: «إرسال لجميع السائقين» first, then the drivers. Not for a mall order:
- * the backend offers store carts only, and a mall order is assigned by name.
- * @param {{ orderType?: unknown }} order
+ * One order's driver options: «إرسال لجميع السائقين» first, then the drivers. Not for a mall order
+ * (the backend offers store carts only, and a mall order is assigned by name), nor for one not
+ * accepted yet: the backend refuses to offer it, though a named driver may have it.
+ * @param {{ orderType?: unknown, status?: unknown }} order
  * @param {{ value: string, label: string, disabled?: boolean }[]} options
  * @param {(key: string) => string} t
  */
 export function driverOptionsFor(order, options, t) {
   if (String(order?.orderType ?? 'store').toLowerCase() === 'mall') return options
+  if (!SEND_TO_ALL_STATUSES.has(String(order?.status ?? '').toLowerCase())) return options
   return [{ value: SEND_TO_ALL, label: t('orders.sendToAll.option') }, ...options]
 }
 

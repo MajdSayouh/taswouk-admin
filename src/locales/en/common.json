@@ -159,5 +159,13 @@
     "passwordLabel": "Password",
     "submitting": "Signing in…",
     "submit": "Sign in"
+  },
+  "session": {
+    "expired": "Your session expired. Please sign in again.",
+    "networkError": "Network error. Check your connection and try again.",
+    "serverError": "Server error. Please try again later.",
+    "profileFailed": "Could not load your account",
+    "profileFailedHint": "You are still signed in. Try again once the connection is back.",
+    "retry": "Retry"
   }
 }

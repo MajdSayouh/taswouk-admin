@@ -1,99 +1,83 @@
-import { useEffect } from 'react'
+// The platform's dollar rate. It prices every USD store without its own rate, so the page starts from
+// the saved one and confirms the change: it used to open on «ليرة» with 1, and a plain «حفظ» made a
+// dollar cost one lira.
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Form, InputNumber, Select, message } from 'antd'
+import { Alert, InputNumber, Modal, message } from 'antd'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
+import { parseExchangeRate } from '../../utils/storeCurrency.js'
 import { useExchangeRateSettingsViewModel } from '../../viewmodels/useExchangeRateSettingsViewModel.js'
 
-const CURRENCY_OPTIONS = [
-  { value: 'usd', i18nKey: 'exchangeRate.currency.usd' },
-  { value: 'syp', i18nKey: 'exchangeRate.currency.syp' },
-]
+const formatRate = (rate) => rate.toLocaleString('en-US')
 
 export function ExchangeRateSettingsPage() {
   const { t } = useTranslation('pages')
-  const { updateMutation } = useExchangeRateSettingsViewModel()
-  const [form] = Form.useForm()
-  const currency = Form.useWatch('currency', form) ?? 'syp'
+  const { currentRate, loading, error, refetch, updateMutation } = useExchangeRateSettingsViewModel()
+  // undefined = not touched, so the box follows the saved rate; null = emptied.
+  const [typed, setTyped] = useState(/** @type {number | null | undefined} */ (undefined))
+  const rate = parseExchangeRate(typed === undefined ? currentRate : typed)
 
-  useEffect(() => {
-    if (currency === 'syp') {
-      form.setFieldValue('exchange_rate', 1)
-    }
-  }, [currency, form])
-
-  async function onFinish(values) {
-    const exchangeRate = values.currency === 'syp' ? 1 : Number(values.exchange_rate)
-    if (!Number.isInteger(exchangeRate) || exchangeRate < 1) {
+  function handleSubmit(ev) {
+    ev.preventDefault()
+    if (rate == null) {
       message.error(t('exchangeRate.exchangeRateInvalid'))
       return
     }
-    try {
-      await updateMutation.mutateAsync({ exchange_rate: exchangeRate })
-      form.setFieldValue('exchange_rate', exchangeRate)
-      message.success(t('exchangeRate.saved'))
-    } catch (err) {
-      message.error(err?.message ?? t('exchangeRate.saveFailed'))
-    }
+    Modal.confirm({
+      title: t('exchangeRate.confirmTitle'),
+      content: t('exchangeRate.confirmBody', { from: formatRate(currentRate), to: formatRate(rate) }),
+      okText: t('shared.save'),
+      cancelText: t('shared.cancel'),
+      onOk: async () => {
+        try {
+          await updateMutation.mutateAsync({ exchange_rate: rate })
+          setTyped(undefined)
+          message.success(t('exchangeRate.saved'))
+        } catch (err) {
+          message.error(err?.message ?? t('exchangeRate.saveFailed'))
+        }
+      },
+    })
   }
 
   return (
     <div className="space-y-6">
+      {error ? (
+        <Alert
+          type="error"
+          showIcon
+          title={t('exchangeRate.loadFailed')}
+          description={error}
+          action={
+            <Button type="button" variant="ghost" onClick={() => refetch()}>
+              {t('shared.retry')}
+            </Button>
+          }
+        />
+      ) : null}
       <Card title={t('exchangeRate.title')}>
         <p className="text-sm text-slate-600 mb-6 max-w-xl">{t('exchangeRate.intro')}</p>
-        <Form
-          form={form}
-          layout="vertical"
-          className="max-w-md"
-          onFinish={onFinish}
-          initialValues={{ currency: 'syp', exchange_rate: 1 }}
-        >
-          <Form.Item
-            name="currency"
-            label={t('exchangeRate.fieldCurrency')}
-            rules={[{ required: true, message: t('exchangeRate.currencyRequired') }]}
-          >
-            <Select
-              options={CURRENCY_OPTIONS.map((option) => ({
-                value: option.value,
-                label: t(option.i18nKey),
-              }))}
-            />
-          </Form.Item>
-
-          <Form.Item
-            name="exchange_rate"
-            label={t('exchangeRate.fieldRate')}
-            rules={[
-              {
-                validator: (_, value) => {
-                  if (currency === 'syp') return Promise.resolve()
-                  if (Number.isInteger(value) && Number(value) >= 1) return Promise.resolve()
-                  return Promise.reject(new Error(t('exchangeRate.exchangeRateInvalid')))
-                },
-              },
-            ]}
-          >
+        <form onSubmit={handleSubmit} className="max-w-md space-y-4">
+          <label className="block text-sm font-medium text-slate-700">
+            {t('exchangeRate.fieldRate')}
             <InputNumber
-              className="w-full"
-              min={1}
-              precision={0}
-              disabled={currency === 'syp'}
+              className="!mt-1 !w-full"
+              min={0.01}
+              precision={2}
+              disabled={currentRate == null || updateMutation.isPending}
+              value={typed === undefined ? currentRate : typed}
+              onChange={setTyped}
             />
-          </Form.Item>
-
-          <p className="text-xs text-slate-500 -mt-2 mb-4">
-            {currency === 'syp'
-              ? t('exchangeRate.sypHint')
-              : t('exchangeRate.usdHint')}
-          </p>
-
-          <Form.Item className="mb-0">
-            <Button type="submit" variant="primary" loading={updateMutation.isPending}>
-              {t('shared.save')}
-            </Button>
-          </Form.Item>
-        </Form>
+          </label>
+          <Button
+            type="submit"
+            loading={loading || updateMutation.isPending}
+            disabled={currentRate == null || rate === currentRate}
+          >
+            {t('shared.save')}
+          </Button>
+        </form>
       </Card>
     </div>
   )

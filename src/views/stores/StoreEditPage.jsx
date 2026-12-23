@@ -1,6 +1,7 @@
 // View: edit store — general fields use PUT /api/stores/{id}; the custom exchange rate and the
-// subscription fee («رسم الاشتراك») use their dedicated admin endpoints.
-import { useEffect, useMemo, useState } from 'react'
+// subscription fee («رسم الاشتراك») use their dedicated admin endpoints, and the currency its
+// conversion (StoreCurrencyModal), which reprices the whole store.
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, Link } from 'react-router-dom'
@@ -17,22 +18,23 @@ import { LocationPickerMap } from '../../components/maps/LocationPickerMap.jsx'
 import { PriceSheetActions } from '../../components/prices/PriceSheetActions.jsx'
 import { DeleteStoreProductsCard } from '../../components/stores/DeleteStoreProductsCard.jsx'
 import { StoreBannerCard } from '../../components/stores/StoreBannerCard.jsx'
+import { StoreCurrencyModal } from '../../components/stores/StoreCurrencyModal.jsx'
 import { StorePinCard } from '../../components/stores/StorePinCard.jsx'
 import { StorePricingCard } from '../../components/stores/StorePricingCard.jsx'
 import { parseProductCount } from '../../utils/storeProductCounts.js'
 import { storeProductPaths } from '../../constants/services.js'
 import { DashboardAddLinkButton } from '../../components/tables/DashboardAddButton.jsx'
 import { isAdminRole, useAuthStore } from '../../store/authStore.js'
-import {
-  SYRIAN_GOVERNORATE_OPTIONS,
-  SYRIAN_GOVERNORATES,
-} from '../../constants/syrianGovernorates.js'
+import { SYRIAN_GOVERNORATE_OPTIONS } from '../../constants/syrianGovernorates.js'
+import { mergeServerForm } from '../../utils/formSync.js'
+import { parseExchangeRate } from '../../utils/storeCurrency.js'
 import { useFeatures } from '../../hooks/useFeatures.js'
 import { StoreMallFields } from './StoreMallFields.jsx'
 import { StoreContractField } from './StoreContractField.jsx'
 import { normalizeFeeMode, parseContractPercentInput } from './contractPercent.js'
 import { storeSection } from './storeSections.js'
 import { parsePreparationRange } from './preparationRange.js'
+import { EMPTY_STORE_FORM, storeFormFromApi, storeUpdateFields } from './storeForm.js'
 
 const STORE_CURRENCY_OPTIONS = [
   { value: 'usd', i18nKey: 'stores.currency.usd' },
@@ -45,23 +47,6 @@ const STORE_CURRENCY_OPTIONS = [
 // the backend refuses to switch a store to it, since a mall is still run
 // from the malls pages.
 const STORE_TYPE_OPTIONS = ['global', 'syrian', 'restaurant', 'pharmacy']
-
-function toTimeInput(value) {
-  return value ? String(value).slice(0, 5) : ''
-}
-
-function normalizeTime(value) {
-  const trimmed = String(value ?? '').trim()
-  return trimmed && trimmed.length === 5 ? `${trimmed}:00` : trimmed || null
-}
-
-function parseExchangeRateInput(value) {
-  const trimmed = String(value ?? '').trim()
-  if (!trimmed) return null
-  const rate = Number(trimmed)
-  if (!Number.isFinite(rate) || rate <= 0 || rate >= 10_000_000_000) return null
-  return rate
-}
 
 export function StoreEditPage({ section: sectionType = null }) {
   const { t } = useTranslation('pages')
@@ -82,32 +67,14 @@ export function StoreEditPage({ section: sectionType = null }) {
     enabled: id != null && id !== '',
   })
 
-  const [form, setForm] = useState({
-    name: '',
-    phone: '',
-    servicePhone: '',
-    address: '',
-    description: '',
-    currency: 'syp',
-    exchangeRate: '1',
-    latitude: '',
-    longitude: '',
-    storeType: 'global',
-    startWorkingAt: '',
-    endWorkingAt: '',
-    preparationTime: '',
-    preparationTimeMax: '',
-    minimumOrder: '',
-    contactEmail: '',
-    priceMatch: false,
-    contractPercent: '',
-    feeMode: 'customer',
-  })
+  const [form, setForm] = useState(EMPTY_STORE_FORM)
+  // What the store last filled the form with, to tell what the user changed since.
+  const loadedRef = useRef(/** @type {{ id?: string, form: typeof EMPTY_STORE_FORM | null }} */ ({ form: null }))
+  // The currency picked in the form, waiting for its conversion to be confirmed.
+  const [currencyAsk, setCurrencyAsk] = useState(/** @type {string | null} */ (null))
   const [logoFile, setLogoFile] = useState(/** @type {File | null} */ (null))
   const [existingLogo, setExistingLogo] = useState('')
   const [submitError, setSubmitError] = useState(null)
-  const [lastUsdExchangeRate, setLastUsdExchangeRate] = useState('1')
-  const [useSystemExchangeRate, setUseSystemExchangeRate] = useState(false)
 
   const raw = storeQuery.data
   const productsCount = parseProductCount(raw?.all_products_count)
@@ -125,43 +92,14 @@ export function StoreEditPage({ section: sectionType = null }) {
 
   useEffect(() => {
     if (!raw) return
-    const nextRate =
-      raw?.exchange_rate != null
-        ? String(raw.exchange_rate)
-        : raw?.exchangeRate != null
-          ? String(raw.exchangeRate)
-          : ''
-    const rawCurrency = String(raw?.currency ?? 'SYP').toLowerCase()
-    const nextCurrency = rawCurrency === 'usd' ? 'usd' : 'syp'
-    setForm({
-      name: raw?.name ?? '',
-      phone: raw?.phone ?? '',
-      servicePhone: raw?.service_phone ?? '',
-      address: raw?.address ?? '',
-      description: raw?.description ?? '',
-      currency: nextCurrency,
-      exchangeRate: nextRate,
-      latitude: raw?.latitude != null ? String(raw.latitude) : '',
-      longitude: raw?.longitude != null ? String(raw.longitude) : '',
-      storeType: raw?.store_type ?? 'global',
-      startWorkingAt: toTimeInput(raw?.start_working_at),
-      endWorkingAt: toTimeInput(raw?.end_working_at),
-      preparationTime:
-        raw?.preparation_time == null ? '' : String(raw.preparation_time),
-      preparationTimeMax:
-        raw?.preparation_time_max == null ? '' : String(raw.preparation_time_max),
-      minimumOrder: raw?.minimum_order == null ? '' : String(raw.minimum_order),
-      contactEmail: raw?.contact_email ?? '',
-      priceMatch: Boolean(raw?.price_match),
-      contractPercent: raw?.contract_percent == null ? '' : String(raw.contract_percent),
-      feeMode: normalizeFeeMode(raw?.fee_mode),
-    })
-    if (nextRate) setLastUsdExchangeRate(nextRate)
-    setUseSystemExchangeRate(nextCurrency === 'usd' && raw?.exchange_rate == null)
+    const fresh = storeFormFromApi(raw)
+    const loaded = loadedRef.current.id === id ? loadedRef.current.form : null
+    loadedRef.current = { id, form: fresh }
+    setForm((typed) => mergeServerForm(typed, loaded, fresh))
     setExistingLogo(raw?.logo ? resolvePublicMediaUrl(raw.logo) : '')
     setIsActive(Boolean(raw.is_active))
     setIsBrand(Boolean(raw.is_brand))
-  }, [raw])
+  }, [raw, id])
 
   const newLogoPreview = useMemo(() => (logoFile ? URL.createObjectURL(logoFile) : ''), [logoFile])
   useEffect(() => {
@@ -173,46 +111,45 @@ export function StoreEditPage({ section: sectionType = null }) {
   const updateMutation = useMutation({
     mutationFn: async ({ fields, exchangeRate, contractPercent, feeMode, logo, storeType }) => {
       await storeService.updateStore(id, fields)
-      await storeService.updateStoreExchangeRate(id, exchangeRate)
-      // Admin only (the endpoint refuses sellers), and only when it changed.
-      if (
-        isAdmin &&
-        (contractPercent !== Number(raw?.contract_percent ?? 0) ||
-          feeMode !== normalizeFeeMode(raw?.fee_mode))
-      ) {
-        await storeService.updateStoreContractPercent(id, contractPercent, feeMode)
-      }
-      if (isAdmin && storeType !== (raw?.store_type ?? 'global')) {
-        await storeService.setStoreType(id, storeType)
+      // The rate, the fee and the type are the admin's: their endpoints refuse a seller, which left
+      // the save half done.
+      if (isAdmin) {
+        await storeService.updateStoreExchangeRate(id, exchangeRate)
+        // Only when it changed.
+        if (
+          contractPercent !== Number(raw?.contract_percent ?? 0) ||
+          feeMode !== normalizeFeeMode(raw?.fee_mode)
+        ) {
+          await storeService.updateStoreContractPercent(id, contractPercent, feeMode)
+        }
+        if (storeType !== (raw?.store_type ?? 'global')) {
+          await storeService.setStoreType(id, storeType)
+        }
       }
       if (logo) {
         await storeService.patchStoreLogo(id, logo)
       }
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.stores.all() })
-      if (id != null) queryClient.invalidateQueries({ queryKey: queryKeys.stores.detail(id) })
-      navigate(section.path)
-    },
+    onSuccess: () => navigate(section.path),
+    // After a failure too: the steps before it were saved.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.stores.all() }),
   })
 
   function handleChange(ev) {
     const { name, value } = ev.target
-    if (name === 'exchangeRate') setLastUsdExchangeRate(value)
     setForm((prev) => ({ ...prev, [name]: value }))
   }
 
-  function handleCurrencyChange(nextCurrency) {
-    setForm((prev) => ({
-      ...prev,
-      currency: nextCurrency,
-      exchangeRate:
-        nextCurrency === 'syp'
-          ? '1'
-          : prev.exchangeRate === '1'
-            ? lastUsdExchangeRate || '1'
-            : prev.exchangeRate,
-    }))
+  /** The prices are converted: the form takes the new currency and the rate that was used. */
+  function handleConverted(result) {
+    const saved = {
+      currency: result.to.toLowerCase(),
+      exchangeRate: result.to === 'USD' ? String(result.exchangeRate) : '',
+      useSystemRate: false,
+    }
+    loadedRef.current.form = { ...loadedRef.current.form, ...saved }
+    setForm((prev) => ({ ...prev, ...saved }))
+    setCurrencyAsk(null)
   }
 
   function setCoords(lat, lng) {
@@ -226,11 +163,13 @@ export function StoreEditPage({ section: sectionType = null }) {
   async function handleSubmit(ev) {
     ev.preventDefault()
     setSubmitError(null)
-    const exchangeRate =
-      form.currency === 'syp' || useSystemExchangeRate
-        ? null
-        : parseExchangeRateInput(form.exchangeRate)
-    if (form.currency === 'usd' && !useSystemExchangeRate && exchangeRate == null) {
+    if (form.name.trim().length < 2) {
+      setSubmitError(t('stores.create.nameErr'))
+      return
+    }
+    const ownRate = form.currency === 'usd' && !form.useSystemRate
+    const exchangeRate = ownRate ? parseExchangeRate(form.exchangeRate) : null
+    if (isAdmin && ownRate && exchangeRate == null) {
       setSubmitError(t('stores.edit.exchangeRateErr'))
       return
     }
@@ -257,42 +196,8 @@ export function StoreEditPage({ section: sectionType = null }) {
       setSubmitError(t('stores.validation.contractPercent'))
       return
     }
-    const latNum = form.latitude === '' ? null : Number(form.latitude)
-    const lngNum = form.longitude === '' ? null : Number(form.longitude)
     updateMutation.mutate({
-      fields: {
-        name: form.name.trim() || null,
-        phone: form.phone.trim() || null,
-        // "" clears it; left out for other types, which keeps what is stored.
-        ...(isRestaurant ? { service_phone: form.servicePhone.trim() } : {}),
-        address: form.address.trim() || null,
-        // The picker is a governorate picker, but on edit the backend only
-        // fills an *empty* governorate from `address` -- so changing Homs to
-        // Aleppo here moved the address and left the store ordered as Homs.
-        // Sent only when it is one of the list: older stores hold a street in
-        // `address`, which the backend rightly refuses as a governorate.
-        ...(SYRIAN_GOVERNORATES.includes(form.address.trim())
-          ? { governorate: form.address.trim() }
-          : {}),
-        description: form.description.trim() || null,
-        currency: form.currency.toUpperCase(),
-        latitude: latNum != null && !Number.isNaN(latNum) ? latNum : null,
-        longitude: lngNum != null && !Number.isNaN(lngNum) ? lngNum : null,
-        start_working_at: normalizeTime(form.startWorkingAt),
-        end_working_at: normalizeTime(form.endWorkingAt),
-        preparation_time: preparation.min,
-        preparation_time_max: preparation.max,
-        // Only while the type is mall; otherwise left out, which the backend
-        // reads as "leave alone" (`None` = not sent for these three).
-        ...(isMall
-          ? {
-              minimum_order: minimumOrder,
-              // "" clears the address; null would leave the old one.
-              contact_email: form.contactEmail.trim(),
-              price_match: form.priceMatch,
-            }
-          : {}),
-      },
+      fields: storeUpdateFields(form, { preparation, minimumOrder }),
       exchangeRate,
       contractPercent,
       feeMode: form.feeMode,
@@ -341,6 +246,18 @@ export function StoreEditPage({ section: sectionType = null }) {
   return (
     <div className="space-y-6">
       {error ? <Alert type="error" title={error} showIcon /> : null}
+      {/* Closes by itself once the store has that currency, also when the answer was lost. */}
+      {currencyAsk && currencyAsk !== form.currency ? (
+        <StoreCurrencyModal
+          storeId={id}
+          storeName={raw?.name ?? ''}
+          from={form.currency}
+          to={currencyAsk}
+          isAdmin={isAdmin}
+          onClose={() => setCurrencyAsk(null)}
+          onConverted={handleConverted}
+        />
+      ) : null}
 
       <Card
         title={t(`${section.i18n}.edit.title`, { id })}
@@ -379,24 +296,26 @@ export function StoreEditPage({ section: sectionType = null }) {
                 }}
               />
             </label>
-            <label className="inline-flex items-center gap-3 cursor-pointer select-none">
-              <span className="text-sm font-medium text-slate-800">{t('stores.edit.brandStore')}</span>
-              <Switch
-                checked={isBrand}
-                loading={brandPending}
-                disabled={brandPending}
-                onChange={async (next) => {
-                  const prev = isBrand
-                  setIsBrand(next)
-                  try {
-                    await setStoreBrandMutation.mutateAsync({ storeId: id, isBrand: next })
-                  } catch (err) {
-                    setIsBrand(prev)
-                    message.error(err?.message ?? t('stores.edit.brandErr'))
-                  }
-                }}
-              />
-            </label>
+            {isAdmin ? (
+              <label className="inline-flex items-center gap-3 cursor-pointer select-none">
+                <span className="text-sm font-medium text-slate-800">{t('stores.edit.brandStore')}</span>
+                <Switch
+                  checked={isBrand}
+                  loading={brandPending}
+                  disabled={brandPending}
+                  onChange={async (next) => {
+                    const prev = isBrand
+                    setIsBrand(next)
+                    try {
+                      await setStoreBrandMutation.mutateAsync({ storeId: id, isBrand: next })
+                    } catch (err) {
+                      setIsBrand(prev)
+                      message.error(err?.message ?? t('stores.edit.brandErr'))
+                    }
+                  }}
+                />
+              </label>
+            ) : null}
           </div>
           <Input
             label={t('stores.edit.storeName')}
@@ -462,7 +381,7 @@ export function StoreEditPage({ section: sectionType = null }) {
                 value: option.value,
                 label: t(option.i18nKey),
               }))}
-              onChange={handleCurrencyChange}
+              onChange={(next) => next !== form.currency && setCurrencyAsk(next)}
             />
             <p className="text-xs text-slate-500 mt-1">{t('stores.edit.currencyDesc')}</p>
           </div>
@@ -478,18 +397,18 @@ export function StoreEditPage({ section: sectionType = null }) {
             description={
               form.currency === 'syp'
                 ? t('stores.edit.exchangeRateSypDesc')
-                : useSystemExchangeRate
+                : form.useSystemRate
                   ? t('stores.edit.exchangeRateSystemDesc')
-                  : t('stores.edit.exchangeRateDesc')
+                  : t(isAdmin ? 'stores.edit.exchangeRateDesc' : 'stores.edit.exchangeRateAdminOnly')
             }
-            disabled={form.currency === 'syp' || useSystemExchangeRate}
-            required={form.currency === 'usd' && !useSystemExchangeRate}
+            disabled={!isAdmin || form.currency === 'syp' || form.useSystemRate}
+            required={isAdmin && form.currency === 'usd' && !form.useSystemRate}
           />
-          {form.currency === 'usd' ? (
+          {isAdmin && form.currency === 'usd' ? (
             <label className="inline-flex items-center gap-3 self-center cursor-pointer select-none">
               <Switch
-                checked={useSystemExchangeRate}
-                onChange={setUseSystemExchangeRate}
+                checked={form.useSystemRate}
+                onChange={(useSystemRate) => setForm((prev) => ({ ...prev, useSystemRate }))}
               />
               <span className="text-sm text-slate-700">
                 {t('stores.edit.useSystemExchangeRate')}

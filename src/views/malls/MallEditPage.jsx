@@ -12,7 +12,9 @@ import {
   mallExchangeRateForApi,
 } from '../../models/Mall.js'
 import { queryKeys } from '../../query/queryKeys.js'
+import { useMallProductsViewModel } from '../../viewmodels/useMallProductsViewModel.js'
 import { useMallsViewModel } from '../../viewmodels/useMallsViewModel.js'
+import { DEFAULT_PAGE_SIZE } from '../../components/tables/tableDefaults.js'
 import { resolvePublicMediaUrl } from '../../utils/mediaUrl.js'
 import { Card } from '../../components/ui/Card.jsx'
 import { Button } from '../../components/ui/Button.jsx'
@@ -31,6 +33,11 @@ export function MallEditPage() {
     queryFn: () => mallService.getMall(id),
     enabled: id != null && id !== '',
   })
+
+  // The backend cannot convert a mall's prices, so it refuses a new currency once there are products.
+  // The first page of the section below (the same query), for its total.
+  const products = useMallProductsViewModel(id, { page: 1, pageSize: DEFAULT_PAGE_SIZE, search: '' })
+  const currencyLocked = products.loading || Boolean(products.error) || products.total > 0
 
   const [form, setForm] = useState({
     name: '',
@@ -183,6 +190,7 @@ export function MallEditPage() {
             setForm={setForm}
             mode="edit"
             disabled={pending}
+            currencyLocked={currencyLocked}
             mapOpen={mapOpen}
             setMapOpen={setMapOpen}
           />
@@ -233,7 +241,7 @@ export function MallEditPage() {
         </form>
       </Card>
 
-      {id ? <MallProductsSection mallId={id} /> : null}
+      {id ? <MallProductsSection mallId={id} currency={row?.currency} /> : null}
     </div>
   )
 }

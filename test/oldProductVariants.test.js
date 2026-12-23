@@ -80,6 +80,13 @@ test('a price change leaves the options as stored; changing an option sends them
   )
 })
 
+test('a price change leaves the stock alone: orders may have taken some since the page opened', () => {
+  const row = mapApiVariantToRow(variant(52, [{ attribute_key: 'color', value_en: 'Black' }]))
+  assert.equal('stock_quantity' in buildVariantUpdatePayload({ ...row, price: '900' }), false)
+  assert.equal(buildVariantUpdatePayload({ ...row, stock_quantity: '0' }).stock_quantity, 0)
+  assert.equal(buildVariantUpdatePayload({ ...row, stock_quantity: '12' }).stock_quantity, 12)
+})
+
 test('an untouched old product saves nothing; one edited variant saves alone', () => {
   const { rows } = kanza()
   const baseline = new Map(rows.map((row) => [row.variantId, variantUpdateFingerprint(row)]))

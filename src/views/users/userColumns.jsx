@@ -8,23 +8,6 @@ export function fullName(row) {
   return a || row?.full_name || row?.name || '—'
 }
 
-export function matchesUserSearch(row, query) {
-  const normalized = String(query ?? '').trim().toLowerCase()
-  if (!normalized) return true
-  return [
-    row?.id,
-    row?.user_id,
-    row?.first_name,
-    row?.last_name,
-    row?.full_name,
-    row?.name,
-    fullName(row),
-    row?.phone,
-    row?.phone_number,
-    row?.mobile,
-  ].some((value) => String(value ?? '').toLowerCase().includes(normalized))
-}
-
 /**
  * @param {(key: string, opts?: object) => string} t
  * @param {string} [role] a customer's or a driver's name opens their page

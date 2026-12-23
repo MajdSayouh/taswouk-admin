@@ -12,7 +12,8 @@ import {
 } from '../firebase/dashboardMessaging.js'
 
 /**
- * Bell feed: live FCM items (this session) + server notification log (GET /api/notifications/).
+ * Bell feed: live FCM items (this session) + the user's own log (GET /api/notifications/?mine=true).
+ * Opening an item marks it read, so it must never hold anyone else's.
  * Aligns with push_notification_system doc (bell lists recent activity).
  * Unread badge uses GET /api/notifications/unread-count when available.
  */
@@ -52,8 +53,8 @@ export function useAdminNotificationFeed(enabled) {
   }, [enabled])
 
   const logQuery = useQuery({
-    queryKey: queryKeys.notifications.all(),
-    queryFn: ({ signal }) => listNotifications({ signal }),
+    queryKey: queryKeys.notifications.mine(),
+    queryFn: ({ signal }) => listNotifications({ signal, mine: true }),
     enabled: Boolean(enabled),
     staleTime: 30_000,
   })

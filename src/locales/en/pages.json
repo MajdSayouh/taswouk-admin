@@ -63,7 +63,8 @@
     "couldNotLoad": "Could not load",
     "deleteFailed": "Delete failed",
     "noData": "No data",
-    "searchEllipsis": "Search…"
+    "searchEllipsis": "Search…",
+    "saveFailed": "Save failed"
   },
   "dashboard": {
     "users": "Users (admin API)",
@@ -863,7 +864,8 @@
       "justNow": "just now",
       "minutesAgo": "{{count}}m",
       "hoursAgo": "{{count}}h",
-      "daysAgo": "{{count}}d"
+      "daysAgo": "{{count}}d",
+      "loadError": "Could not load the moderation queue"
     },
     "review": {
       "backToQueue": "Back to queue",
@@ -1120,6 +1122,12 @@
       "titleStore": "Deposit · {{store}}",
       "action": "Record deposit",
       "actionTo": "Record a deposit for {{store}}",
+      "review": {
+        "waiting": "Waiting for accounting",
+        "refused": "Refused by accounting"
+      },
+      "reviewReason": "Refused because: {{reason}}",
+      "heldLine": "{{amount}} SYP goes back to the customer's wallet once accounting confirms the deposit arrived.",
       "amountLine": "Deposit: {{amount}} SYP",
       "remainingLine": "Due on delivery: {{amount}} SYP",
       "tagAmount": "deposit {{amount}}",
@@ -1368,7 +1376,8 @@
     "awaitingDeliveryConfirm": "Awaiting delivery confirmation",
     "durationDays": "{{count}}d",
     "durationHours": "{{count}}h",
-    "durationMinutes": "{{count}}m"
+    "durationMinutes": "{{count}}m",
+    "colTotal": "Total"
   },
   "orderChanges": {
     "sectionTitle": "Order changes",
@@ -1450,9 +1459,6 @@
       "yes": "Read",
       "no": "Unread"
     },
-    "markRead": "Mark read",
-    "markReadSuccess": "Marked as read.",
-    "markReadError": "Could not mark as read.",
     "send": {
       "cardTitle": "Send to users",
       "apiPath": "POST /api/notifications/send",
@@ -1485,8 +1491,7 @@
       "type": "Type",
       "status": "Status",
       "read": "Read",
-      "error": "Error",
-      "actions": "Actions"
+      "error": "Error"
     }
   },
   "drivers": {
@@ -1597,10 +1602,6 @@
     },
     "formParent": "Parent category",
     "formParentPh": "Select category",
-    "logo": "Category image",
-    "logoHint": "Upload an image for this mall category or subcategory.",
-    "logoUpload": "Choose image",
-    "logoRemove": "Remove image",
     "logoRemoved": "Logo removed",
     "ruleCategoryName": "Category name is required",
     "ruleSubName": "Subcategory name is required",
@@ -1802,7 +1803,7 @@
       "addressGov": "Address (governorate)",
       "addressPlaceholder": "Select a governorate",
       "currency": "Currency",
-      "currencyDesc": "A custom exchange rate applies only to USD stores.",
+      "currencyDesc": "Changing the currency converts every price of the store, after a preview and your confirmation.",
       "exchangeRate": "Exchange rate",
       "exchangeRateDesc": "Enter a positive rate. Up to two decimal places are stored.",
       "exchangeRateSypDesc": "SYP stores do not need an exchange rate.",
@@ -1825,7 +1826,8 @@
       "backStores": "Back to stores",
       "productsCount": "Products: {{count}}",
       "productsCountHint": "Every product of this store, hidden ones included. Click to view them.",
-      "addProduct": "+ Add product"
+      "addProduct": "+ Add product",
+      "exchangeRateAdminOnly": "The exchange rate is set by the administration."
     },
     "types": {
       "global": "Global store",
@@ -2020,6 +2022,22 @@
       "confirmOk": "Delete {{count}} products",
       "success": "{{count}} products deleted",
       "error": "Could not delete the products"
+    },
+    "convertCurrency": {
+      "title": "Convert the currency of “{{store}}”",
+      "intro": "Every price of the store is converted from {{from}} to {{to}}, then its currency changes.",
+      "rate": "Exchange rate (leave empty for the store's, or the system-wide one)",
+      "recalculate": "Recalculate",
+      "summary": "{{products}} products and {{variants}} variants will be repriced, at {{rate}} SYP to the dollar.",
+      "bundles": "{{count}} bundle offers are converted with them.",
+      "offersCleared": "{{count}} offers are removed: after converting and rounding they are no longer below the original price.",
+      "ratePinned": "This rate becomes the store's own. The administration can put it back on the system-wide rate from this page.",
+      "noUndo": "There is no undo: converting back later may give slightly different figures, because of rounding.",
+      "before": "Price now",
+      "after": "After converting",
+      "confirm": "Convert every price to {{to}}",
+      "done": "{{count}} products converted",
+      "failed": "Could not convert the currency"
     }
   },
   "restaurants": {
@@ -2323,7 +2341,8 @@
       "exchangeRateHint": "Optional. Leave empty to use the system-wide exchange rate.",
       "exchangeRateError": "Enter an exchange rate greater than 0 and less than 10,000,000,000, or leave it empty.",
       "priceMatch": "Price match enabled",
-      "active": "Active"
+      "active": "Active",
+      "currencyLocked": "This mall's product prices are in its current currency and cannot be converted, so the currency is locked while it has products."
     },
     "products": {
       "title": "Products in this mall",
@@ -2334,7 +2353,7 @@
       "totalCount": "{{count}} products",
       "colName": "Product",
       "colCategory": "Category",
-      "colPrice": "Price (SYP)",
+      "colPrice": "Price",
       "colAvailable": "Available",
       "createModalTitle": "Add a product",
       "createSubmit": "Add",
@@ -2355,7 +2374,8 @@
       "updateErr": "Could not update assignment",
       "removed": "Product deleted",
       "removeErr": "Could not delete the product",
-      "importPricesHint": "Export the current file, edit names, prices or categories in that same file, then import it to bulk-update this mall's products."
+      "importPricesHint": "Export the current file, edit names, prices or categories in that same file, then import it to bulk-update this mall's products.",
+      "priceConverted": "Converted price in search results. Clear the search to edit it."
     }
   },
   "externalShops": {
@@ -2460,7 +2480,12 @@
     "formParentPh": "Select category",
     "ruleCategoryName": "Category name is required",
     "ruleSubName": "Subcategory name is required",
-    "ruleParent": "Parent category is required"
+    "ruleParent": "Parent category is required",
+    "logo": "Category image",
+    "logoHint": "Upload an image for this mall category or subcategory.",
+    "logoUpload": "Choose image",
+    "logoRemove": "Remove image",
+    "logoRemoved": "Category image removed"
   },
   "banners": {
     "list": {
@@ -2587,19 +2612,14 @@
   },
   "exchangeRate": {
     "title": "Exchange rate",
-    "intro": "Choose the pricing currency. Syrian currency always saves exchange rate as 1; dollar requires a manual exchange rate.",
-    "fieldCurrency": "Currency",
-    "fieldRate": "Exchange rate",
-    "currencyRequired": "Choose a currency",
-    "exchangeRateInvalid": "Enter an integer exchange rate of at least 1.",
+    "intro": "The platform's dollar rate. It prices every USD store that has no rate of its own.",
+    "fieldRate": "Syrian pounds per US dollar",
+    "exchangeRateInvalid": "Enter an exchange rate above zero.",
     "saved": "Exchange rate saved",
     "saveFailed": "Could not save exchange rate",
-    "sypHint": "Syrian currency forces the exchange rate to 1.",
-    "usdHint": "Enter the current dollar exchange rate as an integer.",
-    "currency": {
-      "usd": "US Dollar ($)",
-      "syp": "Syrian Pound (SYP)"
-    }
+    "confirmTitle": "Change the exchange rate?",
+    "confirmBody": "From {{from}} to {{to}} SYP per dollar. Customers see new prices at once in every USD store without its own rate.",
+    "loadFailed": "Could not load the current exchange rate"
   },
   "customer": {
     "unnamed": "Customer #{{id}}",
@@ -2647,6 +2667,24 @@
       "loadError": "Could not load the customer's balance",
       "backendMissing": "The balance sources are not available yet: the server update behind them has not been deployed.",
       "backToCustomer": "Customer page",
+      "credit": {
+        "button": "Add balance",
+        "modalTitle": "Add balance to {{name}}'s wallet",
+        "hint": "The amount is added to the customer's balance right away and they can spend it. It is recorded under your name with the note; the customer sees neither.",
+        "amount": "Amount in new Syrian pounds",
+        "amountRequired": "Enter an amount above zero",
+        "amountPrecision": "Two decimals at most",
+        "preview": "Worth {{old}} old pounds. Balance after adding: {{balance}}",
+        "note": "Note",
+        "notePlaceholder": "Why the balance is added, e.g. compensation for a late order",
+        "noteRequired": "Write why the balance is added",
+        "submit": "Add balance",
+        "success": "{{amount}} added to the wallet. The balance is now {{balance}}",
+        "refused": "The balance was not added.",
+        "unknown": "The server did not confirm, and the amount may have been added. Try again with the same amount and note: it will not be added twice.",
+        "recorded": "Your earlier try went through and its amount was added. Check the wallet entries, and press «Add balance» again only to add another amount.",
+        "unavailable": "Adding balance is not available yet: the server update behind it has not been deployed."
+      },
       "balance": "Current balance",
       "credited": "Total put into the wallet",
       "spent": "Total taken out",
@@ -2860,7 +2898,7 @@
     }
   },
   "adminUsers": {
-    "searchPlaceholder": "Search this table by name, ID, or phone…",
+    "searchPlaceholder": "Search all accounts by name, ID, phone, or store…",
     "searchResults": "{{shown}} of {{total}} users",
     "title": "Users ({{count}})",
     "roleTitle": "{{role}} ({{count}})",
@@ -2880,7 +2918,8 @@
       "CUSTOMER": "Customers",
       "SELLER": "Sellers",
       "DELIVERY": "Delivery",
-      "UNKNOWN": "Other"
+      "UNKNOWN": "Other",
+      "MOLL": "Malls"
     }
   },
   "profile": {

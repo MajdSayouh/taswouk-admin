@@ -109,7 +109,7 @@ test('admins get four cards, sellers only «طلبات جديدة»', () => {
 })
 
 test('quick actions follow who may use each page', () => {
-  assert.deepEqual(quickActions(false).map((a) => a.to), ['/products/create', '/stores/create', '/coupons/create'])
+  assert.deepEqual(quickActions(false).map((a) => a.to), ['/products/create', '/stores/create'])
   assert.deepEqual(quickActions(true).map((a) => a.to), [
     '/products/create', '/stores/create', '/coupons/create', '/notifications/send', '/merchants',
   ])

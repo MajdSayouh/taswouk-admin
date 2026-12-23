@@ -1,9 +1,9 @@
-// Notification log first; actions link to broadcast / send-to-user routes.
+// Notification log first; actions link to broadcast / send-to-user routes. The log is everyone's, so
+// nothing here marks a row read: that is for the person who received it (the bell does it for ours).
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Alert, Button as AntButton, Spin, Table, Tag, message } from 'antd'
-import { CheckCircleOutlined } from '@ant-design/icons'
+import { Alert, Spin, Table, Tag } from 'antd'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { buildDashboardPagination, DASHBOARD_TABLE_PROPS } from '../../components/tables/tableDefaults.js'
@@ -24,7 +24,7 @@ function formatDateTime(iso, locale) {
 
 export function NotificationsIndexPage() {
   const { t, i18n } = useTranslation('pages')
-  const { notifications, loading, error, refetch, markReadMutation } = useNotificationsViewModel()
+  const { notifications, loading, error, refetch } = useNotificationsViewModel()
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
 
@@ -131,44 +131,8 @@ export function NotificationsIndexPage() {
         render: (value) =>
           value ? <span className="text-sm text-red-600">{String(value)}</span> : <span>—</span>,
       },
-      {
-        title: t('notifications.table.actions'),
-        key: 'actions',
-        width: 148,
-        align: 'center',
-        fixed: 'right',
-        render: (_, record) => {
-          const id = Number(record.id)
-          const read = Boolean(record.is_read)
-          if (!Number.isInteger(id) || id <= 0 || read) {
-            return <span className="text-slate-300 text-xs">—</span>
-          }
-          return (
-            <AntButton
-              type="default"
-              size="small"
-              icon={<CheckCircleOutlined className="text-[#FF7D29]" />}
-              loading={markReadMutation.isPending && markReadMutation.variables === id}
-              className="!rounded-full !px-3 !h-8 !border-slate-200 !text-slate-700 !bg-white hover:!border-[#FF7D29] hover:!text-[#FF7D29] !shadow-sm !font-medium !inline-flex !items-center !gap-1.5"
-              onClick={async () => {
-                try {
-                  await markReadMutation.mutateAsync(id)
-                  message.success(t('notifications.markReadSuccess'))
-                } catch (e) {
-                  const detail = e && typeof e === 'object' && 'message' in e ? String(e.message) : ''
-                  message.error(
-                    detail ? `${t('notifications.markReadError')} ${detail}` : t('notifications.markReadError'),
-                  )
-                }
-              }}
-            >
-              {t('notifications.markRead')}
-            </AntButton>
-          )
-        },
-      },
     ],
-    [markReadMutation, t, i18n.language],
+    [t, i18n.language],
   )
 
   return (
