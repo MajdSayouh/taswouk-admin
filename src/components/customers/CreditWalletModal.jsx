@@ -29,7 +29,9 @@ export function CreditWalletModal({ open, customerId, name, balance, onClose }) 
   // Kept until the server answers for it, also when the dialog is closed and opened again.
   const requestId = useRef(/** @type {string | null} */ (null))
   const typed = Form.useWatch('amount', form)
-  const amount = adjustmentAmountProblem(typed) == null ? Number(typed) : null
+  // Nothing to preview after a lost answer: the amount may be in `balance` already.
+  const amount =
+    adjustmentAmountProblem(typed) == null && failure?.kind !== 'unknown' ? Number(typed) : null
 
   const handleSubmit = async () => {
     if (submitting) return
@@ -125,7 +127,6 @@ export function CreditWalletModal({ open, customerId, name, balance, onClose }) 
           <Form.Item
             name="note"
             label={t('customer.wallet.credit.note')}
-            className="!mb-0"
             rules={[{ required: true, whitespace: true, message: t('customer.wallet.credit.noteRequired') }]}
           >
             <Input.TextArea
