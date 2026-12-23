@@ -1,24 +1,25 @@
 // View component: top bar — session + optional cached user from auth store (GET /me refreshed on layout mount).
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Segmented } from 'antd'
 import { LogoutOutlined, MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore, isAdminRole } from '../../store/authStore.js'
 import { useUiStore } from '../../store/uiStore.jsx'
-import { deactivateDashboardFirebaseDevice } from '../../firebase/dashboardMessaging.js'
+import { signOut } from '../../services/sessionService.js'
+import { openNotificationUrl } from '../../utils/notificationLink.js'
 import { useAdminNotificationFeed } from '../../hooks/useAdminNotificationFeed.js'
 import { Button } from '../ui/Button'
 import { NewOrderSoundToggle } from './NewOrderSoundToggle.jsx'
 
 export function Topbar({ title }) {
   const { t, i18n: i18nInstance } = useTranslation()
+  const navigate = useNavigate()
   const sidebarOpen = useUiStore((s) => s.sidebarOpen)
   const setSidebarOpen = useUiStore((s) => s.setSidebarOpen)
   const token = useAuthStore((s) => s.token)
   const user = useAuthStore((s) => s.user)
-  const logout = useAuthStore((s) => s.logout)
   const isAdmin = Boolean(user && isAdminRole(user.role))
   const [isBellOpen, setIsBellOpen] = useState(false)
   const bellContainerRef = useRef(null)
@@ -52,10 +53,8 @@ export function Topbar({ title }) {
   const notificationCount = Math.min(99, unreadCount)
 
   useLayoutEffect(() => {
-    if (!isBellOpen || !bellBtnRef.current) {
-      setBellPanelPos(null)
-      return undefined
-    }
+    // Closed, the panel is not drawn; opened again, this places it before the first paint.
+    if (!isBellOpen || !bellBtnRef.current) return undefined
     function updatePos() {
       const el = bellBtnRef.current
       if (!el) return
@@ -98,14 +97,6 @@ export function Topbar({ title }) {
     }
   }, [isBellOpen])
 
-  async function handleSignOut() {
-    try {
-      await deactivateDashboardFirebaseDevice()
-    } finally {
-      logout()
-    }
-  }
-
   return (
     <header className="h-16 border-b border-slate-200 bg-white/80 backdrop-blur flex items-center justify-between px-4 lg:px-8 gap-3">
       <div className="min-w-0 flex-1 flex items-center gap-3">
@@ -147,7 +138,7 @@ export function Topbar({ title }) {
           <Button
             type="button"
             variant="ghost"
-            onClick={() => void handleSignOut()}
+            onClick={() => void signOut()}
             aria-label={t('topbar.signOut')}
             title={t('topbar.signOut')}
             className="max-sm:!px-2"
@@ -221,7 +212,7 @@ export function Topbar({ title }) {
                           onClick={() => {
                             setIsBellOpen(false)
                             void markBellItemRead(item).catch(() => undefined)
-                            if (item.url) window.location.href = item.url
+                            openNotificationUrl(item.url, navigate)
                           }}
                           className={`w-full text-start rounded-lg px-2 py-2 hover:bg-slate-50 transition-colors ${
                             item.source === 'log' && !item.isRead ? 'bg-orange-50/60' : ''

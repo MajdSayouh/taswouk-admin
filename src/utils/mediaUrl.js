@@ -3,23 +3,17 @@
  * (that route is `GET /api/products/{product_id:int}`).
  *
  * Stored paths look like `products/logo.png` → request **`/media/products/logo.png`**
- * → full URL `https://test.taswouk.com/media/products/logo.png`.
+ * → on the API's host, or the dashboard's own when none is configured (utils/apiBase.js).
  *
  * Override with `VITE_PRODUCT_IMAGE_GET_PATH_TEMPLATE` (placeholders: `{path}`, `{basename}`, `{productId}`).
  */
-
-const DEFAULT_HOST = 'https://test.taswouk.com'
+import { apiBaseFromEnv } from './apiBase.js'
 
 function mediaBaseUrl() {
-  const fromMedia = import.meta.env.VITE_PUBLIC_MEDIA_BASE_URL
-  if (fromMedia != null && String(fromMedia).trim() !== '') {
-    return String(fromMedia).trim().replace(/\/$/, '')
-  }
-  const fromApi = import.meta.env.VITE_API_BASE_URL
-  if (fromApi != null && String(fromApi).trim() !== '') {
-    return String(fromApi).trim().replace(/\/$/, '')
-  }
-  return DEFAULT_HOST
+  return (
+    apiBaseFromEnv(import.meta.env.VITE_PUBLIC_MEDIA_BASE_URL) ||
+    apiBaseFromEnv(import.meta.env.VITE_API_BASE_URL)
+  )
 }
 
 /** Optional segment after origin (rare). */

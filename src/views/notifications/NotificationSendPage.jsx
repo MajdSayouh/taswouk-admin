@@ -26,7 +26,7 @@ export function NotificationSendPage() {
   const [form] = Form.useForm()
 
   const usersQuery = useQuery({
-    queryKey: queryKeys.adminUsers.byRole('CUSTOMER'),
+    queryKey: queryKeys.adminUsers.recipients(),
     queryFn: fetchCustomerUserOptions,
   })
 

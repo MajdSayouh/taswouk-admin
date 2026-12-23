@@ -2,7 +2,8 @@
  * «العربون» (owner, 2026-12-09): an amount the customer paid before delivery, recorded by an
  * admin on one store row while it is confirmed or preparing. It comes off what the driver
  * collects (the row's `total_amount`), the customer is notified, a wrong one is voided with a
- * reason (never deleted), and a cancelled order returns every live one to the Taswouk wallet.
+ * reason (never deleted), and a cancelled order returns every live one to the Taswouk wallet —
+ * one the accountants still have to confirm (`review`) only once they do, a refused one never.
  *
  * Since 2026-12-20 (Dana's request) it may come by hand of a delivery person, with their name
  * when known, or through a delivery company, with its name; the company's charge and its
@@ -263,7 +264,8 @@ function person(value) {
  *   shippingCost: number | null, note: string,
  *   receiptUrl: string | null, recordedBy: { id: unknown, name: string } | null,
  *   recordedAt: string | null, voidedAt: string | null, voidedBy: { id: unknown, name: string } | null,
- *   voidReason: string, refundedAt: string | null, state: 'voided' | 'refunded' | 'live'
+ *   voidReason: string, refundedAmount: number, refundedAt: string | null,
+ *   review: string, reviewReason: string, state: 'voided' | 'refunded' | 'live'
  * }} OrderDeposit
  */
 
@@ -295,7 +297,10 @@ export function normalizeDeposits(data) {
           voidedAt: row.voided_at ? String(row.voided_at) : null,
           voidedBy: person(row.voided_by),
           voidReason: String(row.void_reason ?? '').trim(),
+          refundedAmount: toNumber(row.refunded_amount) ?? 0,
           refundedAt: row.refunded_to_wallet_at ? String(row.refunded_to_wallet_at) : null,
+          review: String(row.review ?? ''),
+          reviewReason: String(row.review_reason ?? '').trim(),
         }
         return { ...deposit, state: depositState(deposit) }
       }),
@@ -309,6 +314,31 @@ export function liveDepositTotal(deposits) {
       .filter((deposit) => depositState(deposit) === 'live')
       .reduce((sum, deposit) => sum + cents(deposit.amount ?? 0), 0) / 100
   )
+}
+
+/**
+ * The accountants' word still missing on a live deposit, or their refusal, for its tag; null when
+ * there is nothing to say (confirmed, or one that waits for no one).
+ * @param {{ review?: string, voidedAt?: unknown, refundedAt?: unknown }} deposit
+ * @returns {'waiting' | 'refused' | null}
+ */
+export function depositReviewTag(deposit) {
+  const review = deposit?.review
+  return depositState(deposit) === 'live' && (review === 'waiting' || review === 'refused') ? review : null
+}
+
+/**
+ * What goes to the customer's wallet once the accountants confirm: on a cancelled order all that is
+ * left of the waiting deposits, otherwise what is above the order since it got smaller while they waited.
+ * @param {OrderDeposit[]} deposits
+ * @param {{ status: string, depositAmount: number }} order — `depositAmount`: what the order counts of them
+ */
+export function heldDepositAmount(deposits, { status, depositAmount }) {
+  const left = (rows) => rows.reduce((sum, row) => sum + cents(row.amount) - cents(row.refundedAmount ?? 0), 0)
+  const live = deposits.filter((deposit) => depositState(deposit) === 'live')
+  const waiting = left(live.filter((deposit) => deposit.review === 'waiting'))
+  if (status === 'cancelled') return waiting / 100
+  return Math.max(0, Math.min(waiting, left(live) - cents(depositAmount))) / 100
 }
 
 /**

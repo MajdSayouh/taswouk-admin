@@ -33,10 +33,19 @@ export async function loginRequest(credentials) {
 }
 
 /**
- * Client-side logout placeholder. Add POST `/api/accounts/logout` here if the API exposes it.
+ * POST /api/accounts/auth/logout — the server forgets this refresh token. Needs no access token.
+ * @param {string} refreshToken
  */
-export async function logoutRequest() {
-  return Promise.resolve()
+export async function logoutRequest(refreshToken) {
+  await apiClient.post(
+    '/api/accounts/auth/logout',
+    { refresh_token: refreshToken },
+    {
+      skipAuthHeader: true,
+      skipAuthLogout: true,
+      skipGlobalErrorMessage: true,
+    },
+  )
 }
 
 /**

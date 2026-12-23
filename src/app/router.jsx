@@ -271,14 +271,6 @@ export function AppRoutes() {
             }
           />
           <Route
-            path="drivers"
-            element={
-              <LazyPage>
-                <DriversListPage />
-              </LazyPage>
-            }
-          />
-          <Route
             path="categories"
             element={
               <LazyPage>
@@ -310,31 +302,39 @@ export function AppRoutes() {
               </LazyPage>
             }
           />
-          <Route
-            path="coupons"
-            element={
-              <LazyPage>
-                <CouponsListPage />
-              </LazyPage>
-            }
-          />
-          <Route
-            path="coupons/create"
-            element={
-              <LazyPage>
-                <CouponCreatePage />
-              </LazyPage>
-            }
-          />
-          <Route
-            path="coupons/:id/edit"
-            element={
-              <LazyPage>
-                <CouponEditPage />
-              </LazyPage>
-            }
-          />
           <Route element={<RequireAdmin />}>
+            <Route
+              path="drivers"
+              element={
+                <LazyPage>
+                  <DriversListPage />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="coupons"
+              element={
+                <LazyPage>
+                  <CouponsListPage />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="coupons/create"
+              element={
+                <LazyPage>
+                  <CouponCreatePage />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="coupons/:id/edit"
+              element={
+                <LazyPage>
+                  <CouponEditPage />
+                </LazyPage>
+              }
+            />
             <Route
               path="drivers/live"
               element={

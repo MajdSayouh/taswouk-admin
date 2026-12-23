@@ -63,6 +63,7 @@ export function MallCategoriesListPage() {
     subcategories,
     subcategoriesByCategory,
     loading,
+    saving,
     error,
     createCategory,
     updateCategory,
@@ -206,6 +207,29 @@ export function MallCategoriesListPage() {
     setCategoryModalOpen(true)
   }
 
+  /** Runs a dialog's save. A field left wrong is marked by the form already. */
+  async function submit(save) {
+    try {
+      await save()
+    } catch (err) {
+      if (!err?.errorFields) message.error(err?.message ?? t('shared.saveFailed'))
+    }
+  }
+
+  /**
+   * Once the category is saved, what follows (picture, first subcategory) only warns: the dialog
+   * staying open for it made the category again on the next click.
+   */
+  async function afterSaved(step) {
+    try {
+      await step()
+      return true
+    } catch (err) {
+      message.warning(err?.message ?? t('shared.saveFailed'))
+      return false
+    }
+  }
+
   async function submitCategory() {
     const values = await categoryForm.validateFields()
     const payload = {
@@ -215,7 +239,7 @@ export function MallCategoriesListPage() {
     }
     if (editingCategory) {
       await updateCategory(editingCategory.id, payload)
-      if (categoryLogoFile) await uploadCategoryLogo(editingCategory.id, categoryLogoFile)
+      if (categoryLogoFile) await afterSaved(() => uploadCategoryLogo(editingCategory.id, categoryLogoFile))
       message.success(t('mallCategories.categoryUpdated'))
     } else {
       const created = await createCategory(payload)
@@ -227,19 +251,21 @@ export function MallCategoriesListPage() {
         created?.data?.category_id ??
         null
       if (categoryLogoFile && parentId != null) {
-        await uploadCategoryLogo(parentId, categoryLogoFile)
+        await afterSaved(() => uploadCategoryLogo(parentId, categoryLogoFile))
       }
       const subcategoryName = String(values.subcategory_name ?? '').trim()
       if (subcategoryName) {
         if (parentId == null) {
           message.warning(t('mallCategories.subcategoryCreateNeedsParent'))
         } else {
-          await createSubcategory({
-            name: subcategoryName,
-            category_id: Number(parentId),
-            is_active: Boolean(values.is_active),
-          })
-          message.success(t('mallCategories.categoryWithSubCreated'))
+          const withSub = await afterSaved(() =>
+            createSubcategory({
+              name: subcategoryName,
+              category_id: Number(parentId),
+              is_active: Boolean(values.is_active),
+            }),
+          )
+          message.success(t(withSub ? 'mallCategories.categoryWithSubCreated' : 'mallCategories.categoryCreated'))
         }
       } else {
         message.success(t('mallCategories.categoryCreated'))
@@ -293,7 +319,7 @@ export function MallCategoriesListPage() {
       const subcategoryId =
         created?.id ?? created?.category_id ?? created?.categoryId ?? created?.data?.id ?? null
       if (subLogoFile && subcategoryId != null) {
-        await uploadCategoryLogo(subcategoryId, subLogoFile)
+        await afterSaved(() => uploadCategoryLogo(subcategoryId, subLogoFile))
       }
       message.success(t('mallCategories.subCreated'))
     }
@@ -591,7 +617,8 @@ export function MallCategoriesListPage() {
           setCategoryModalOpen(false)
           setCategoryLogoFile(null)
         }}
-        onOk={submitCategory}
+        onOk={() => submit(submitCategory)}
+        confirmLoading={saving}
         okText={editingCategory ? t('shared.save') : t('shared.create')}
       >
         <Form form={categoryForm} layout="vertical">
@@ -646,7 +673,8 @@ export function MallCategoriesListPage() {
           setSubModalOpen(false)
           setSubLogoFile(null)
         }}
-        onOk={submitSubcategory}
+        onOk={() => submit(submitSubcategory)}
+        confirmLoading={saving}
         okText={editingSub ? t('shared.save') : t('shared.create')}
       >
         <Form form={subForm} layout="vertical">

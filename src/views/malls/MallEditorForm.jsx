@@ -17,9 +17,10 @@ const MALL_CURRENCY_OPTIONS = [
  *   setForm: import('react').Dispatch<import('react').SetStateAction<Record<string, unknown>>>
  *   mode: 'create' | 'edit'
  *   disabled?: boolean
- * }} props
+ *   currencyLocked?: boolean
+ * }} props — `currencyLocked`: the mall has products, priced in the currency it has
  */
-export function MallEditorForm({ form, setForm, mode, disabled = false, mapOpen, setMapOpen }) {
+export function MallEditorForm({ form, setForm, mode, disabled = false, currencyLocked = false, mapOpen, setMapOpen }) {
   const { t } = useTranslation('pages')
 
   function handleChange(ev) {
@@ -133,7 +134,7 @@ export function MallEditorForm({ form, setForm, mode, disabled = false, mapOpen,
         <Select
           className="w-full"
           size="large"
-          disabled={disabled}
+          disabled={disabled || currencyLocked}
           value={String(form.currency ?? 'syp').toLowerCase()}
           options={MALL_CURRENCY_OPTIONS.map((option) => ({
             value: option.value,
@@ -149,7 +150,7 @@ export function MallEditorForm({ form, setForm, mode, disabled = false, mapOpen,
             }))
           }
         />
-        <p className="text-xs text-slate-500 mt-1">{t('malls.editor.currencyHint')}</p>
+        <p className="text-xs text-slate-500 mt-1">{t(currencyLocked ? 'malls.editor.currencyLocked' : 'malls.editor.currencyHint')}</p>
       </div>
       <Input
         label={t('malls.editor.exchangeRate')}

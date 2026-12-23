@@ -24,6 +24,8 @@ export const queryKeys = {
     all: () => ['orders'],
     // Under 'orders' so any order change that refreshes the list refreshes the badge too.
     pending: () => ['orders', 'pending'],
+    // Under 'orders': an order that changes may leave the drivers' offers.
+    openOffers: () => ['orders', 'openOffers'],
     detail: (id, orderType) => ['orders', 'detail', String(id ?? ''), String(orderType ?? '')],
     supplierSources: (id) => ['orders', 'supplierSources', String(id ?? '')],
     addable: (id, params) => ['orders', 'addable', String(id ?? ''), params ?? {}],
@@ -104,12 +106,12 @@ export const queryKeys = {
   },
   adminUsers: {
     all: () => ['adminUsers'],
-    // `page`/`pageSize` are optional so existing callers that just want "all of this
-    // role" (dropdowns) keep their original cache key; paginated table views pass them.
-    byRole: (role, page, pageSize) =>
-      page == null
-        ? ['adminUsers', 'role', String(role)]
-        : ['adminUsers', 'role', String(role), 'page', page, pageSize],
+    // The first page of a role (lookups), or the page a table asked for (`params`).
+    byRole: (role, params) =>
+      params == null ? ['adminUsers', 'role', String(role)] : ['adminUsers', 'role', String(role), 'page', params],
+    // Not `byRole('CUSTOMER')`: these are the picker's options, not the API's answer.
+    recipients: () => ['adminUsers', 'recipients'],
+    counts: () => ['adminUsers', 'counts'],
   },
   drivers: {
     all: () => ['drivers'],
@@ -119,6 +121,8 @@ export const queryKeys = {
   },
   notifications: {
     all: () => ['notifications', 'log'],
+    // The bell's: only the signed-in user's own, under the log so one refresh covers both.
+    mine: () => ['notifications', 'log', 'mine'],
     unreadCount: () => ['notifications', 'unread-count'],
   },
   malls: {

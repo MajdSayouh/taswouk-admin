@@ -9,6 +9,7 @@ import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messagi
 import { notification } from 'antd'
 import i18n from '../i18n/i18n.js'
 import { resolveFcmToastDisplay } from '../utils/fcmPayload.js'
+import { openNotificationUrl } from '../utils/notificationLink.js'
 import { emitDashboardFcmForegroundToast } from './fcmUiBridge.js'
 import {
   getFirebaseVapidKey,
@@ -148,6 +149,13 @@ export async function deactivateDashboardFirebaseDevice() {
   }
 }
 
+/** Signed out: the next person sees none of these, and registers this browser as theirs. */
+export function forgetDashboardMessages() {
+  setLastSentToken('')
+  recentNotifications = []
+  notifySubscribers()
+}
+
 function translate(key, fallback) {
   const t = i18n.t(key, { ns: 'common', defaultValue: fallback })
   return typeof t === 'string' ? t : fallback
@@ -243,7 +251,9 @@ function handleForegroundPayload(payload) {
       placement,
       duration: 0,
       onClick: () => {
-        window.location.href = entry.url
+        openNotificationUrl(entry.url, (path) => {
+          window.location.assign(`${import.meta.env.BASE_URL.replace(/\/$/, '')}${path}`)
+        })
       },
     })
   }

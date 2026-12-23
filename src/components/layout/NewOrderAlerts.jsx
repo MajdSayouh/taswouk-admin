@@ -150,8 +150,13 @@ export function NewOrderAlerts() {
       },
     })
 
-    // The list page polls on its own; a new order should not wait for it.
-    void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all(), exact: true })
+    // The list page polls on its own; a new order should not wait for it. In a hidden tab the whole
+    // list is only marked out of date: returning to the tab loads it.
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.orders.all(),
+      exact: true,
+      refetchType: document.hidden ? 'none' : 'active',
+    })
 
     if (claimRing(newest)) {
       if (isRingEnabled()) playOrderRing()

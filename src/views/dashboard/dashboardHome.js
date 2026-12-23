@@ -42,8 +42,8 @@ export function attentionCards({ isAdmin, counts, loading = {} }) {
 }
 
 /**
- * Shortcuts, each where its page already allows it: products, stores and coupons can be created by
- * sellers too (their list pages show the same buttons); notifications and merchants are admin only.
+ * Shortcuts, each where the API allows it: products and stores can be created by sellers too;
+ * coupons, notifications and merchants are admin only.
  * @param {boolean} isAdmin
  * @returns {{ key: string, to: string }[]}
  */
@@ -51,10 +51,14 @@ export function quickActions(isAdmin) {
   const all = [
     { key: 'newProduct', to: '/products/create' },
     { key: 'newStore', to: '/stores/create' },
-    { key: 'newCoupon', to: '/coupons/create' },
   ]
   return isAdmin
-    ? [...all, { key: 'sendNotification', to: '/notifications/send' }, { key: 'merchants', to: '/merchants' }]
+    ? [
+        ...all,
+        { key: 'newCoupon', to: '/coupons/create' },
+        { key: 'sendNotification', to: '/notifications/send' },
+        { key: 'merchants', to: '/merchants' },
+      ]
     : all
 }
 

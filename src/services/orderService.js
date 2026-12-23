@@ -57,11 +57,16 @@ export async function getOrderSupplierSources(orderId) {
 }
 
 /**
- * GET /api/delivery/assignments — admin list of assigned orders (includes delivery_user_id).
+ * GET /api/delivery/assignments for one order — its assignment (includes delivery_user_id). Without
+ * the id the server answers with every live one and the latest finished.
+ * @param {number} orderId
+ * @param {'store' | 'mall' | null} [kind] — null when unknown: both orders of that number answer
  * @returns {Promise<unknown[]>}
  */
-export async function getDeliveryAssignments() {
-  const { data } = await apiClient.get('/api/delivery/assignments')
+export async function getOrderAssignments(orderId, kind = null) {
+  const { data } = await apiClient.get('/api/delivery/assignments', {
+    params: { order_id: orderId, ...(kind ? { order_kind: kind } : {}) },
+  })
   return Array.isArray(data) ? data : []
 }
 
@@ -106,6 +111,28 @@ export async function assignMallDeliveryOrder(orderId, deliveryUserId) {
     delivery_user_id: deliveryUserId,
   })
   return data
+}
+
+/**
+ * POST /api/delivery/offers/send-to-all — «إرسال لجميع السائقين» (admin, owner 2026-12-22): instead of
+ * naming a driver, the order's cart is offered to every driver on shift for 30 minutes, and the first
+ * to take it carries it. Store orders only.
+ * @param {number} orderId
+ * @returns {Promise<{ offer_id: number, order_ids: number[], recipients: number, seconds_left: number }>}
+ */
+export async function sendOrderToAllDrivers(orderId) {
+  const { data } = await apiClient.post('/api/delivery/offers/send-to-all', { order_id: orderId })
+  return data
+}
+
+/**
+ * GET /api/delivery/offers/open — what is on offer to the drivers now and nobody took yet (admin):
+ * the orders sent to all, and those offered on acceptance.
+ * @returns {Promise<unknown[]>}
+ */
+export async function getOpenDeliveryOffers() {
+  const { data } = await apiClient.get('/api/delivery/offers/open')
+  return Array.isArray(data) ? data : []
 }
 
 /**

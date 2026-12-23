@@ -94,6 +94,15 @@ function descriptionForPayload(description) {
 }
 
 /**
+ * On an update a description the user emptied goes out as "": the API skips a null, so the old text
+ * stayed. A form without the field (null) still leaves it alone.
+ */
+export function descriptionForUpdate(description) {
+  if (description == null) return null
+  return descriptionForPayload(description) ?? ''
+}
+
+/**
  * @param {import('axios').InternalAxiosRequestConfig} config
  */
 export function getProductWriteRequestPath(config) {
@@ -297,7 +306,7 @@ export function buildProductUpdatePayload(form, options = {}) {
     category_id: categoryId,
     size,
     colors,
-    description: descriptionForPayload(form.description),
+    description: descriptionForUpdate(form.description),
     price: form.price === '' || form.price == null ? null : Number(form.price),
     is_offer: form.isOffer != null ? Boolean(form.isOffer) : null,
     new_price: newPrice,

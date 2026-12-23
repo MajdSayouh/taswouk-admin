@@ -33,7 +33,8 @@ const BEFORE = {
     '/notifications', '/malls', '/mall-categories', '/external-shops', '/external-invoices', '/finance',
     '/sellers', '/profile',
   ],
-  seller: ['/home', '/orders', '/drivers', '/products', '/categories', '/stores', '/coupons', '/profile'],
+  // Not drivers and coupons (2026-12-23): the backend refuses both to sellers.
+  seller: ['/home', '/orders', '/products', '/categories', '/stores', '/profile'],
 }
 BEFORE.adminCutover = BEFORE.admin.filter((to) => to !== '/mall-categories')
 

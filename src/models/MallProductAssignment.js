@@ -13,6 +13,7 @@
  * @property {{ id: string, url: string, isFeatured: boolean }[]} productImages
  * @property {number | null} productCategoryId
  * @property {number} price
+ * @property {string} currency — of `price`: the mall's own, or SYP on a search hit
  * @property {boolean} isOffer
  * @property {number | null} comparePrice
  * @property {boolean} isAvailable
@@ -39,6 +40,7 @@ export function mapMallProductAssignmentFromApi(raw) {
       productCategory: '',
       productCategoryId: null,
       price: 0,
+      currency: '',
       isOffer: false,
       comparePrice: null,
       isAvailable: false,
@@ -86,6 +88,7 @@ export function mapMallProductAssignmentFromApi(raw) {
         ? (raw.product_category.id ?? null)
         : null,
     price: Number(raw.price) || 0,
+    currency: String(raw.currency ?? '').toUpperCase(),
     // `price` above is the EFFECTIVE price — what the customer pays — so an
     // offer does not change it, it only adds the original beside it. Named
     // after the server's `compare_price` rather than the store side's
@@ -100,4 +103,14 @@ export function mapMallProductAssignmentFromApi(raw) {
     hasVariants: Boolean(raw.has_variants),
     createdAt: raw.created_at ?? '',
   }
+}
+
+/**
+ * Whether the price on this row is the number the backend stores. The search endpoint is the
+ * customers' one and answers in SYP, so on a dollar mall a hit saved from here stored liras as dollars.
+ * @param {{ currency?: string }} row
+ * @param {string | null | undefined} mallCurrency
+ */
+export function isStoredMallPrice(row, mallCurrency) {
+  return !row.currency || row.currency === String(mallCurrency ?? '').toUpperCase()
 }

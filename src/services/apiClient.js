@@ -9,14 +9,18 @@
  *    Use `skipAuthHeader: true` for login/refresh (no access token yet).
  * 4. Response interceptor: on 401, if a `refreshToken` exists, tries
  *    `POST /api/accounts/auth/refresh-token` once, updates tokens, retries the request.
+ *    The session ends only when that refresh is refused (utils/sessionRefresh.js).
  *    Otherwise normalizes failures into `ApiError`; 401 with an access token clears session.
  *
  * @see https://test.taswouk.com/api/docs
  */
 import axios from 'axios'
 import { message } from 'antd'
-import { useAuthStore } from '../store/authStore.js'
+import i18n from '../i18n/i18n.js'
+import { syncAuthFromStorage, useAuthStore } from '../store/authStore.js'
+import { apiBaseFromEnv } from '../utils/apiBase.js'
 import { normalizeBearerToken, pickAccessToken, pickRefreshToken } from '../utils/authTokens.js'
+import { isSessionRefused, refreshSession } from '../utils/sessionRefresh.js'
 import {
   getProductWriteRequestPath,
   isProductWriteRequest,
@@ -24,8 +28,6 @@ import {
   parseRequestDataAsObject,
   sanitizeProductWritePayload,
 } from '../utils/productWritePayload.js'
-
-const DEFAULT_BASE_URL = 'https://test.taswouk.com'
 
 export class ApiError extends Error {
   constructor(messageText, { status, code, data } = {}) {
@@ -38,8 +40,6 @@ export class ApiError extends Error {
 }
 
 function resolveBaseURL() {
-  const fromEnv = import.meta.env.VITE_API_BASE_URL
-  const trimmed = fromEnv && String(fromEnv).trim()
   // Dev: same-origin `/api/*` so Vite can proxy and avoid browser CORS to the real API host.
   const useDevProxy =
     import.meta.env.DEV &&
@@ -47,7 +47,12 @@ function resolveBaseURL() {
   if (useDevProxy) {
     return ''
   }
-  return trimmed || DEFAULT_BASE_URL
+  return apiBaseFromEnv(import.meta.env.VITE_API_BASE_URL)
+}
+
+/** Common-namespace text in the current language. */
+function text(key) {
+  return i18n.t(key, { ns: 'common' })
 }
 
 /** Aborted/cancelled requests (e.g. React Query on route change) have no `response` — not offline. */
@@ -85,50 +90,49 @@ export const apiClient = axios.create({
 })
 
 /**
- * One refresh request shared by every concurrent 401 response. Refresh tokens may rotate, so
- * sending the same token several times can make later refreshes fail and incorrectly log out.
+ * One refresh shared by every concurrent 401 of this tab; `refreshSession` keeps the other tabs in
+ * step. Refresh tokens rotate, so sending the same one twice would end the session.
  * @type {Promise<string> | null}
  */
 let refreshSessionPromise = null
 
-async function refreshAccessToken() {
-  if (refreshSessionPromise) return refreshSessionPromise
+/** The newest tokens, whichever tab saved them. */
+function readSession() {
+  syncAuthFromStorage()
+  const { token, refreshToken } = useAuthStore.getState()
+  return { token: normalizeBearerToken(token), refreshToken: normalizeBearerToken(refreshToken) }
+}
 
-  const refreshToken = normalizeBearerToken(useAuthStore.getState().refreshToken)
-  if (!refreshToken) throw new Error('No refresh token available')
-
-  refreshSessionPromise = (async () => {
-    try {
+/** @param {string | null} failedToken — the access token the server just refused */
+function refreshAccessToken(failedToken) {
+  refreshSessionPromise ??= refreshSession({
+    failedToken,
+    readSession,
+    requestRefresh: async (refreshToken) => {
       const { refreshTokenRequest } = await import('./authService.js')
       const data = await refreshTokenRequest(refreshToken)
-      const access = pickAccessToken(data)
-      if (!access) throw new Error('No access token in refresh response')
-
-      // Do not restore a session after the user manually logged out while refresh was pending.
-      const currentRefresh = normalizeBearerToken(useAuthStore.getState().refreshToken)
-      if (currentRefresh !== refreshToken) {
-        throw new Error('Session changed while token refresh was pending')
-      }
-
-      useAuthStore.getState().setToken(access)
-      const rotatedRefresh = pickRefreshToken(data)
-      if (rotatedRefresh) useAuthStore.getState().setRefreshToken(rotatedRefresh)
-      return access
-    } catch (error) {
-      // Only expire the same session that initiated this refresh. This also prevents duplicate
-      // warnings when several failed API requests are waiting for the shared promise.
-      const currentRefresh = normalizeBearerToken(useAuthStore.getState().refreshToken)
-      if (currentRefresh === refreshToken) {
-        useAuthStore.getState().logout()
-        message.warning('Your session expired. Please sign in again.')
-      }
-      throw error
-    } finally {
-      refreshSessionPromise = null
-    }
-  })()
-
+      return { token: pickAccessToken(data), refreshToken: pickRefreshToken(data) }
+    },
+    saveSession: (tokens) => useAuthStore.getState().setTokens(tokens),
+    endSession: () => {
+      useAuthStore.getState().logout()
+      message.warning(text('session.expired'))
+    },
+    revoke: (refreshToken) => {
+      void import('./authService.js')
+        .then(({ logoutRequest }) => logoutRequest(refreshToken))
+        .catch(() => undefined)
+    },
+  }).finally(() => {
+    refreshSessionPromise = null
+  })
   return refreshSessionPromise
+}
+
+/** The access token a request went out with. */
+function sentAccessToken(config) {
+  const header = config.headers?.Authorization
+  return header ? String(header).split(' ').pop() : null
 }
 
 apiClient.interceptors.request.use(
@@ -175,7 +179,7 @@ apiClient.interceptors.response.use(
       if (refreshToken) {
         cfg._retryRefresh = true
         try {
-          const access = await refreshAccessToken()
+          const access = await refreshAccessToken(sentAccessToken(cfg))
           cfg.headers = cfg.headers || {}
           const scheme = String(import.meta.env.VITE_AUTH_SCHEME || 'Bearer').trim() || 'Bearer'
           cfg.headers.Authorization = `${scheme} ${access}`
@@ -183,6 +187,14 @@ apiClient.interceptors.response.use(
         } catch (refreshErr) {
           const rp = refreshErr?.response?.data ?? refreshErr?.data
           const rs = refreshErr?.response?.status ?? refreshErr?.status
+          if (refreshErr instanceof ApiError && !isSessionRefused(refreshErr)) {
+            // The refresh did not get through: the session stands, and this is not a 401 — a caller
+            // that takes one for «signed out» must not see it.
+            const unreachable = text(rs ? 'session.serverError' : 'session.networkError')
+            // One toast, however many requests were waiting for the same refresh.
+            if (!cfg.skipGlobalErrorMessage) message.error({ content: unreachable, key: 'session-refresh' })
+            return Promise.reject(new ApiError(unreachable, { status: rs, data: rp }))
+          }
           return Promise.reject(
             new ApiError(extractErrorMessage(rp ?? payload), {
               status: rs ?? status,
@@ -208,11 +220,11 @@ apiClient.interceptors.response.use(
     // to this branch on its first (non-retried) 401.
     if (status === 401 && hadToken && !cfg.skipAuthLogout && !cfg._retryRefresh) {
       useAuthStore.getState().logout()
-      message.warning('Your session expired. Please sign in again.')
+      message.warning(text('session.expired'))
     } else if (!cfg.skipGlobalErrorMessage && !error.response) {
-      message.error('Network error. Check your connection and try again.')
+      message.error(text('session.networkError'))
     } else if (!cfg.skipGlobalErrorMessage && status >= 500) {
-      message.error('Server error. Please try again later.')
+      message.error(text('session.serverError'))
     }
 
     const apiError = new ApiError(extractErrorMessage(payload), {

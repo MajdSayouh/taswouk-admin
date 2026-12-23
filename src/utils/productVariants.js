@@ -417,6 +417,8 @@ export function emptyVariantRow() {
     /** The options a saved variant had when it was loaded (see `attributesSignature`); blank for
      * a new row. A save sends the options only when they differ from these. */
     loadedAttributes: '',
+    /** Its stock when it was loaded, for the same reason; blank for a new row. */
+    loadedStock: '',
   }
 }
 
@@ -472,6 +474,7 @@ export function mapApiVariantToRow(v, lang = 'ar') {
     existingImages: imgs,
     imageFiles: [],
     loadedAttributes: '',
+    loadedStock: v?.stock_quantity != null ? String(v.stock_quantity) : '',
   }
   row.loadedAttributes = attributesSignature(buildVariantAttributes(row))
   return row
@@ -706,8 +709,10 @@ export function buildVariantUpdatePayload(row) {
   const unchanged =
     Boolean(row?.loadedAttributes) && attributesSignature(attributes) === row.loadedAttributes
   if (attributes.length > 0 && !unchanged) payload.attributes = attributes
+  // Only a stock that was changed: resending the loaded one with a price edit put back what orders
+  // took while the page was open.
   const stockQuantity = variantStockQuantityForApi(row)
-  if (stockQuantity != null) payload.stock_quantity = stockQuantity
+  if (stockQuantity != null && String(stockQuantity) !== row?.loadedStock) payload.stock_quantity = stockQuantity
   return payload
 }
 

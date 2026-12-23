@@ -395,7 +395,7 @@ export function DashboardPage() {
                           isAdmin
                             ? (key) => {
                                 const K = String(key).toUpperCase()
-                                if (['ADMIN', 'SELLER', 'CUSTOMER', 'DELIVERY', 'UNKNOWN'].includes(K)) {
+                                if (['ADMIN', 'SELLER', 'CUSTOMER', 'DELIVERY', 'MOLL', 'UNKNOWN'].includes(K)) {
                                   return t(`adminUsers.role.${K}`)
                                 }
                                 return K

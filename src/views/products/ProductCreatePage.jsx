@@ -1,7 +1,7 @@
 // View: create product (POST /api/products/). The section comes first (owner, 2026-12-17:
 // «اختار القسم أول»): without `?service=` the page shows the four sections; with it, the form
 // lists that section's stores only. `?storeId=` (a store's own page) locks the form on that store.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
@@ -25,6 +25,7 @@ import {
   validateCustomAttributes,
   OPTION_ERROR_MESSAGE_KEYS,
 } from '../../utils/productVariants.js'
+import { isOfferNotBelowPrice } from '../../utils/variantBuilder.js'
 import {
   categoriesForProductPicker,
   categoryScopeForStoreId,
@@ -84,7 +85,11 @@ export function ProductCreatePage() {
   const user = useAuthStore((s) => s.user)
   const isSeller = Boolean(user && isSellerRole(user.role))
   const [searchParams, setSearchParams] = useSearchParams()
-  const { createProduct, saving, error } = useProductsViewModel({ fetchOnMount: false })
+  const { createProduct, error } = useProductsViewModel({ fetchOnMount: false })
+  // From the click until the images, the video and the variants are saved too: with the product
+  // alone created, a second click made the product twice.
+  const [saving, setSaving] = useState(false)
+  const submitInFlightRef = useRef(false)
 
   const storesQuery = useQuery(storesListQuery())
 
@@ -236,6 +241,7 @@ export function ProductCreatePage() {
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (submitInFlightRef.current) return
     // «حفظ وإضافة منتج تاني» submits with intent=another: same save, then an empty form for the
     // next product (same store and categories) instead of going back to the list.
     const addAnother = event.nativeEvent?.submitter?.value === 'another'
@@ -272,6 +278,12 @@ export function ProductCreatePage() {
       scrollToProductSection('variants')
       return
     }
+    // The server refuses it, but only once the product exists: the typed variants were lost.
+    if (validVariants.some(isOfferNotBelowPrice)) {
+      message.error(t('products.builder.offerNotBelow'))
+      scrollToProductSection('variants')
+      return
+    }
     const optionsError = validVariants
       .map((row) => validateCustomAttributes(row.customAttributes))
       .find(Boolean)
@@ -281,6 +293,8 @@ export function ProductCreatePage() {
       return
     }
 
+    submitInFlightRef.current = true
+    setSaving(true)
     try {
       const created = await createProduct(form, { hasVariants: validVariants.length > 0 })
       const pid = created?.id
@@ -346,6 +360,9 @@ export function ProductCreatePage() {
     } catch {
       // Error surfaced via Alert, at the top of the page.
       scrollProductPageToTop()
+    } finally {
+      submitInFlightRef.current = false
+      setSaving(false)
     }
   }
 

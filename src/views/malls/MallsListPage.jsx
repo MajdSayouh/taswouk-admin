@@ -84,11 +84,15 @@ export function MallsListPage() {
     {
       title: t('malls.list.colName'),
       dataIndex: 'name',
-      filterDropdown: ColumnTextFilterDropdown({
-        value: colName,
-        onChange: setColName,
-        placeholder: t('shared.textFilter'),
-      }),
+      filterDropdown: ({ confirm }) => (
+        <ColumnTextFilterDropdown
+          placeholder={t('shared.textFilter')}
+          value={colName}
+          onApply={setColName}
+          onReset={() => setColName('')}
+          confirm={confirm}
+        />
+      ),
       filteredValue: colName ? [colName] : null,
     },
     {
@@ -104,11 +108,15 @@ export function MallsListPage() {
       dataIndex: 'phone',
       ellipsis: true,
       filteredValue: colPhone ? [colPhone] : null,
-      filterDropdown: ColumnTextFilterDropdown({
-        value: colPhone,
-        onChange: setColPhone,
-        placeholder: t('shared.textFilter'),
-      }),
+      filterDropdown: ({ confirm }) => (
+        <ColumnTextFilterDropdown
+          placeholder={t('shared.textFilter')}
+          value={colPhone}
+          onApply={setColPhone}
+          onReset={() => setColPhone('')}
+          confirm={confirm}
+        />
+      ),
     },
     { title: t('malls.list.colAddress'), dataIndex: 'address', ellipsis: true },
     {
@@ -144,12 +152,14 @@ export function MallsListPage() {
       title: t('shared.status'),
       key: 'active',
       width: 100,
-      filterDropdown: TriStateYesNoColumnFilter({
-        value: colActive,
-        onChange: setColActive,
-        yesLabel: t('shared.active'),
-        noLabel: t('shared.inactive'),
-      }),
+      filterDropdown: ({ confirm }) => (
+        <TriStateYesNoColumnFilter
+          value={colActive}
+          onApply={setColActive}
+          confirm={confirm}
+          placeholder={t('shared.status')}
+        />
+      ),
       filteredValue: colActive,
       render: (_, row) => <MallActiveSwitch row={row} mutation={toggleActiveMutation} t={t} />,
     },
@@ -194,7 +204,7 @@ export function MallsListPage() {
         {error ? (
           <Alert type="error" showIcon message={error} className="mb-4" action={<button type="button" onClick={() => refetch()}>{t('shared.retry')}</button>} />
         ) : null}
-        <DashboardTableToolbar search={search} onSearchChange={setSearch} placeholder={t('malls.list.searchPh')} />
+        <DashboardTableToolbar searchValue={search} onSearchChange={setSearch} searchPlaceholder={t('malls.list.searchPh')} />
         <Spin spinning={loading}>
           <Table
             {...DASHBOARD_TABLE_PROPS}

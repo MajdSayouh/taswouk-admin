@@ -11,6 +11,9 @@ import {
 /** Statuses at which a driver can be assigned (AssignDeliverySchema). */
 export const ASSIGN_DRIVER_STATUSES = new Set(['pending', 'confirmed', 'preparing'])
 
+/** Of those, the ones the order can be offered to every driver at (delivery/offers.py). */
+export const SEND_TO_ALL_STATUSES = new Set(['confirmed', 'preparing'])
+
 /**
  * @typedef {'accept' | 'assignDriver' | 'out_for_delivery' | 'shipped' | 'delivered' | 'details'} OrderPrimaryAction
  * @typedef {'details' | 'markShipped' | 'deliverDirect' | 'undoShipped' | 'cancel'} OrderMenuAction

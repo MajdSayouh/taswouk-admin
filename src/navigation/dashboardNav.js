@@ -129,8 +129,11 @@ const ADMIN_GROUPS = [
   },
 ]
 
-/** Sellers have a short menu: one group, no heading. */
-const SELLER_ITEMS = ['dashboard', 'orders', 'drivers', 'products', 'categories', 'stores', 'coupons', 'profile']
+/**
+ * Sellers have a short menu: one group, no heading. Only what the API lets them use: drivers and
+ * coupons are the platform's.
+ */
+const SELLER_ITEMS = ['dashboard', 'orders', 'products', 'categories', 'stores', 'profile']
 
 /**
  * Mall categories stay in the categories page after cut-over; the mall list

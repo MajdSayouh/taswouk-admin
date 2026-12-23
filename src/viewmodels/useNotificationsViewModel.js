@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   broadcastNotification,
   listNotifications,
-  markNotificationRead,
   sendNotificationToUsers,
 } from '../services/notificationService.js'
 import { queryKeys } from '../query/queryKeys.js'
@@ -30,14 +29,6 @@ export function useNotificationsViewModel() {
     },
   })
 
-  const markReadMutation = useMutation({
-    mutationFn: /** @param {number} notificationId */ (notificationId) =>
-      markNotificationRead(notificationId),
-    onSuccess: async () => {
-      await invalidateNotificationQueries(queryClient)
-    },
-  })
-
   const sendToUsersMutation = useMutation({
     mutationFn: /** @param {{ title: string; body: string; user_ids: number[]; data?: Record<string, unknown> | null; type?: string }} p */ (
       p,
@@ -53,7 +44,6 @@ export function useNotificationsViewModel() {
     error: query.error?.message ?? null,
     refetch: query.refetch,
     broadcastMutation,
-    markReadMutation,
     sendToUsersMutation,
   }
 }

@@ -5,9 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { useOrdersViewModel } from '../../viewmodels/useOrdersViewModel'
+import { useQuery } from '@tanstack/react-query'
 import {
   assignDeliveryOrderForType,
+  getOpenDeliveryOffers,
   getOrderById,
+  sendOrderToAllDrivers,
   updateOrderStatusForRecord,
 } from '../../services/orderService.js'
 import { queryClient } from '../../query/queryClient.js'
@@ -53,9 +56,12 @@ import {
 import { ASSIGN_DRIVER_STATUSES, isRealOrder } from './orderNextAction.js'
 import {
   buildDriverSelectOptions,
+  driverOptionsFor,
   driverPickerAfter,
   driverPickerKey,
+  openOffersByOrder,
   pickableDrivers,
+  SEND_TO_ALL,
   resolveAssignedDriver,
   sellerDriverText,
   effectiveDriverId as driverIdOfOrder,
@@ -106,6 +112,14 @@ export function OrdersListPage() {
   const { drivers: apiDrivers, loading: driversLoading } = useDriversViewModel({
     fetchOnMount: isAdmin,
   })
+  // What is on offer to the drivers now: a driver may take it at any moment, so it is read again often.
+  const openOffersQuery = useQuery({
+    queryKey: queryKeys.orders.openOffers(),
+    queryFn: getOpenDeliveryOffers,
+    enabled: isAdmin,
+    refetchInterval: isAdmin ? 15_000 : false,
+  })
+  const offerByOrder = useMemo(() => openOffersByOrder(openOffersQuery.data), [openOffersQuery.data])
 
   // ── Filters, in the link ────────────────────────────────────────────────────────────────────
   const [searchParams, setSearchParams] = useSearchParams()
@@ -302,6 +316,25 @@ export function OrdersListPage() {
         assign(record.id, null)
         clearPendingDriver(idKey)
         message.success(t('orders.assignClearedLocal'))
+        return
+      }
+
+      // «إرسال لجميع السائقين» (owner, 2026-12-22): every driver on shift instead of one.
+      if (target === SEND_TO_ALL) {
+        try {
+          setAssigningOrderId(idKey)
+          const sent = await sendOrderToAllDrivers(Number(record.id))
+          clearPendingDriver(idKey)
+          const count = Number(sent?.recipients) || 0
+          if (count > 0) message.success(t('orders.sendToAll.sent', { count }))
+          else message.warning(t('orders.sendToAll.nobodyOnShift'))
+        } catch (err) {
+          const detail = err && typeof err === 'object' && 'message' in err ? String(err.message) : ''
+          message.error(detail ? `${t('orders.sendToAll.error')} ${detail}` : t('orders.sendToAll.error'))
+        } finally {
+          setAssigningOrderId(null)
+          await queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
+        }
         return
       }
 
@@ -511,6 +544,7 @@ export function OrdersListPage() {
     const pending = pendingDriverEdits[idKey]
     const selectValue = pending !== undefined ? (pending === null ? undefined : pending) : (savedId ?? undefined)
     const dirty = pending !== undefined && String(pending ?? '') !== String(savedId ?? '')
+    const offer = offerByOrder.get(idKey)
     return (
       <div className="flex min-w-[180px] max-w-[260px] flex-col items-stretch gap-1" onClick={(e) => e.stopPropagation()} role="presentation">
         <Select
@@ -533,8 +567,15 @@ export function OrdersListPage() {
               [idKey]: v === undefined ? null : String(v),
             }))
           }}
-          options={driverOptions}
+          options={driverOptionsFor(record, driverOptions, t)}
         />
+        {offer ? (
+          <span className="text-xs leading-snug text-amber-700">
+            {t(offer.sentToAll ? 'orders.sendToAll.waiting' : 'orders.sendToAll.onOffer', {
+              minutes: offer.minutesLeft,
+            })}
+          </span>
+        ) : null}
         {dirty ? (
           <Button
             size="small"

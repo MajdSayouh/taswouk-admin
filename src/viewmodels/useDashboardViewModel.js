@@ -13,8 +13,10 @@ import { queryKeys } from '../query/queryKeys.js'
 import { useAuthStore, isAdminRole } from '../store/authStore.js'
 import { FULFILLMENT_PIPELINE } from '../utils/orderFulfillment.js'
 import { orderListAmounts } from '../utils/orderListAmounts.js'
+import { USER_ROLES, buyerKey, roleCountRows, userListParams } from '../utils/userDirectory.js'
 
 const NO_LINE_STATS = []
+const NO_ROLE_COUNTS = []
 
 function startOfTodayMs() {
   const d = new Date()
@@ -33,32 +35,17 @@ function dateKeyFromMs(ms) {
   return `${y}-${m}-${day}`
 }
 
-/**
- * @param {unknown[]} users
- * @returns {{ key: string; count: number }[]}
- */
-function aggregateUsersByRole(users) {
-  if (!Array.isArray(users) || users.length === 0) return []
-  /** @type {Record<string, number>} */
-  const counts = {}
-  for (const u of users) {
-    const r = String(u?.role ?? 'UNKNOWN').toUpperCase()
-    counts[r] = (counts[r] ?? 0) + 1
+/** Every account, and how many hold each role: one row per request, only for its total. */
+async function fetchUserCounts({ signal } = {}) {
+  const params = userListParams({ pageSize: 1 })
+  const [everyone, ...roles] = await Promise.all([
+    adminService.listAdminUsers({ signal, params }),
+    ...USER_ROLES.map((role) => adminService.listAdminUsersByRole(role, { signal, params })),
+  ])
+  return {
+    total: Number(everyone?.count) || 0,
+    byRole: roleCountRows(USER_ROLES.map((role, i) => ({ role, count: roles[i]?.count }))),
   }
-  const preferred = ['ADMIN', 'SELLER', 'CUSTOMER', 'DELIVERY', 'UNKNOWN']
-  /** @type {string[]} */
-  const keys = []
-  const used = new Set()
-  for (const k of preferred) {
-    if ((counts[k] ?? 0) > 0) {
-      keys.push(k)
-      used.add(k)
-    }
-  }
-  for (const k of Object.keys(counts).sort()) {
-    if (!used.has(k)) keys.push(k)
-  }
-  return keys.map((key) => ({ key: key.toLowerCase(), count: counts[key] ?? 0 }))
 }
 
 function buildLast7DayMeta() {
@@ -156,8 +143,7 @@ function aggregateOrders(rows) {
       }
     }
 
-    const bk = String(o.customerName ?? '').trim() || String(o.id ?? '')
-    buyerKeys.add(bk)
+    buyerKeys.add(buyerKey(o))
   }
 
   const chartByStatus = FULFILLMENT_PIPELINE.map((key) => ({
@@ -221,8 +207,8 @@ export function useDashboardViewModel() {
   })
 
   const usersQuery = useQuery({
-    queryKey: queryKeys.adminUsers.all(),
-    queryFn: () => adminService.listAdminUsers(),
+    queryKey: queryKeys.adminUsers.counts(),
+    queryFn: fetchUserCounts,
     enabled: isAdmin,
   })
 
@@ -256,11 +242,8 @@ export function useDashboardViewModel() {
 
   const orderAggregates = useMemo(() => aggregateOrders(orderRows), [orderRows])
 
-  const usersRaw = usersQuery.data
-  const userList = Array.isArray(usersRaw?.users) ? usersRaw.users : []
-  const totalUserAccounts =
-    typeof usersRaw?.count === 'number' ? usersRaw.count : userList.length
-  const usersByRole = useMemo(() => aggregateUsersByRole(userList), [userList])
+  const totalUserAccounts = usersQuery.data?.total ?? 0
+  const usersByRole = usersQuery.data?.byRole ?? NO_ROLE_COUNTS
 
   const stats = useMemo(() => {
     return {

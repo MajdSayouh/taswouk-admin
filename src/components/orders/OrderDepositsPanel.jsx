@@ -18,6 +18,8 @@ import {
   canVoidDeposit,
   canWriteShipping,
   depositMethodLabel,
+  depositReviewTag,
+  heldDepositAmount,
   liveDepositTotal,
   normalizeDeposits,
 } from '../../utils/orderDeposits.js'
@@ -64,6 +66,8 @@ export function OrderDepositsPanel({ part, isAdmin, showStoreName = false, disab
   const depositAmount =
     depositsQuery.data?.depositAmount ?? part.depositAmount ?? liveDepositTotal(deposits)
 
+  const held = heldDepositAmount(deposits, { status: part.status, depositAmount })
+
   // Nothing to say: no deposit on it and none can be recorded now.
   if (!part.canRecord && !(depositAmount > 0) && deposits.length === 0) return null
 
@@ -99,6 +103,10 @@ export function OrderDepositsPanel({ part, isAdmin, showStoreName = false, disab
             <Tag className="!m-0">{t('orders.deposits.voided')}</Tag>
           ) : deposit.state === 'refunded' ? (
             <Tag color="blue" className="!m-0">{t('orders.deposits.refunded')}</Tag>
+          ) : depositReviewTag(deposit) ? (
+            <Tag color={depositReviewTag(deposit) === 'refused' ? 'red' : 'gold'} className="!m-0">
+              {t(`orders.deposits.review.${depositReviewTag(deposit)}`)}
+            </Tag>
           ) : null}
         </span>
       ),
@@ -200,6 +208,10 @@ export function OrderDepositsPanel({ part, isAdmin, showStoreName = false, disab
             </>
           ) : deposit.state === 'refunded' ? (
             <p className="text-slate-500">{t('orders.deposits.refundedAt', { at: when(deposit.refundedAt) })}</p>
+          ) : depositReviewTag(deposit) === 'refused' && deposit.reviewReason ? (
+            <p className="whitespace-pre-line break-words text-red-700" dir="auto">
+              {t('orders.deposits.reviewReason', { reason: deposit.reviewReason })}
+            </p>
           ) : null}
           {!deposit.note && deposit.state === 'live' ? <span className="text-slate-400">—</span> : null}
         </div>
@@ -249,6 +261,11 @@ export function OrderDepositsPanel({ part, isAdmin, showStoreName = false, disab
             </span>
           ) : null}
         </div>
+        {held > 0 ? (
+          <p className="order-last m-0 w-full text-xs text-amber-700">
+            {t('orders.deposits.heldLine', { amount: money(held) })}
+          </p>
+        ) : null}
         {part.canRecord ? (
           <Button size="small" icon={<WalletOutlined />} disabled={disabled} onClick={() => onRecord(part)}>
             {t('orders.deposits.action')}
