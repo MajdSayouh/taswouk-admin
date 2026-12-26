@@ -5,6 +5,7 @@ import { normalizeCancellationReason } from './cancellationReason.js'
 import { normalizeAdjustments } from './orderAdjustments.js'
 import { isExternalOrderRaw } from './externalOrder.js'
 import { normalizeCustomerNote } from './customerNotes.js'
+import { normalizeDeliveryZone } from './orderDeliveryFee.js'
 
 function firstNonEmpty(...candidates) {
   for (const c of candidates) {
@@ -279,6 +280,7 @@ export function normalizeOrderDetail(raw) {
     contractAmount: optionalNumber(r.contract_amount),
     merchantFee: optionalNumber(r.merchant_fee),
     addressText: String(r.address_text ?? r.address ?? '—'),
+    deliveryZone: normalizeDeliveryZone(r.delivery_zone),
     // «ملاحظات العميل»: what the customer wrote at checkout, and their choice for a missing item
     // (a `DELIVERY_INSTRUCTIONS` code). '' when they said nothing.
     note: normalizeCustomerNote(r.note),

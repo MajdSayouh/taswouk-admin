@@ -764,7 +764,16 @@ export function OrderDetailDrawer({
                       <DeliveryTimeCell order={detail} />
                     </Descriptions.Item>
                     <Descriptions.Item label={t('orders.detail.address')} span="filled">
-                      {detail.addressText}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>{detail.addressText}</span>
+                        {isAdmin && detail.deliveryZone ? (
+                          <Tooltip title={t(`orders.deliveryZone.${detail.deliveryZone}Hint`)}>
+                            <Tag color={detail.deliveryZone === 'inside' ? 'green' : 'orange'} className="!m-0">
+                              {t(`orders.deliveryZone.${detail.deliveryZone}`)}
+                            </Tag>
+                          </Tooltip>
+                        ) : null}
+                      </div>
                     </Descriptions.Item>
                     <Descriptions.Item label={t('orders.customerNote.label')} span="filled">
                       {notes.any ? (
