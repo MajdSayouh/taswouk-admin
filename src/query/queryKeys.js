@@ -35,6 +35,7 @@ export const queryKeys = {
     customerWallet: (id) => ['orders', 'customerWallet', String(id ?? '')],
     activeCustomers: (params) => ['orders', 'activeCustomers', params ?? {}],
     topStores: (params) => ['orders', 'topStores', params ?? {}],
+    ofStore: (kind, id, params) => ['orders', 'ofStore', kind, String(id ?? ''), params ?? {}],
   },
   signupCodes: (params) => ['signupCodes', params ?? {}],
   usageReport: (params) => ['usageReport', params ?? {}],
