@@ -13,6 +13,7 @@ import { useExternalShopsViewModel } from '../../viewmodels/useExternalShopsView
 import { resolvePublicMediaUrl } from '../../utils/mediaUrl.js'
 import { Card } from '../../components/ui/Card.jsx'
 import { Button } from '../../components/ui/Button.jsx'
+import { StoreOrdersCard } from '../../components/stores/StoreOrdersTable.jsx'
 import { ExternalShopEditorForm } from './ExternalShopEditorForm.jsx'
 
 export function ExternalShopEditPage() {
@@ -194,6 +195,8 @@ export function ExternalShopEditPage() {
           </div>
         </form>
       </Card>
+
+      <StoreOrdersCard kind="external_shop" storeId={id} />
     </div>
   )
 }

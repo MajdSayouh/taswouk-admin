@@ -1057,6 +1057,8 @@
       "insideHint": "Delivery to this address is always free, so no delivery fee is written.",
       "outsideHint": "The customer was told delivery costs extra. Write the delivery fee in the order statement."
     },
+    "scheduledLabel": "Scheduled for",
+    "scheduledFor": "Scheduled: {{at}}",
     "customerNote": {
       "label": "Customer notes",
       "none": "The customer left no note on this order.",
@@ -1690,6 +1692,20 @@
     }
   },
   "stores": {
+    "orders": {
+      "title": "Store orders",
+      "jump": "Orders and their dates",
+      "count": "Orders:",
+      "hint": "Every order placed at the store, cancelled ones included, newest first.",
+      "order": "Order",
+      "date": "Order date",
+      "customer": "Customer",
+      "status": "Status",
+      "deliveredAt": "Delivered at",
+      "amount": "Amount",
+      "empty": "No orders",
+      "loadError": "Could not load the store's orders"
+    },
     "currency": {
       "usd": "US Dollar ($)",
       "syp": "Syrian Pound (SYP)"

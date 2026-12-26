@@ -6,11 +6,13 @@ import { Link } from 'react-router-dom'
 import { Alert, Avatar, Button, Descriptions, Drawer, Empty, Select, Table, Tag } from 'antd'
 import { ShopOutlined } from '@ant-design/icons'
 import { Card } from '../ui/Card'
+import { StoreOrdersTable } from '../stores/StoreOrdersTable.jsx'
 import { formatDeliveryDuration } from '../orders/DeliveryTimeCell.jsx'
 import { queryKeys } from '../../query/queryKeys.js'
 import { getTopStores } from '../../services/topStoresService.js'
 import { parseInstant } from '../../utils/deliveryTime.js'
 import { resolvePublicMediaUrl } from '../../utils/mediaUrl.js'
+import { STORE_ORDERS_KINDS } from '../../utils/storeOrders.js'
 import {
   ORDER_STATUS_COLORS,
   ORDER_STATUS_KEYS,
@@ -61,7 +63,7 @@ function statusOf(store, status) {
   return store.statuses.find((s) => s.status === status)
 }
 
-function StoreDetails({ store, formatMoney }) {
+function StoreDetails({ store, formatMoney, period }) {
   const { t } = useTranslation('pages')
   const dash = t('shared.emDash')
   const when = (value) => parseInstant(value)?.toLocaleString() ?? dash
@@ -183,6 +185,17 @@ function StoreDetails({ store, formatMoney }) {
         column={1}
         items={toItems(orderRows)}
       />
+      {STORE_ORDERS_KINDS.includes(store.kind) ? (
+        <section className="!mt-6">
+          <h3 className="mb-2 text-sm font-semibold text-slate-800">{t('stores.orders.title')}</h3>
+          <StoreOrdersTable
+            key={store.key}
+            kind={store.kind}
+            storeId={store.id}
+            period={period}
+          />
+        </section>
+      ) : null}
       <Descriptions
         className="!mt-6"
         title={field('storeSection')}
@@ -202,7 +215,8 @@ export function TopStoresCard({ formatMoney }) {
   const [limit, setLimit] = useState(10)
   const [openKey, setOpenKey] = useState(/** @type {string | null} */ (null))
 
-  const params = { ...topStoresPeriodParams(period), limit }
+  const periodParams = topStoresPeriodParams(period)
+  const params = { ...periodParams, limit }
   const query = useQuery({
     queryKey: queryKeys.orders.topStores(params),
     queryFn: ({ signal }) => getTopStores(params, { signal }),
@@ -348,7 +362,9 @@ export function TopStoresCard({ formatMoney }) {
           ) : null
         }
       >
-        {selected ? <StoreDetails store={selected} formatMoney={formatMoney} /> : null}
+        {selected ? (
+          <StoreDetails store={selected} formatMoney={formatMoney} period={periodParams} />
+        ) : null}
       </Drawer>
     </Card>
   )

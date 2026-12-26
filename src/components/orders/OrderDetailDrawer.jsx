@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom'
 import { Drawer, Descriptions, Grid, Table, Tabs, Tag, Spin, Alert, Button, Dropdown, Popconfirm, Tooltip, message } from 'antd'
 import { DeleteOutlined, DownOutlined, EditOutlined, PlusOutlined, WalletOutlined } from '@ant-design/icons'
 import { DeliveryTimeCell } from './DeliveryTimeCell.jsx'
+import { ScheduledForTag } from './ScheduledForTag.jsx'
 import {
   getOrderById,
   getOrderAssignments,
@@ -760,6 +761,11 @@ export function OrderDetailDrawer({
                         ? new Date(detail.createdAt).toLocaleString()
                         : t('shared.emDash')}
                     </Descriptions.Item>
+                    {detail.scheduledFor ? (
+                      <Descriptions.Item label={t('orders.scheduledLabel')} span="filled">
+                        <ScheduledForTag value={detail.scheduledFor} />
+                      </Descriptions.Item>
+                    ) : null}
                     <Descriptions.Item label={t('orders.colDeliveredAt')}>
                       <DeliveryTimeCell order={detail} />
                     </Descriptions.Item>
