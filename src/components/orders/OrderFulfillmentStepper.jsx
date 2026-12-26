@@ -2,20 +2,20 @@
 import { Progress, Steps } from 'antd'
 import { useTranslation } from 'react-i18next'
 import {
-  EXTERNAL_PIPELINE,
-  FULFILLMENT_PIPELINE,
   fulfillmentStepItemStatus,
   getFulfillmentProgressPercent,
   isCancelledOrderStatus,
+  orderPipeline,
   orderStage,
   stageLabelKey,
 } from '../../utils/orderFulfillment.js'
 
-/** @param {{ order: { status?: string, shippedAt?: string | null, isExternal?: boolean } }} props */
+/** @param {{ order: { status?: string, shippedAt?: string | null, isExternal?: boolean, localShipment?: unknown } }} props */
 export function OrderFulfillmentStepper({ order }) {
   const { t } = useTranslation('pages')
   const isExternal = Boolean(order.isExternal)
-  const pipeline = isExternal ? EXTERNAL_PIPELINE : FULFILLMENT_PIPELINE
+  // An external order, and a local one shipped with a company, have «تم الشحن» among them.
+  const pipeline = orderPipeline(order)
   const stage = orderStage(order)
   const cancelled = isCancelledOrderStatus(stage)
   const percent = getFulfillmentProgressPercent(stage, pipeline)

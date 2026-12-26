@@ -44,6 +44,7 @@ import { DeliveryFeeModal } from './DeliveryFeeModal.jsx'
 import { AddAdjustmentModal } from './AddAdjustmentModal.jsx'
 import { OrderAdjustmentsPanel } from './OrderAdjustmentsPanel.jsx'
 import { OrderDepositsPanel } from './OrderDepositsPanel.jsx'
+import { LocalShipmentSummary } from './LocalShipmentSummary.jsx'
 import { OrderMoneyStatement } from './OrderMoneyStatement.jsx'
 import { MerchantMoneyStatement } from './MerchantMoneyStatement.jsx'
 import { CustomerLink } from '../customers/CustomerLink.jsx'
@@ -875,6 +876,12 @@ export function OrderDetailDrawer({
                         t('orders.driverNotAssignedYet')
                       )}
                     </Descriptions.Item>
+                    {/* «تم الشحن» with a company on a local order (owner, 2026-12-26). */}
+                    {isAdmin && !isMockPreview && detail.localShipment ? (
+                      <Descriptions.Item label={t('orders.localShipping.label')} span="filled">
+                        <LocalShipmentSummary order={detail} />
+                      </Descriptions.Item>
+                    ) : null}
                   </Descriptions>
 
                   <div>

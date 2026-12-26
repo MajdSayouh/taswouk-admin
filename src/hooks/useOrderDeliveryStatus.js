@@ -17,6 +17,14 @@ const DEPENDENT_QUERY_KEYS = [
   ['finance', 'awaitingCost'],
 ]
 
+/** Reloads every screen that reads an order's delivery stage, the orders themselves last. */
+export async function refreshOrderQueries() {
+  for (const queryKey of DEPENDENT_QUERY_KEYS) {
+    void queryClient.invalidateQueries({ queryKey })
+  }
+  await queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
+}
+
 /**
  * @param {{ id: string | number, status: string, orderType?: string }} order
  * @returns {{
@@ -43,10 +51,7 @@ export function useOrderDeliveryStatus(order) {
         message.error(`${t('orders.deliveryStatus.error')} ${detail}`.trim())
       } finally {
         // After a refusal too: it usually means the driver moved the order first.
-        for (const queryKey of DEPENDENT_QUERY_KEYS) {
-          void queryClient.invalidateQueries({ queryKey })
-        }
-        await queryClient.invalidateQueries({ queryKey: queryKeys.orders.all() })
+        await refreshOrderQueries()
         setSavingTarget(null)
       }
     },

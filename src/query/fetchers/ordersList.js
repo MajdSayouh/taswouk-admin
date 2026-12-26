@@ -5,6 +5,7 @@ import { orderListMoney } from '../../utils/orderListAmounts.js'
 import { isExternalOrderRaw, summarizePrimaryProductName } from '../../utils/externalOrder.js'
 import { orderDriverFromApi } from './orderDriverFields.js'
 import { aggregateOrderLines } from './orderLineStats.js'
+import { mapLocalShipment } from '../../utils/localShipment.js'
 
 export function normalizeOrderListItem(raw) {
   if (raw == null || typeof raw !== 'object') {
@@ -80,6 +81,10 @@ export function normalizeOrderListItem(raw) {
     // «جدولة الطلب»: when the customer asked for it; null for now (see scheduledOrder.js).
     scheduledFor: r.scheduled_for ?? null,
     shippedEditable: Boolean(r.shipped_editable),
+    // A local store's order (owner, 2026-12-26) is shipped with a company: marking it asks for the
+    // company's name, and once shipped it carries the shipment.
+    shipsByCompany: Boolean(r.ships_by_company),
+    localShipment: mapLocalShipment(r.local_shipment),
     cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     progressiveDiscountApplied: Number(r.progressive_discount_applied ?? 0),
     ...orderListMoney(r),

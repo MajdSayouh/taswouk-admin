@@ -194,12 +194,13 @@ export function countExternalByStage(orders) {
 /**
  * Statuses offered by the «فلاتر متقدمة» status filter: the ones present in the data, in pipeline
  * order, or all of them when there is no data yet (as the old filter did). «تم الشحن» is there
- * once there are external orders, before the first is shipped.
+ * once there are external orders, or local ones a company may ship (owner, 2026-12-26), before
+ * the first is shipped.
  * @param {Record<string, any>[]} orders
  */
 export function presentOrderStatuses(orders) {
   const present = new Set(orders.map(orderStage))
-  if (orders.some((o) => o.isExternal)) present.add(SHIPPED_STAGE)
+  if (orders.some((o) => o.isExternal || o.shipsByCompany)) present.add(SHIPPED_STAGE)
   const found = ORDER_STATUSES.filter((s) => present.has(s))
   return found.length ? found : ORDER_STATUSES
 }
