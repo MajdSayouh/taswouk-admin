@@ -12,6 +12,18 @@
 /** The local sections, as Taswouk's finance counts them: the ones a delivery fee is written on. */
 export const LOCAL_STORE_TYPES = new Set(['syrian', 'pharmacy', 'restaurant', 'mall'])
 
+/**
+ * The free delivery zone in Homs (owner, 2026-12-26), as the backend read the order's address:
+ * `inside` (delivery is always free, so no fee is written), `outside` (the customer was told it
+ * costs extra and an admin writes the fee), or null (a global order, no usable location, or a
+ * merchant viewer).
+ * @param {unknown} value
+ * @returns {'inside' | 'outside' | null}
+ */
+export function normalizeDeliveryZone(value) {
+  return value === 'inside' || value === 'outside' ? value : null
+}
+
 /** @param {unknown} value */
 function toNumber(value) {
   if (value == null || value === '') return null

@@ -1051,6 +1051,12 @@
       "success": "Delivery fee saved: {{amount}} SYP",
       "error": "Could not save the delivery fee."
     },
+    "deliveryZone": {
+      "inside": "Inside the free delivery zone",
+      "outside": "Outside the free delivery zone",
+      "insideHint": "Delivery to this address is always free, so no delivery fee is written.",
+      "outsideHint": "The customer was told delivery costs extra. Write the delivery fee in the order statement."
+    },
     "scheduledLabel": "Scheduled for",
     "scheduledFor": "Scheduled: {{at}}",
     "customerNote": {

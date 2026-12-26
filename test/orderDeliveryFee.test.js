@@ -123,3 +123,26 @@ test('every text the row and the dialog read exists in both languages', () => {
   }
   assert.equal(locale('ar').orders.deliveryFee.label, 'قيمة التوصيل')
 })
+
+test('the order carries the free delivery zone the backend read, and nothing it did not', () => {
+  assert.equal(cart([part(11)], { delivery_zone: 'inside' }).deliveryZone, 'inside')
+  assert.equal(cart([part(11)], { delivery_zone: 'outside' }).deliveryZone, 'outside')
+  assert.equal(cart([part(11)], { delivery_zone: null }).deliveryZone, null)
+  // A backend from before the zone sends no such field.
+  assert.equal(cart([part(11)]).deliveryZone, null)
+})
+
+test('a local order in the free zone still reads 0, with no edit', () => {
+  const detail = cart([part(11, { delivery_fee: 0, delivery_fee_editable: false })], { delivery_zone: 'inside' })
+  const [row] = deliveryFeeParts(detail, { isAdmin: true })
+  assert.equal(row.fee, 0)
+  assert.equal(row.canEdit, false)
+})
+
+test('the zone reads in both languages', () => {
+  for (const lang of ['ar', 'en']) {
+    for (const key of ['inside', 'outside', 'insideHint', 'outsideHint']) {
+      assert.ok(locale(lang).orders.deliveryZone[key], `${lang}: orders.deliveryZone.${key}`)
+    }
+  }
+})
