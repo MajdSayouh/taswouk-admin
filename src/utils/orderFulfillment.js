@@ -24,6 +24,22 @@ export const EXTERNAL_PIPELINE = [
   'delivered',
 ]
 
+/**
+ * A local store's order shipped with a shipping company (owner, 2026-12-26): it leaves the
+ * drivers' road, so its timeline reads «قيد الانتظار، مؤكد، تم الشحن، تم التسليم».
+ */
+export const LOCAL_SHIPPED_PIPELINE = ['pending', 'confirmed', SHIPPED_STAGE, 'delivered']
+
+/**
+ * The steps an order's timeline shows.
+ * @param {{ isExternal?: boolean, localShipment?: unknown } | null | undefined} order
+ */
+export function orderPipeline(order) {
+  if (order?.isExternal) return EXTERNAL_PIPELINE
+  if (order?.localShipment) return LOCAL_SHIPPED_PIPELINE
+  return FULFILLMENT_PIPELINE
+}
+
 /** The stages the external orders' filter offers, in the owner's order. */
 export const EXTERNAL_STAGES = ['confirmed', 'out_for_delivery', SHIPPED_STAGE, 'delivered']
 

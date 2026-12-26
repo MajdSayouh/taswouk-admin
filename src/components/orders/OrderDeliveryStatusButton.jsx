@@ -2,11 +2,15 @@
 // A confirmed or preparing order may also be marked «تم التسليم» straight away (owner,
 // 2026-12-12): one the store or the office handed over itself, or whose driver never pressed it.
 // An external order has «تم الشحن» too (owner, 2026-12-19), and once shipped only «تم التسليم».
+// So has a local store's order sent with a shipping company (owner, 2026-12-26): its button asks
+// for the company.
 import { useTranslation } from 'react-i18next'
 import { Button, Popconfirm, Tooltip } from 'antd'
 import { CarOutlined, CheckCircleOutlined, SendOutlined } from '@ant-design/icons'
 import { useAuthStore, isAdminRole } from '../../store/authStore.js'
 import { useOrderDeliveryStatus } from '../../hooks/useOrderDeliveryStatus.js'
+import { useLocalShippingModal } from '../../hooks/useLocalShippingModal.js'
+import { LocalShippingModal } from './LocalShippingModal.jsx'
 import {
   SHIPPED_STAGE,
   canDeliverDirectly,
@@ -22,7 +26,7 @@ const STEP_ICONS = {
 
 /**
  * @param {{
- *   order: { id: string | number; number?: string; status: string; orderType?: string; cartGroup?: string; isSplit?: boolean; isMock?: boolean; shippedAt?: string | null; shippedEditable?: boolean };
+ *   order: { id: string | number; number?: string; status: string; orderType?: string; cartGroup?: string; isSplit?: boolean; isMock?: boolean; shippedAt?: string | null; shippedEditable?: boolean; shipsByCompany?: boolean };
  *   block?: boolean;
  * }} props
  */
@@ -30,6 +34,7 @@ export function OrderDeliveryStatusButton({ order, block = false }) {
   const { t } = useTranslation('pages')
   const user = useAuthStore((s) => s.user)
   const { savingTarget, moveTo } = useOrderDeliveryStatus(order)
+  const shipping = useLocalShippingModal()
 
   const orderNum = Number(order.id)
   const isRealOrder = Number.isInteger(orderNum) && orderNum > 0 && !order.isMock
@@ -94,8 +99,34 @@ export function OrderDeliveryStatusButton({ order, block = false }) {
   }
 
   // The server says which orders take «تم الشحن», and when.
-  if (order.shippedEditable && !shipped) {
+  if (order.shippedEditable && !shipped && order.shipsByCompany) {
+    buttons.push(
+      <Button
+        key="ship-by-company"
+        size="small"
+        type="primary"
+        block={block}
+        disabled={savingTarget !== null}
+        icon={STEP_ICONS.shipped}
+        onClick={() => shipping.open()}
+      >
+        {t('orders.deliveryStatus.shipped.action')}
+      </Button>,
+    )
+  } else if (order.shippedEditable && !shipped) {
     buttons.push(actionButton(SHIPPED_STAGE, 'orders.deliveryStatus.shipped.confirmDesc'))
+  }
+  if (shipping.state) {
+    buttons.push(
+      <LocalShippingModal
+        key="ship-by-company-modal"
+        open={shipping.state.open}
+        order={order}
+        shipment={shipping.state.shipment}
+        onClose={shipping.close}
+        afterClose={shipping.clear}
+      />,
+    )
   }
 
   // Out for delivery already offers «تم التسليم» as its next step above.

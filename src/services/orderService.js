@@ -5,6 +5,7 @@
 import { apiClient } from './apiClient.js'
 import { cleanCancelReason } from '../utils/adminCancelReason.js'
 import { buildDepositFormData, buildShippingFormData } from '../utils/orderDeposits.js'
+import { shippedBody, shippingDetailsFields } from '../utils/localShipment.js'
 
 /** Lets the browser set the multipart boundary instead of a JSON content type. */
 function multipartConfig() {
@@ -376,12 +377,38 @@ export async function setOrderDeliveryFee(orderId, deliveryFee) {
  * or takes it back. From confirmation until delivery; 400 with an Arabic `detail` otherwise. Its
  * status does not change and the customer is not notified. Answers with the order.
  *
+ * A local store's order (owner, 2026-12-26) is shipped with a company: `details.company` is
+ * required, `details.shippingCost` optional. The whole cart is shipped and the customer is told
+ * the company's name. Taking it back needs no details.
+ *
  * @param {number} orderId
  * @param {boolean} shipped
+ * @param {{ company: string, shippingCost?: number | null }} [details]
  * @returns {Promise<unknown>}
  */
-export async function setOrderShipped(orderId, shipped) {
-  const { data } = await apiClient.patch(`/api/orders/${orderId}/shipped`, { shipped })
+export async function setOrderShipped(orderId, shipped, details) {
+  const body = shipped && details ? shippedBody(details) : { shipped }
+  const { data } = await apiClient.patch(`/api/orders/${orderId}/shipped`, body)
+  return data
+}
+
+/**
+ * POST /api/orders/{order_id}/shipping — admin only (owner, 2026-12-26). On a local order shipped
+ * with a company: corrects the company's name, writes what it charged (SYP) or attaches its
+ * waybill; only what is sent changes. In any stage, after delivery too; no amount of the order
+ * changes. Answers with the whole cart.
+ *
+ * @param {number} orderId
+ * @param {{ company?: string | null, shippingCost?: number | null, receipt?: Blob | null }} values
+ * @returns {Promise<unknown>}
+ */
+export async function recordOrderShipping(orderId, values) {
+  const fd = new FormData()
+  for (const [key, value] of shippingDetailsFields(values)) {
+    if (typeof value === 'string') fd.append(key, value)
+    else fd.append(key, value, /** @type {{ name?: string }} */ (value).name || 'receipt')
+  }
+  const { data } = await apiClient.post(`/api/orders/${orderId}/shipping`, fd, multipartConfig())
   return data
 }
 

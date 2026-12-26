@@ -2,6 +2,7 @@
  * Normalize order detail payloads (GET /api/orders/{id} and list rows).
  */
 import { normalizeCancellationReason } from './cancellationReason.js'
+import { mapLocalShipment } from './localShipment.js'
 import { normalizeAdjustments } from './orderAdjustments.js'
 import { isExternalOrderRaw } from './externalOrder.js'
 import { normalizeCustomerNote } from './customerNotes.js'
@@ -297,6 +298,10 @@ export function normalizeOrderDetail(raw) {
     // «جدولة الطلب»: when the customer asked for it; null for now (see scheduledOrder.js).
     scheduledFor: r.scheduled_for ?? null,
     shippedEditable: Boolean(r.shipped_editable),
+    // A local store's order (owner, 2026-12-26) is shipped with a company: marking it asks for the
+    // company's name, and once shipped it carries the shipment.
+    shipsByCompany: Boolean(r.ships_by_company),
+    localShipment: mapLocalShipment(r.local_shipment),
     cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     isMock: Boolean(r.isMock),
     isExternal: isExternalOrderRaw(r),

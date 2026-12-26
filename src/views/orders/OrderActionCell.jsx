@@ -14,6 +14,8 @@ import {
   UserAddOutlined,
 } from '@ant-design/icons'
 import { useOrderDeliveryStatus } from '../../hooks/useOrderDeliveryStatus.js'
+import { useLocalShippingModal } from '../../hooks/useLocalShippingModal.js'
+import { LocalShippingModal } from '../../components/orders/LocalShippingModal.jsx'
 import { canDeliverDirectly } from '../../utils/orderFulfillment.js'
 import { getOrderActions } from './orderNextAction.js'
 
@@ -51,6 +53,7 @@ export function OrderActionCell({
   const { t } = useTranslation('pages')
   const { modal } = App.useApp()
   const { savingTarget, moveTo, undoShipped } = useOrderDeliveryStatus(order)
+  const shipping = useLocalShippingModal()
   const { primary, menu } = getOrderActions(order, { isAdmin })
   const orderLabel = String(order.number ?? order.id)
   const busy = savingTarget !== null || accepting || cancelling
@@ -140,7 +143,19 @@ export function OrderActionCell({
   const onMenuClick = ({ key }) => {
     if (key === 'details') onOpenDetail(order)
     else if (key === 'cancel') onCancel(order)
-    else if (key === 'undoShipped') void undoShipped()
+    // Taking back a company's shipment drops its name, cost and waybill: asked first.
+    else if (key === 'undoShipped' && order.localShipment) {
+      modal.confirm({
+        title: t('orders.localShipping.undoTitle', { order: orderLabel }),
+        content: t('orders.localShipping.undoDesc', { company: order.localShipment.company }),
+        okText: t('orders.deliveryStatus.shipped.undo'),
+        okButtonProps: { danger: true },
+        cancelText: t('shared.cancel'),
+        onOk: () => undoShipped(),
+      })
+    } else if (key === 'undoShipped') void undoShipped()
+    // A local store's order asks for the shipping company (owner, 2026-12-26).
+    else if (key === 'markShipped' && order.shipsByCompany) shipping.open()
     else if (key === 'markShipped') {
       modal.confirm({
         title: t('orders.deliveryStatus.shipped.confirmTitle', { order: orderLabel }),
@@ -183,6 +198,15 @@ export function OrderActionCell({
             loading={cancelling || (savingTarget !== null && savingTarget !== primary)}
           />
         </Dropdown>
+      ) : null}
+      {shipping.state ? (
+        <LocalShippingModal
+          open={shipping.state.open}
+          order={order}
+          shipment={shipping.state.shipment}
+          onClose={shipping.close}
+          afterClose={shipping.clear}
+        />
       ) : null}
     </div>
   )

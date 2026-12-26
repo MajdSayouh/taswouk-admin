@@ -31,8 +31,10 @@ export function isRealOrder(order) {
  * - preparing → «جاري التوصيل», out for delivery → «تم التسليم» (admins)
  * - an external order has «تم الشحن» in between: out for delivery → «تم الشحن» → «تم التسليم».
  *   Before that it is in the menu, as its goods may be shipped before a driver has them.
+ * - a local store's order (owner, 2026-12-26) has «تم الشحن» in the menu while it is on its way,
+ *   for one sent with a shipping company; once shipped, «تم التسليم» is next.
  * - anything else → «التفاصيل»
- * @param {{ id?: unknown, status?: string, isMock?: boolean, shippedAt?: string | null, shippedEditable?: boolean }} order
+ * @param {{ id?: unknown, status?: string, isMock?: boolean, shippedAt?: string | null, shippedEditable?: boolean, shipsByCompany?: boolean }} order
  * @param {{ isAdmin: boolean }} ctx
  * @returns {{ primary: OrderPrimaryAction, menu: OrderMenuAction[] }}
  */
@@ -47,7 +49,10 @@ export function getOrderActions(order, { isAdmin }) {
   let primary = 'details'
   if (real && status === 'pending') primary = 'accept'
   else if (real && isAdmin && shipped) primary = 'delivered'
-  else if (shippedEditable && status === 'out_for_delivery') primary = SHIPPED_STAGE
+  // A local order out with a driver is delivered next; its «تم الشحن» stays in the menu.
+  else if (shippedEditable && status === 'out_for_delivery' && !order?.shipsByCompany) {
+    primary = SHIPPED_STAGE
+  }
   else if (real && isAdmin && status === 'confirmed') primary = 'assignDriver'
   else if (real && isAdmin && nextDeliveryStatus(status)) {
     primary = /** @type {OrderPrimaryAction} */ (nextDeliveryStatus(status))
