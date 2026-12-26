@@ -24,6 +24,7 @@ import { ExternalOrderProductCell } from '../../components/orders/ExternalOrderP
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import { CancellationReasonText } from '../../components/orders/CancellationReasonText.jsx'
 import { DeliveryTimeCell } from '../../components/orders/DeliveryTimeCell.jsx'
+import { ScheduledForTag } from '../../components/orders/ScheduledForTag.jsx'
 import { deliveredAtSortValue } from '../../utils/deliveryTime.js'
 import { useOrderDriverAssignments } from '../../hooks/useOrderDriverAssignments.js'
 import { useDriversViewModel } from '../../viewmodels/useDriversViewModel.js'
@@ -453,6 +454,7 @@ export function OrdersListPage() {
             {sourceName ? <span className="truncate">{sourceName}</span> : null}
             {renderCoupon(record)}
           </div>
+          <ScheduledForTag value={record.scheduledFor} />
         </div>
       </div>
     )

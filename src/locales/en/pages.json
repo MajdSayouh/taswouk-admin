@@ -1051,6 +1051,8 @@
       "success": "Delivery fee saved: {{amount}} SYP",
       "error": "Could not save the delivery fee."
     },
+    "scheduledLabel": "Scheduled for",
+    "scheduledFor": "Scheduled: {{at}}",
     "customerNote": {
       "label": "Customer notes",
       "none": "The customer left no note on this order.",

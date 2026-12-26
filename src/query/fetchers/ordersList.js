@@ -77,6 +77,8 @@ export function normalizeOrderListItem(raw) {
     // «تم الشحن» on an external order (see orderStage), and whether the server takes it now:
     // false for any other order, and from a server that does not know it.
     shippedAt: r.shipped_at ?? null,
+    // «جدولة الطلب»: when the customer asked for it; null for now (see scheduledOrder.js).
+    scheduledFor: r.scheduled_for ?? null,
     shippedEditable: Boolean(r.shipped_editable),
     cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     progressiveDiscountApplied: Number(r.progressive_discount_applied ?? 0),
