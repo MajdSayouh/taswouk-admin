@@ -19,6 +19,7 @@ import { PriceSheetActions } from '../../components/prices/PriceSheetActions.jsx
 import { DeleteStoreProductsCard } from '../../components/stores/DeleteStoreProductsCard.jsx'
 import { StoreBannerCard } from '../../components/stores/StoreBannerCard.jsx'
 import { StoreCurrencyModal } from '../../components/stores/StoreCurrencyModal.jsx'
+import { StoreOrdersCard } from '../../components/stores/StoreOrdersTable.jsx'
 import { StorePinCard } from '../../components/stores/StorePinCard.jsx'
 import { StorePricingCard } from '../../components/stores/StorePricingCard.jsx'
 import { parseProductCount } from '../../utils/storeProductCounts.js'
@@ -35,6 +36,8 @@ import { normalizeFeeMode, parseContractPercentInput } from './contractPercent.j
 import { storeSection } from './storeSections.js'
 import { parsePreparationRange } from './preparationRange.js'
 import { EMPTY_STORE_FORM, storeFormFromApi, storeUpdateFields } from './storeForm.js'
+
+const STORE_ORDERS_ID = 'store-orders'
 
 const STORE_CURRENCY_OPTIONS = [
   { value: 'usd', i18nKey: 'stores.currency.usd' },
@@ -271,6 +274,17 @@ export function StoreEditPage({ section: sectionType = null }) {
               >
                 {t('stores.edit.productsCount', { count: productsCount.toLocaleString() })}
               </Link>
+            ) : null}
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() =>
+                  document.getElementById(STORE_ORDERS_ID)?.scrollIntoView({ behavior: 'smooth' })
+                }
+                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-[#FF7D29] hover:text-[#FF7D29]"
+              >
+                {t('stores.orders.jump')}
+              </button>
             ) : null}
             <DashboardAddLinkButton to={productPaths.create}>{t('stores.edit.addProduct')}</DashboardAddLinkButton>
           </div>
@@ -577,6 +591,13 @@ export function StoreEditPage({ section: sectionType = null }) {
           </div>
         </form>
       </Card>
+
+      {/* How many orders it was placed, each with its date (owner, 2026-12-26). */}
+      {isAdmin ? (
+        <div id={STORE_ORDERS_ID} className="scroll-mt-20">
+          <StoreOrdersCard kind="store" storeId={id} />
+        </div>
+      ) : null}
 
       {/* Missing from the answer only while the server is older than the banner. */}
       {raw?.banner_image !== undefined ? (
