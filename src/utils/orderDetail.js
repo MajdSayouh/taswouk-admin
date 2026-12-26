@@ -292,6 +292,8 @@ export function normalizeOrderDetail(raw) {
     deliveredAt: r.delivered_at ?? r.deliveredAt ?? null,
     // «تم الشحن» on an external order, and whether an admin may write or take it back now.
     shippedAt: r.shipped_at ?? null,
+    // «جدولة الطلب»: when the customer asked for it; null for now (see scheduledOrder.js).
+    scheduledFor: r.scheduled_for ?? null,
     shippedEditable: Boolean(r.shipped_editable),
     cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     isMock: Boolean(r.isMock),
