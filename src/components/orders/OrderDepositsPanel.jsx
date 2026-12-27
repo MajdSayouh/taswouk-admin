@@ -97,8 +97,14 @@ export function OrderDepositsPanel({ part, isAdmin, showStoreName = false, disab
             className={`tabular-nums ${deposit.state === 'voided' ? 'text-slate-400 line-through' : 'font-medium'}`}
             dir="ltr"
           >
-            {money(deposit.amount)} SYP
+            {deposit.currency === 'USD' ? `${money(deposit.paidAmount)} $` : `${money(deposit.amount)} SYP`}
           </span>
+          {/* A dollar one: what it counts on the order, and at what rate (owner, 2026-12-27). */}
+          {deposit.currency === 'USD' ? (
+            <span className="w-full text-xs text-slate-500">
+              {t('orders.deposits.atRate', { amount: money(deposit.amount), rate: money(deposit.rate ?? 0) })}
+            </span>
+          ) : null}
           {deposit.state === 'voided' ? (
             <Tag className="!m-0">{t('orders.deposits.voided')}</Tag>
           ) : deposit.state === 'refunded' ? (
@@ -142,7 +148,14 @@ export function OrderDepositsPanel({ part, isAdmin, showStoreName = false, disab
       key: 'recordedAt',
       width: 150,
       render: (_value, deposit) => (
-        <span className="text-xs text-slate-600">{when(deposit.recordedAt) || t('shared.emDash')}</span>
+        <div className="text-xs text-slate-600">
+          {/* The day it was paid, as written with it (owner, 2026-12-27); then when it was recorded. */}
+          {deposit.paidOn ? (
+            <div className="font-medium text-slate-700">{/* The day isolated left to right, so 2026-12-26 is not turned round in Arabic. */}
+              {t('orders.deposits.paidOnShown', { day: `\u2066${deposit.paidOn}\u2069` })}</div>
+          ) : null}
+          <div>{when(deposit.recordedAt) || t('shared.emDash')}</div>
+        </div>
       ),
     },
     {

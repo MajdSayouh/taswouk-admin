@@ -3,10 +3,16 @@
 // server notifies the customer of the amount and what is left to pay on delivery. By hand of a
 // delivery person it takes their name; through a delivery company, the company's, what it charged
 // and its waybill, these two now or later from the deposits list (owner, 2026-12-20).
+// In the lira or the dollar, with the day it was paid (owner, 2026-12-27: «أسمح بأن يكون الرعبون دولار
+// او ليرة، في الحالتين احفظ معه التاريخ»): a dollar one counts on the order in SYP at the platform's
+// rate (GET /api/exchange-rate), which the server keeps with it.
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Form, Input, InputNumber, Modal, Select, message } from 'antd'
+import { useQuery } from '@tanstack/react-query'
+import dayjs from 'dayjs'
+import { DatePicker, Form, Input, InputNumber, Modal, Radio, Select, message } from 'antd'
 import { recordOrderDeposit } from '../../services/orderService.js'
+import { getExchangeRateSettings } from '../../services/adminService.js'
 import { queryClient } from '../../query/queryClient.js'
 import { queryKeys } from '../../query/queryKeys.js'
 import {
@@ -14,9 +20,12 @@ import {
   DEPOSIT_CARRIER_MAX,
   DEPOSIT_METHODS,
   DEPOSIT_NOTE_MAX,
+  USD,
   cleanCarrierName,
   depositAmountProblem,
   depositMax,
+  depositMaxInDollars,
+  dollarsInLira,
   shippingCostProblem,
 } from '../../utils/orderDeposits.js'
 import { DepositReceiptUpload } from './DepositReceiptUpload.jsx'
@@ -40,10 +49,22 @@ export function RecordDepositModal({ open, orderId, storeName = '', maxAmount, o
   const { t } = useTranslation('pages')
   const [form] = Form.useForm()
   const method = Form.useWatch('method', form)
+  const currency = Form.useWatch('currency', form) ?? 'SYP'
+  const typed = Form.useWatch('amount', form)
   const byCompany = method === DELIVERY_COMPANY
+  const inDollars = currency === USD
   const [receipt, setReceipt] = useState(/** @type {File | null} */ (null))
   const [submitting, setSubmitting] = useState(false)
-  const max = depositMax(maxAmount)
+  const rateQuery = useQuery({
+    queryKey: queryKeys.exchangeRateSettings.all(),
+    queryFn: async ({ signal }) => Number((await getExchangeRateSettings({ signal }))?.exchange_rate) || null,
+    enabled: open,
+  })
+  const rate = rateQuery.data ?? null
+  const maxLira = depositMax(maxAmount)
+  // What the amount is checked against, in the currency it is typed in.
+  const max = inDollars ? depositMaxInDollars(maxAmount, rate) : maxLira
+  const inLira = inDollars ? dollarsInLira(typed, rate) : null
 
   const handleSubmit = async () => {
     if (submitting || orderId == null) return
@@ -58,12 +79,21 @@ export function RecordDepositModal({ open, orderId, storeName = '', maxAmount, o
       await recordOrderDeposit(Number(orderId), {
         amount: Number(values.amount),
         method: values.method,
+        currency: values.currency,
+        paidOn: values.paidOn ? values.paidOn.format('YYYY-MM-DD') : null,
         carrierName: values.method === DELIVERY_COMPANY ? values.companyName : values.courierName,
         shippingCost: values.shippingCost,
         note: values.note ?? '',
         receipt,
       })
-      message.success(t('orders.deposits.success', { amount: money(values.amount) }))
+      message.success(
+        values.currency === USD
+          ? t('orders.deposits.successUsd', {
+              amount: money(values.amount),
+              syp: money(dollarsInLira(values.amount, rate) ?? 0),
+            })
+          : t('orders.deposits.success', { amount: money(values.amount) }),
+      )
       onClose()
     } catch (err) {
       // nginx turns away a body over its limit before the API sees it, with an HTML page.
@@ -93,7 +123,7 @@ export function RecordDepositModal({ open, orderId, storeName = '', maxAmount, o
       title={storeName ? t('orders.deposits.modalTitleStore', { store: storeName }) : t('orders.deposits.modalTitle')}
       okText={t('orders.deposits.submit')}
       cancelText={t('shared.cancel')}
-      okButtonProps={{ disabled: max <= 0 }}
+      okButtonProps={{ disabled: max <= 0 || (inDollars && !rate) }}
       confirmLoading={submitting}
       onOk={() => void handleSubmit()}
       onCancel={() => {
@@ -104,20 +134,69 @@ export function RecordDepositModal({ open, orderId, storeName = '', maxAmount, o
     >
       <div className="space-y-3">
         <p className="text-sm text-slate-600">{t('orders.deposits.hint')}</p>
-        <Form form={form} layout="vertical" requiredMark={false} disabled={submitting}>
+        <Form
+          form={form}
+          layout="vertical"
+          requiredMark={false}
+          disabled={submitting}
+          initialValues={{ currency: 'SYP', paidOn: dayjs() }}
+        >
+          <Form.Item name="currency" label={t('orders.deposits.currency')}>
+            <Radio.Group
+              optionType="button"
+              buttonStyle="solid"
+              options={[
+                { value: 'SYP', label: t('orders.deposits.currencySyp') },
+                { value: USD, label: t('orders.deposits.currencyUsd') },
+              ]}
+            />
+          </Form.Item>
           {/* The input has no `max`: InputNumber would quietly lower a larger amount on blur,
               and the admin should see that it is more than is due instead. */}
           <Form.Item
             name="amount"
             label={t('orders.deposits.amount')}
-            extra={max > 0 ? t('orders.deposits.amountMax', { max: money(max) }) : t('orders.deposits.nothingDue')}
+            dependencies={['currency']}
+            extra={
+              maxLira <= 0 ? (
+                t('orders.deposits.nothingDue')
+              ) : inDollars ? (
+                rate ? (
+                  <span className="space-y-0.5 block">
+                    <span className="block">{t('orders.deposits.rateLine', { rate: money(rate) })}</span>
+                    <span className="block">
+                      {t('orders.deposits.amountMaxUsd', { max: money(max), syp: money(maxLira) })}
+                    </span>
+                    {inLira != null ? (
+                      <span className="block font-medium">
+                        {t('orders.deposits.inLira', { amount: money(inLira) })}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : rateQuery.isPending ? null : (
+                  t('orders.deposits.rateMissing')
+                )
+              ) : (
+                t('orders.deposits.amountMax', { max: money(max) })
+              )
+            }
             rules={[
               {
                 validator: async (_rule, value) => {
-                  const problem = depositAmountProblem(value, max)
+                  // The currency as the form holds it now: it may have just been switched.
+                  const dollars = form.getFieldValue('currency') === USD
+                  const most = dollars ? depositMaxInDollars(maxAmount, rate) : maxLira
+                  if (dollars && !rate) throw new Error(t('orders.deposits.rateMissing'))
+                  const problem = depositAmountProblem(value, most)
                   if (problem === 'required') throw new Error(t('orders.deposits.amountRequired'))
                   if (problem === 'precision') throw new Error(t('orders.deposits.amountPrecision'))
-                  if (problem === 'max') throw new Error(t('orders.deposits.amountTooHigh', { max: money(max) }))
+                  if (problem === 'max') {
+                    throw new Error(
+                      dollars
+                        ? t('orders.deposits.amountMaxUsd', { max: money(most), syp: money(maxLira) })
+                        : t('orders.deposits.amountTooHigh', { max: money(most) }),
+                    )
+                  }
                 },
               },
             ]}
@@ -126,9 +205,21 @@ export function RecordDepositModal({ open, orderId, storeName = '', maxAmount, o
               min={0}
               precision={2}
               autoFocus
-              disabled={max <= 0 || submitting}
+              disabled={maxLira <= 0 || submitting}
               placeholder={t('orders.deposits.amountPlaceholder')}
-              suffix="SYP"
+              suffix={inDollars ? '$' : 'SYP'}
+              className="!w-60"
+            />
+          </Form.Item>
+          <Form.Item
+            name="paidOn"
+            label={t('orders.deposits.paidOn')}
+            rules={[{ required: true, message: t('orders.deposits.paidOnRequired') }]}
+          >
+            <DatePicker
+              allowClear={false}
+              format="YYYY-MM-DD"
+              disabledDate={(day) => day.isAfter(dayjs(), 'day')}
               className="!w-60"
             />
           </Form.Item>

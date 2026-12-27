@@ -41,6 +41,12 @@ export const DEPOSIT_RECEIPT_ACCEPT = [
 
 export const DEPOSIT_NOTE_MAX = 500
 
+// In the lira or the dollar (owner, 2026-12-27: «أسمح بأن يكون الرعبون دولار او ليرة، في الحالتين احفظ
+// معه التاريخ»). A dollar one counts on the order in SYP at the platform's rate when it is recorded,
+// rounded to 0.1 as the server rounds every USD/SYP conversion (core.currency).
+export const DEPOSIT_CURRENCIES = /** @type {const} */ (['SYP', 'USD'])
+export const USD = 'USD'
+
 /** @param {unknown} value */
 function toNumber(value) {
   if (value == null || value === '') return null
@@ -77,6 +83,38 @@ export function depositAmountProblem(amount, max) {
   if (Math.abs(n * 100 - cents(n)) > 1e-6) return 'precision'
   if (cents(n) > cents(depositMax(max))) return 'max'
   return null
+}
+
+/**
+ * What `paid` dollars count on the order at `rate` (SYP per dollar), rounded to 0.1 as the server
+ * does; null when either is missing.
+ * @param {unknown} paid
+ * @param {unknown} rate
+ */
+export function dollarsInLira(paid, rate) {
+  const p = toNumber(paid)
+  const r = toNumber(rate)
+  if (p == null || r == null || p <= 0 || r <= 0) return null
+  return Math.round(p * r * 10) / 10
+}
+
+/**
+ * The most a dollar deposit may be: what is still due (SYP) over the rate, down to the cent so that
+ * it never counts above it; 0 without a rate.
+ * @param {unknown} remaining - SYP
+ * @param {unknown} rate - SYP per dollar
+ */
+export function depositMaxInDollars(remaining, rate) {
+  const max = depositMax(remaining)
+  const r = toNumber(rate)
+  if (max <= 0 || r == null || r <= 0) return 0
+  return Math.floor((max / r) * 100 + 1e-9) / 100
+}
+
+/** A day as YYYY-MM-DD, or null. */
+function isoDay(value) {
+  const s = String(value ?? '').trim()
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null
 }
 
 /** @param {unknown} method */
@@ -123,20 +161,25 @@ export function receiptProblem(file) {
 }
 
 /**
- * The multipart fields of POST …/deposits, in order: `amount` (2 decimals), `method`, then
- * `carrier_name`, `shipping_cost`, `note` and `receipt` only when given, the first two only
- * for a method that takes them (the form may still hold what was typed for another one).
+ * The multipart fields of POST …/deposits, in order: `amount` (2 decimals, in its currency),
+ * `method`, then `currency` (only for the dollar: the lira is the server's default), `paid_on`
+ * (YYYY-MM-DD), `carrier_name`, `shipping_cost`, `note` and `receipt` only when given, the
+ * carrier's two only for a method that takes them (the form may still hold what was typed for
+ * another one).
  * @param {{
- *   amount: unknown, method: string, carrierName?: string | null, shippingCost?: unknown,
- *   note?: string | null, receipt?: Blob | null
+ *   amount: unknown, method: string, currency?: string | null, paidOn?: string | null,
+ *   carrierName?: string | null, shippingCost?: unknown, note?: string | null, receipt?: Blob | null
  * }} values
  * @returns {[string, string | Blob][]}
  */
-export function depositFormFields({ amount, method, carrierName, shippingCost, note, receipt }) {
+export function depositFormFields({ amount, method, currency, paidOn, carrierName, shippingCost, note, receipt }) {
   const fields = /** @type {[string, string | Blob][]} */ ([
     ['amount', (cents(Number(amount)) / 100).toFixed(2)],
     ['method', String(method)],
   ])
+  if (currency === USD) fields.push(['currency', USD])
+  const day = isoDay(paidOn)
+  if (day) fields.push(['paid_on', day])
   const name = cleanCarrierName(carrierName)
   if (name && methodTakesCarrier(method)) fields.push(['carrier_name', name])
   if (method === DELIVERY_COMPANY) fields.push(...shippingFormFields({ shippingCost }))
@@ -260,7 +303,8 @@ function person(value) {
 
 /**
  * @typedef {{
- *   id: number, amount: number, method: string, methodLabel: string, carrierName: string,
+ *   id: number, amount: number, currency: string, paidAmount: number, rate: number | null,
+ *   paidOn: string | null, method: string, methodLabel: string, carrierName: string,
  *   shippingCost: number | null, note: string,
  *   receiptUrl: string | null, recordedBy: { id: unknown, name: string } | null,
  *   recordedAt: string | null, voidedAt: string | null, voidedBy: { id: unknown, name: string } | null,
@@ -286,6 +330,12 @@ export function normalizeDeposits(data) {
         const deposit = {
           id: Number(row.id),
           amount: toNumber(row.amount) ?? 0,
+          // What was paid, in what, at what rate, on what day (owner, 2026-12-27); `amount` is its
+          // SYP. An older server sends none of them: the lira, its amount, its recording day.
+          currency: row.currency === USD ? USD : 'SYP',
+          paidAmount: toNumber(row.paid_amount) ?? toNumber(row.amount) ?? 0,
+          rate: toNumber(row.rate),
+          paidOn: isoDay(row.paid_on) ?? (row.recorded_at ? String(row.recorded_at).slice(0, 10) : null),
           method: String(row.method ?? ''),
           methodLabel: String(row.method_label ?? ''),
           carrierName: String(row.carrier_name ?? '').trim(),
