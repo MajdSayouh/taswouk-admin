@@ -6,6 +6,7 @@ import { apiClient } from './apiClient.js'
 import { cleanCancelReason } from '../utils/adminCancelReason.js'
 import { buildDepositFormData, buildShippingFormData } from '../utils/orderDeposits.js'
 import { shippedBody, shippingDetailsFields } from '../utils/localShipment.js'
+import { realCustomerBody } from '../utils/realCustomer.js'
 
 /** Lets the browser set the multipart boundary instead of a JSON content type. */
 function multipartConfig() {
@@ -389,6 +390,21 @@ export async function setOrderDeliveryFee(orderId, deliveryFee) {
 export async function setOrderShipped(orderId, shipped, details) {
   const body = shipped && details ? shippedBody(details) : { shipped }
   const { data } = await apiClient.patch(`/api/orders/${orderId}/shipped`, body)
+  return data
+}
+
+/**
+ * POST /api/orders/{order_id}/real-customer — admin only («الزبون الفعلي», owner, 2026-12-27). On an
+ * order the staff placed for a customer without internet: that customer's name (required) and
+ * phone (optional), on the whole cart while a part of it is on its way; both empty take it off.
+ * The driver reads it at the head of the order's note. Answers with the whole cart.
+ *
+ * @param {number} orderId
+ * @param {{ name?: string, phone?: string }} values
+ * @returns {Promise<unknown>}
+ */
+export async function setOrderRealCustomer(orderId, values) {
+  const { data } = await apiClient.post(`/api/orders/${orderId}/real-customer`, realCustomerBody(values))
   return data
 }
 

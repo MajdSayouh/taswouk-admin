@@ -3,6 +3,7 @@
  */
 import { normalizeCancellationReason } from './cancellationReason.js'
 import { mapLocalShipment } from './localShipment.js'
+import { mapRealCustomer } from './realCustomer.js'
 import { normalizeAdjustments } from './orderAdjustments.js'
 import { isExternalOrderRaw } from './externalOrder.js'
 import { normalizeCustomerNote } from './customerNotes.js'
@@ -302,6 +303,10 @@ export function normalizeOrderDetail(raw) {
     // company's name, and once shipped it carries the shipment.
     shipsByCompany: Boolean(r.ships_by_company),
     localShipment: mapLocalShipment(r.local_shipment),
+    // «الزبون الفعلي» (owner, 2026-12-27): the customer the staff ordered for, and whether an admin
+    // may still write it (a part of the cart on its way). The admin's alone.
+    realCustomer: mapRealCustomer(r.real_customer),
+    realCustomerEditable: Boolean(r.real_customer_editable),
     cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     isMock: Boolean(r.isMock),
     isExternal: isExternalOrderRaw(r),
