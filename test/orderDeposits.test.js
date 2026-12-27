@@ -15,10 +15,12 @@ import {
   depositAmountProblem,
   depositFormFields,
   depositMax,
+  depositMaxInDollars,
   depositMethodLabel,
   depositParts,
   depositReviewTag,
   depositState,
+  dollarsInLira,
   heldDepositAmount,
   liveDepositTotal,
   methodTakesCarrier,
@@ -385,6 +387,11 @@ test('the deposits answer is read into numbers and states', () => {
   assert.deepEqual(live, {
     id: 1,
     amount: 5000,
+    // An older server's: the lira, its amount, its recording day.
+    currency: 'SYP',
+    paidAmount: 5000,
+    rate: null,
+    paidOn: '2026-12-09',
     method: 'sham_cash',
     methodLabel: 'شام كاش',
     carrierName: '',
@@ -414,6 +421,57 @@ test('the deposits answer is read into numbers and states', () => {
 
   assert.deepEqual(normalizeDeposits(null), { depositAmount: null, results: [] })
   assert.equal(normalizeDeposits({ results: [] }).depositAmount, null)
+})
+
+// --- in the lira or the dollar, with the day it was paid (owner, 2026-12-27) --------------------
+
+test('a dollar deposit is read with what was paid, its rate and its day', () => {
+  const [dollar, lira] = normalizeDeposits({
+    results: [
+      apiDeposit({ amount: '60.00', currency: 'USD', paid_amount: '1.50', rate: '40.00', paid_on: '2026-12-26' }),
+      apiDeposit({ id: 2, currency: 'SYP', paid_amount: '5000.00', rate: null, paid_on: '2026-12-25' }),
+    ],
+  }).results
+  assert.deepEqual(
+    [dollar.currency, dollar.paidAmount, dollar.rate, dollar.amount, dollar.paidOn],
+    ['USD', 1.5, 40, 60, '2026-12-26'],
+  )
+  assert.deepEqual([lira.currency, lira.paidAmount, lira.rate, lira.paidOn], ['SYP', 5000, null, '2026-12-25'])
+})
+
+test('the dollar counts in lira as the server rounds it, and its most is under what is due', () => {
+  assert.equal(dollarsInLira(1.5, 40), 60)
+  assert.equal(dollarsInLira('2.37', 14950), 35431.5)
+  assert.equal(dollarsInLira(1, null), null)
+  assert.equal(dollarsInLira(0, 40), null)
+  assert.equal(depositMaxInDollars(100, 40), 2.5)
+  assert.equal(depositMaxInDollars(100, 30), 3.33)
+  assert.ok(dollarsInLira(depositMaxInDollars(100, 7), 7) <= 100)
+  assert.equal(depositMaxInDollars(100, null), 0)
+  assert.equal(depositMaxInDollars(0, 40), 0)
+})
+
+test('the form sends the dollar and the day, the lira as before', () => {
+  assert.deepEqual(depositFormFields({ amount: 1.5, method: 'sham_cash', currency: 'USD', paidOn: '2026-12-26' }), [
+    ['amount', '1.50'],
+    ['method', 'sham_cash'],
+    ['currency', 'USD'],
+    ['paid_on', '2026-12-26'],
+  ])
+  assert.deepEqual(depositFormFields({ amount: 10, method: 'sham_cash', currency: 'SYP', paidOn: '26/12/2026' }), [
+    ['amount', '10.00'],
+    ['method', 'sham_cash'],
+  ])
+})
+
+test('the deposit window speaks of the currency and the day in both languages', () => {
+  for (const lang of ['ar', 'en']) {
+    const d = locale(lang).orders.deposits
+    for (const key of ['currency', 'currencySyp', 'currencyUsd', 'paidOn', 'paidOnRequired', 'rateLine', 'rateMissing',
+      'amountMaxUsd', 'inLira', 'paidOnShown', 'atRate', 'successUsd']) {
+      assert.ok(d[key], `${lang}: orders.deposits.${key}`)
+    }
+  }
 })
 
 test('voided wins over refunded; a deposit with neither is live', () => {
