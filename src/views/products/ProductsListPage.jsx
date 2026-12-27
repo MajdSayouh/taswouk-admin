@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { storeOrdersLogPath } from '../../utils/storeOrders.js'
 import { Table, Space, Alert, Spin, message, Select, Button as AntButton, Switch, Modal, Progress, Empty } from 'antd'
 import * as productService from '../../services/productService.js'
 import {
@@ -879,6 +880,16 @@ export function ProductsListPage() {
         title={t('products.list.cardTitle', { suffix: titleSuffix })}
         actions={
           <Space wrap>
+            {/* «سجل الطلبات» of the store this page is on (owner, 2026-12-27): a store opens here. */}
+            {user && isAdminRole(user.role) && (activeService ? sectionStore : storeIdParam) ? (
+              <Link
+                to={storeOrdersLogPath(activeService ? sectionStore : storeIdParam)}
+                className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-[#FF7D29] hover:text-[#FF7D29]"
+                data-store-orders-log
+              >
+                {t('stores.orders.log')}
+              </Link>
+            ) : null}
             {user && isAdminRole(user.role) ? (
               <Button
                 type="button"

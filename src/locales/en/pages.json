@@ -1735,8 +1735,12 @@
   },
   "stores": {
     "orders": {
+      "log": "Order log",
+      "logTitle": "Order log · {{name}}",
+      "storeProducts": "Store's products",
+      "editStore": "Edit store",
       "title": "Store orders",
-      "jump": "Orders and their dates",
+      "jump": "Order log",
       "count": "Orders:",
       "hint": "Every order placed at the store, cancelled ones included, newest first.",
       "order": "Order",
