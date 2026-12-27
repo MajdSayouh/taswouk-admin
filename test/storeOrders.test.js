@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { mapStoreOrdersPage, storeOrderPath } from '../src/utils/storeOrders.js'
+import { mapStoreOrdersPage, storeOrderPath, storeOrdersLogPath } from '../src/utils/storeOrders.js'
 import { parseOrdersListParams } from '../src/views/orders/ordersListQuery.js'
 
 test('the count is of every page, each order with its date', () => {
@@ -42,4 +43,21 @@ test('an order opens the orders page narrowed to its number', () => {
   const path = storeOrderPath({ number: 'C-6' })
   assert.equal(path, '/orders?order=C-6')
   assert.equal(parseOrdersListParams(new URLSearchParams(path.split('?')[1])).order, 'C-6')
+})
+
+test('«سجل الطلبات» opens the store\'s own log page (owner, 2026-12-27)', () => {
+  assert.equal(storeOrdersLogPath(284), '/stores/284/orders')
+  assert.equal(storeOrdersLogPath('12'), '/stores/12/orders')
+})
+
+test('the log page and its link have their words in Arabic and English', () => {
+  const locale = (lang) =>
+    JSON.parse(readFileSync(new URL(`../src/locales/${lang}/pages.json`, import.meta.url), 'utf8'))
+  assert.equal(locale('ar').stores.orders.log, 'سجل الطلبات')
+  for (const lang of ['ar', 'en']) {
+    const orders = locale(lang).stores.orders
+    for (const key of ['log', 'logTitle', 'storeProducts', 'editStore', 'jump']) {
+      assert.ok(orders[key], `${lang} stores.orders.${key}`)
+    }
+  }
 })

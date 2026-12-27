@@ -25,6 +25,14 @@ export function mapStoreOrdersPage(raw) {
   }
 }
 
+/**
+ * «سجل الطلبات» of one store (owner, 2026-12-27): its own page, linked from the store's products page.
+ * @param {string | number} storeId
+ */
+export function storeOrdersLogPath(storeId) {
+  return `/stores/${encodeURIComponent(String(storeId))}/orders`
+}
+
 /** The orders page showing this order. @param {{ number: string }} order */
 export function storeOrderPath(order) {
   return `/orders?${buildOrdersListParams({ order: order.number })}`

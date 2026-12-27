@@ -79,6 +79,9 @@ const StoreCreatePage = lazy(() =>
 const StoreEditPage = lazy(() =>
   import('../views/stores/StoreEditPage.jsx').then((m) => ({ default: m.StoreEditPage })),
 )
+const StoreOrdersPage = lazy(() =>
+  import('../views/stores/StoreOrdersPage.jsx').then((m) => ({ default: m.StoreOrdersPage })),
+)
 const SellersListPage = lazy(() =>
   import('../views/sellers/SellersListPage.jsx').then((m) => ({ default: m.SellersListPage })),
 )
@@ -303,6 +306,15 @@ export function AppRoutes() {
             }
           />
           <Route element={<RequireAdmin />}>
+            {/* «سجل الطلبات» of one store (owner, 2026-12-27). */}
+            <Route
+              path="stores/:id/orders"
+              element={
+                <LazyPage>
+                  <StoreOrdersPage />
+                </LazyPage>
+              }
+            />
             <Route
               path="drivers"
               element={
