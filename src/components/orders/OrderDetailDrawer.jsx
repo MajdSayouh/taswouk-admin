@@ -45,6 +45,7 @@ import { AddAdjustmentModal } from './AddAdjustmentModal.jsx'
 import { OrderAdjustmentsPanel } from './OrderAdjustmentsPanel.jsx'
 import { OrderDepositsPanel } from './OrderDepositsPanel.jsx'
 import { LocalShipmentSummary } from './LocalShipmentSummary.jsx'
+import { RealCustomerField } from './RealCustomerField.jsx'
 import { OrderMoneyStatement } from './OrderMoneyStatement.jsx'
 import { MerchantMoneyStatement } from './MerchantMoneyStatement.jsx'
 import { CustomerLink } from '../customers/CustomerLink.jsx'
@@ -754,6 +755,12 @@ export function OrderDetailDrawer({
                         t('shared.emDash')
                       )}
                     </Descriptions.Item>
+                    {/* «الزبون الفعلي» (owner, 2026-12-27): the customer the staff ordered for. */}
+                    {isAdmin && !isMockPreview && (detail.realCustomer || detail.realCustomerEditable) ? (
+                      <Descriptions.Item label={t('orders.realCustomer.label')} span="filled">
+                        <RealCustomerField order={detail} />
+                      </Descriptions.Item>
+                    ) : null}
                     <Descriptions.Item label={t('orders.detail.status')}>
                       <Tag>{statusLabel}</Tag>
                     </Descriptions.Item>

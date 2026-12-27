@@ -1255,6 +1255,27 @@
       "partial": "Not every part of the order moved. Open the details to see each store's status.",
       "error": "Could not change the order status."
     },
+    "realCustomer": {
+      "label": "Real customer",
+      "none": "None: the order is the account holder's.",
+      "add": "Add the customer's name",
+      "edit": "Edit",
+      "title": "Real customer · order {{order}}",
+      "hint": "For an order the staff place from their own account for a customer without internet: written on the whole cart until delivery, and the driver reads it at the head of the order's note.",
+      "name": "Customer's name",
+      "namePlaceholder": "The name as the driver will know it",
+      "phone": "Customer's phone",
+      "phoneHint": "Optional: for the driver to call.",
+      "nameRequired": "Write the customer's name",
+      "nameTooLong": "The name is longer than {{max}} characters",
+      "phoneInvalid": "Digits only, {{min}} to {{max}} of them",
+      "save": "Save",
+      "remove": "Remove",
+      "saved": "The customer's name was saved on the order.",
+      "removed": "The customer's name was removed from the order.",
+      "saveError": "Could not save.",
+      "driverSees": "The driver sees it in the order's note."
+    },
     "localShipping": {
       "label": "Shipping",
       "title": "Shipped with a company: order {{order}}",
