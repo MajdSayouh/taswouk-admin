@@ -1255,6 +1255,7 @@
       "partial": "Not every part of the order moved. Open the details to see each store's status.",
       "error": "Could not change the order status."
     },
+    "deliveryRating": "Delivery rating",
     "realCustomer": {
       "label": "Real customer",
       "none": "None: the order is the account holder's.",
@@ -1582,6 +1583,10 @@
     "pagination": "{{count}} drivers"
   },
   "driver": {
+    "ratingAverage": "Average delivery rating ({{count}} ratings)",
+    "ratingsTitle": "Latest delivery ratings",
+    "noRatings": "No ratings yet",
+    "moreRatings": "Show more",
     "unnamed": "Driver #{{id}}",
     "openPage": "View the driver's page",
     "notFound": "Driver not found",

@@ -2,6 +2,7 @@
  * Normalize order detail payloads (GET /api/orders/{id} and list rows).
  */
 import { normalizeCancellationReason } from './cancellationReason.js'
+import { mapDeliveryRating } from './deliveryRating.js'
 import { mapLocalShipment } from './localShipment.js'
 import { mapRealCustomer } from './realCustomer.js'
 import { normalizeAdjustments } from './orderAdjustments.js'
@@ -307,6 +308,8 @@ export function normalizeOrderDetail(raw) {
     // may still write it (a part of the cart on its way). The admin's alone.
     realCustomer: mapRealCustomer(r.real_customer),
     realCustomerEditable: Boolean(r.real_customer_editable),
+    // «تقييم التوصيل»: on a single row; a cart's parts carry their own.
+    deliveryRating: mapDeliveryRating(r.delivery_rating),
     cancellationReason: normalizeCancellationReason(r.cancellation_reason),
     isMock: Boolean(r.isMock),
     isExternal: isExternalOrderRaw(r),
@@ -345,6 +348,7 @@ export function normalizeOrderDetail(raw) {
       feeMode: part.fee_mode ?? null,
       merchantFee: optionalNumber(part.merchant_fee),
       deliveredAt: part.delivered_at ?? part.deliveredAt ?? null,
+      deliveryRating: mapDeliveryRating(part.delivery_rating),
       cancellationReason: normalizeCancellationReason(part.cancellation_reason),
     })),
     // A single row (`?split=true`) carries its percent on the order itself.

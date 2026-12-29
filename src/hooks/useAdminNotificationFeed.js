@@ -23,6 +23,8 @@ import {
  */
 function serverLogClickUrl(row) {
   const type = String(row.type || '').toUpperCase()
+  // A low «تقييم التوصيل» opens the driver's page.
+  if (type === 'DELIVERY_RATING' && row.data?.url) return String(row.data.url)
   if (type.includes('ORDER') || type === 'ORDER_STATUS') return '/orders'
   return '/notifications'
 }
