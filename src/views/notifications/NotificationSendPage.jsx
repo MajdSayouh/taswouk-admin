@@ -12,6 +12,8 @@ import {
   normalizeNotificationUserIds,
   parseOptionalNotificationData,
 } from '../../utils/notificationPayload.js'
+import { withNotificationTarget } from '../../utils/notificationTarget.js'
+import { NotificationTargetFields } from './NotificationTargetFields.jsx'
 
 /** SendNotificationSchema.type — server default GENERAL. */
 const SEND_NOTIFICATION_TYPE_OPTIONS = [
@@ -46,7 +48,7 @@ export function NotificationSendPage() {
         return
       }
       try {
-        const data = parseOptionalNotificationData(values.dataJson)
+        const data = withNotificationTarget(values, parseOptionalNotificationData(values.dataJson))
         await sendToUsersMutation.mutateAsync({
           title: values.title.trim(),
           body: values.body.trim(),
@@ -130,6 +132,7 @@ export function NotificationSendPage() {
                 }))}
               />
             </Form.Item>
+            <NotificationTargetFields withOrder />
             <Form.Item
               name="dataJson"
               label={t('notifications.broadcast.dataJsonLabel')}

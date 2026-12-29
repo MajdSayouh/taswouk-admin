@@ -1504,6 +1504,42 @@
     "docHintDesc": "واجهة الإشعارات: POST /api/notifications/broadcast يستخدم BroadcastSchema (عنوان، نص، بيانات اختيارية) للإرسال الجماعي حسب الخادم. POST /api/notifications/send يستخدم SendNotificationSchema (عنوان، نص، معرفات مستخدمين، نوع افتراضي GENERAL، بيانات اختيارية) لمستخدمين محددين. سجّل الأجهزة عبر POST /api/accounts/devices. الجرس يجمع التنبيهات المباشرة مع هذا السجل.",
     "loadErrorTitle": "تعذر تحميل الإشعارات",
     "loadErrorDesc": "{{error}} راجع <docs>وثائق واجهة البرمجة</docs> (الإشعارات).",
+    "target": {
+      "label": "عند الضغط يفتح",
+      "extra": "ما يفتحه تطبيق الزبون عند الضغط على الإشعار. النسخ القديمة من التطبيق تفتح صفحة الإشعارات.",
+      "options": {
+        "none": "لا شيء",
+        "product": "منتج",
+        "store": "متجر",
+        "category": "تصنيف",
+        "order": "طلب",
+        "offers": "كل العروض",
+        "stores": "المتاجر المحلية",
+        "restaurants": "المطاعم",
+        "pharmacies": "الصيدليات",
+        "malls": "المولات",
+        "international": "المتاجر العالمية",
+        "wallet": "المحفظة",
+        "points": "النقاط",
+        "referrals": "ادعُ أصدقاءك",
+        "cart": "السلات",
+        "link": "رابط"
+      },
+      "pick": {
+        "product": "ابحث باسم المنتج واختره",
+        "store": "ابحث باسم المتجر واختره",
+        "category": "ابحث باسم التصنيف واختره"
+      },
+      "loading": "جاري التحميل…",
+      "loadError": "تعذر تحميل القائمة.",
+      "notFound": "لا نتائج",
+      "orderId": "رقم الطلب",
+      "orderExtra": "يفتح الطلب عند صاحبه وحده، فاختر صاحب الطلب مستلماً.",
+      "orderRequired": "أدخل رقم الطلب.",
+      "url": "الرابط",
+      "urlInvalid": "أدخل رابطاً صالحاً يبدأ بـ https://",
+      "linkName": "عنوان الصفحة (اختياري)"
+    },
     "broadcast": {
       "cardTitle": "إرسال إشعار جماعي",
       "apiPath": "POST /api/notifications/broadcast",

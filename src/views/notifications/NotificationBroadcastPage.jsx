@@ -6,6 +6,8 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { useNotificationsViewModel } from '../../viewmodels/useNotificationsViewModel.js'
 import { parseOptionalNotificationData } from '../../utils/notificationPayload.js'
+import { withNotificationTarget } from '../../utils/notificationTarget.js'
+import { NotificationTargetFields } from './NotificationTargetFields.jsx'
 
 export function NotificationBroadcastPage() {
   const { t } = useTranslation('pages')
@@ -15,7 +17,7 @@ export function NotificationBroadcastPage() {
   const onFinish = useCallback(
     async (values) => {
       try {
-        const data = parseOptionalNotificationData(values.dataJson)
+        const data = withNotificationTarget(values, parseOptionalNotificationData(values.dataJson))
         await broadcastMutation.mutateAsync({
           title: values.title.trim(),
           body: values.body.trim(),
@@ -58,6 +60,7 @@ export function NotificationBroadcastPage() {
           >
             <Input.TextArea rows={6} maxLength={2000} showCount />
           </Form.Item>
+          <NotificationTargetFields />
           <Form.Item
             name="dataJson"
             label={t('notifications.broadcast.dataJsonLabel')}
