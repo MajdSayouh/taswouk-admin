@@ -1,6 +1,7 @@
 /**
  * «صفحة عامل التوصيل» — pure helpers behind a driver's page and the links to it.
  */
+import { mapDeliveryRating } from './deliveryRating.js'
 import { parseInstant } from './deliveryTime.js'
 import { rowMatchesSearch } from './tableFilters.js'
 
@@ -33,6 +34,17 @@ export function mapDriverProfile(raw) {
     deliveredAmount: Number(raw?.delivered_amount ?? 0),
     firstDeliveryAt: raw?.first_delivery_at ?? null,
     lastDeliveryAt: raw?.last_delivery_at ?? null,
+    // «تقييم التوصيل»: null average until a customer rates; the ratings come without their names.
+    ratingAverage: raw?.rating_average != null ? Number(raw.rating_average) : null,
+    ratingCount: Number(raw?.rating_count ?? 0),
+    recentRatings: (raw?.recent_ratings ?? []).map((r) => ({
+      key: String(r.id),
+      id: r.order_id,
+      orderType: String(r.order_type),
+      number: r.number ?? `#${r.order_id}`,
+      ratedAt: r.created_at ?? null,
+      ...(mapDeliveryRating(r) ?? { rating: 0, comment: '' }),
+    })),
     orders: (raw?.orders ?? []).map((o) => ({
       // Store and mall order ids are separate sequences.
       key: `${o.order_type}:${o.id}`,

@@ -11,6 +11,7 @@ import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import { DeliveryTimeCell } from '../../components/orders/DeliveryTimeCell.jsx'
+import { DeliveryRatingStars } from '../../components/orders/DeliveryRatingStars.jsx'
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
 import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { queryKeys } from '../../query/queryKeys.js'
@@ -23,6 +24,8 @@ import {
   filterDeliveries,
 } from '../../utils/driverProfile.js'
 import { formatSyp } from '../../utils/externalOrder.js'
+
+const RATINGS_STEP = 5
 
 const when = (value) => parseInstant(value)?.toLocaleString() ?? '—'
 const day = (value) => parseInstant(value)?.toLocaleDateString() ?? '—'
@@ -77,6 +80,44 @@ function InfoCard({ driver }) {
           children: value || t('shared.emDash'),
         }))}
       />
+    </Card>
+  )
+}
+
+/** «تقييم التوصيل»: the latest first, a few at a time; a tap on the number opens the order. */
+function RatingsCard({ ratings, onOpen }) {
+  const { t } = useTranslation('pages')
+  const [shown, setShown] = useState(RATINGS_STEP)
+
+  return (
+    <Card title={t('driver.ratingsTitle')}>
+      {ratings.length === 0 ? (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('driver.noRatings')} />
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {ratings.slice(0, shown).map((row) => (
+            <li key={row.key} className="flex flex-wrap items-start justify-between gap-3 py-3">
+              <DeliveryRatingStars rating={row.rating} comment={row.comment} />
+              <span className="inline-flex items-center gap-3 text-sm text-slate-500">
+                <button
+                  type="button"
+                  className="cursor-pointer font-medium text-[#FF7D29] hover:underline"
+                  dir="ltr"
+                  onClick={() => onOpen(row)}
+                >
+                  {row.number}
+                </button>
+                {when(row.ratedAt)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {ratings.length > shown ? (
+        <Button type="button" variant="ghost" onClick={() => setShown((n) => n + RATINGS_STEP)}>
+          {t('driver.moreRatings')}
+        </Button>
+      ) : null}
     </Card>
   )
 }
@@ -319,7 +360,7 @@ function DriverDetail({ id }) {
         {header}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi
           label={t('driver.deliveredCount')}
           value={driver.deliveredCount.toLocaleString()}
@@ -335,9 +376,21 @@ function DriverDetail({ id }) {
           value={formatSyp(driver.deliveredAmount)}
           tone="text-slate-900"
         />
+        <Kpi
+          label={t('driver.ratingAverage', { count: driver.ratingCount })}
+          value={
+            driver.ratingAverage == null ? (
+              t('shared.emDash')
+            ) : (
+              <span dir="ltr">{driver.ratingAverage.toFixed(1)} / 5</span>
+            )
+          }
+          tone="text-amber-500"
+        />
       </div>
 
       <InfoCard driver={driver} />
+      <RatingsCard ratings={driver.recentRatings} onOpen={setOpenOrder} />
       <DeliveriesCard orders={driver.orders} onOpen={setOpenOrder} />
 
       <OrderDetailDrawer

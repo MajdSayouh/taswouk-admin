@@ -46,6 +46,7 @@ import { OrderAdjustmentsPanel } from './OrderAdjustmentsPanel.jsx'
 import { OrderDepositsPanel } from './OrderDepositsPanel.jsx'
 import { LocalShipmentSummary } from './LocalShipmentSummary.jsx'
 import { RealCustomerField } from './RealCustomerField.jsx'
+import { DeliveryRatingStars } from './DeliveryRatingStars.jsx'
 import { OrderMoneyStatement } from './OrderMoneyStatement.jsx'
 import { MerchantMoneyStatement } from './MerchantMoneyStatement.jsx'
 import { CustomerLink } from '../customers/CustomerLink.jsx'
@@ -57,6 +58,7 @@ import { localNoteParts } from '../../utils/orderChangeNotes.js'
 import { rowsEmptiedByRemoval } from '../../utils/adminCancelReason.js'
 import { addableParts } from '../../utils/orderAddItems.js'
 import { depositParts } from '../../utils/orderDeposits.js'
+import { orderDeliveryRatings } from '../../utils/deliveryRating.js'
 import { deliveryFeeParts } from '../../utils/orderDeliveryFee.js'
 import { adjustmentParts } from '../../utils/orderAdjustments.js'
 import { customerNotes, DELIVERY_INSTRUCTIONS } from '../../utils/customerNotes.js'
@@ -494,6 +496,8 @@ export function OrderDetailDrawer({
     }
   })()
 
+  const deliveryRatings = orderDeliveryRatings(detail)
+
   const statusLabel = detail?.status
     ? t(stageLabelKey(orderStage(detail), detail.isExternal), { defaultValue: detail.status })
     : '—'
@@ -892,6 +896,16 @@ export function OrderDetailDrawer({
                         t('orders.driverNotAssignedYet')
                       )}
                     </Descriptions.Item>
+                    {/* «تقييم التوصيل» (owner, 2026-12-29): sent to the admin alone. */}
+                    {deliveryRatings.length > 0 ? (
+                      <Descriptions.Item label={t('orders.deliveryRating')} span="filled">
+                        <div className="space-y-2">
+                          {deliveryRatings.map(({ key, sellerName, rating, comment }) => (
+                            <DeliveryRatingStars key={key} label={sellerName} rating={rating} comment={comment} />
+                          ))}
+                        </div>
+                      </Descriptions.Item>
+                    ) : null}
                     {/* «تم الشحن» with a company on a local order (owner, 2026-12-26). */}
                     {isAdmin && !isMockPreview && detail.localShipment ? (
                       <Descriptions.Item label={t('orders.localShipping.label')} span="filled">
