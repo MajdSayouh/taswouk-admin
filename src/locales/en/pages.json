@@ -1504,6 +1504,42 @@
     "docHintDesc": "Notifications API: POST /api/notifications/broadcast uses BroadcastSchema (title, body, optional data) for broadcast rules on the server. POST /api/notifications/send uses SendNotificationSchema (title, body, user_ids, type default GENERAL, optional data) for targeted users. Register devices with POST /api/accounts/devices. The bell combines live FCM with this log.",
     "loadErrorTitle": "Notifications could not be loaded",
     "loadErrorDesc": "{{error}} See <docs>API docs</docs> (Notifications).",
+    "target": {
+      "label": "Tapping opens",
+      "extra": "What the customer app opens when the notification is tapped. Older app versions open the notifications page.",
+      "options": {
+        "none": "Nothing",
+        "product": "Product",
+        "store": "Store",
+        "category": "Category",
+        "order": "Order",
+        "offers": "All offers",
+        "stores": "Local stores",
+        "restaurants": "Restaurants",
+        "pharmacies": "Pharmacies",
+        "malls": "Malls",
+        "international": "International stores",
+        "wallet": "Wallet",
+        "points": "Points",
+        "referrals": "Invite friends",
+        "cart": "Carts",
+        "link": "Link"
+      },
+      "pick": {
+        "product": "Search for the product by name and pick it",
+        "store": "Search for the store by name and pick it",
+        "category": "Search for the category by name and pick it"
+      },
+      "loading": "Loading…",
+      "loadError": "Could not load the list.",
+      "notFound": "No results",
+      "orderId": "Order number",
+      "orderExtra": "An order opens for its own customer only, so pick that customer as the recipient.",
+      "orderRequired": "Enter the order number.",
+      "url": "Link",
+      "urlInvalid": "Enter a valid link starting with https://",
+      "linkName": "Page title (optional)"
+    },
     "broadcast": {
       "cardTitle": "Broadcast push",
       "apiPath": "POST /api/notifications/broadcast",

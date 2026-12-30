@@ -68,13 +68,18 @@ function multipartConfig() {
  * mall's (those are still cut-over copies); pass `scope` to get one vertical,
  * the mall included.
  *
- * @param {{ signal?: AbortSignal, scope?: 'store' | 'restaurant' | 'mall' | 'pharmacy' }} [options]
+ * `shownOnly` leaves out what a customer does not find: hidden categories and empty ones.
+ *
+ * @param {{ signal?: AbortSignal, scope?: 'store' | 'restaurant' | 'mall' | 'pharmacy', shownOnly?: boolean }} [options]
  * @returns {Promise<unknown[]>}
  */
 export async function listCategories(options = {}) {
   const { data } = await apiClient.get(getCategoriesListPath(), {
     signal: options.signal,
-    params: options.scope ? { scope: options.scope } : undefined,
+    params: {
+      ...(options.scope ? { scope: options.scope } : {}),
+      ...(options.shownOnly ? { active_only: true, non_empty: true } : {}),
+    },
   })
   return normalizeListResponse(data)
 }

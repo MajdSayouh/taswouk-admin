@@ -66,6 +66,8 @@ export const queryKeys = {
     all: () => ['categories'],
     subcategories: () => ['categories', 'subcategories'],
     combined: () => ['categories', 'combined'],
+    // Only what a customer finds: active, with products in it.
+    shown: () => ['categories', 'shown'],
   },
   auth: {
     profile: () => ['auth', 'profile'],
