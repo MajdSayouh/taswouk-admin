@@ -117,6 +117,8 @@ export function NotificationTargetFields({ withOrder = false }) {
       >
         <Select
           className="w-full max-w-md"
+          showSearch={{ filterOption: matchesLabel }}
+          listHeight={400}
           // A product's number must not stay behind for a store.
           onChange={() => form.setFieldValue('targetRecord', undefined)}
           options={notificationTargets({ withOrder }).map((value) => ({
