@@ -80,6 +80,7 @@ export const queryKeys = {
   sellers: {
     all: () => ['sellers'],
     detail: (id) => ['sellers', 'detail', String(id)],
+    profile: (id) => ['sellers', 'profile', String(id ?? '')],
   },
   coupons: {
     all: () => ['coupons'],
@@ -125,6 +126,7 @@ export const queryKeys = {
     all: () => ['drivers'],
     live: () => ['drivers', 'live'],
     profile: (id) => ['drivers', 'profile', String(id ?? '')],
+    documents: (id) => ['drivers', 'documents', String(id ?? '')],
     route: (assignmentId) => ['drivers', 'route', String(assignmentId)],
   },
   notifications: {

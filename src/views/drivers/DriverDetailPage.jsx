@@ -10,12 +10,15 @@ import dayjs from 'dayjs'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
+import { DriverDocumentsCard } from '../../components/drivers/DriverDocumentsCard.jsx'
+import { DriverInfoModal } from '../../components/drivers/DriverInfoModal.jsx'
 import { DeliveryTimeCell } from '../../components/orders/DeliveryTimeCell.jsx'
 import { DeliveryRatingStars } from '../../components/orders/DeliveryRatingStars.jsx'
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
 import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { queryKeys } from '../../query/queryKeys.js'
 import { getDriverProfile } from '../../services/deliveryTrackingService.js'
+import { DOCUMENT_STATUS_COLORS } from '../../utils/driverDocuments.js'
 import { deliveredAtSortValue, parseInstant } from '../../utils/deliveryTime.js'
 import {
   deliveredThisMonth,
@@ -42,8 +45,11 @@ function Kpi({ label, value, tone }) {
 
 function InfoCard({ driver }) {
   const { t } = useTranslation('pages')
+  const [editing, setEditing] = useState(false)
   const rows = [
     ['id', `#${driver.id}`],
+    ['firstName', driver.firstName ? <bdi>{driver.firstName}</bdi> : null],
+    ['lastName', driver.lastName ? <bdi>{driver.lastName}</bdi> : null],
     [
       'phone',
       driver.phone ? (
@@ -61,7 +67,15 @@ function InfoCard({ driver }) {
       ) : null,
     ],
     ['governorate', driver.governorate],
+    ['residence', driver.residence ? <bdi>{driver.residence}</bdi> : null],
     ['vehicle', driver.vehicleType],
+    ['vehicleNumber', driver.vehicleNumber ? <bdi>{driver.vehicleNumber}</bdi> : null],
+    [
+      'documentsStatus',
+      <Tag key="documents" color={DOCUMENT_STATUS_COLORS[driver.documentsStatus]} className="!m-0">
+        {t(`driver.documents.status.${driver.documentsStatus}`)}
+      </Tag>,
+    ],
     ['license', driver.licenseNumber ? <span dir="ltr">{driver.licenseNumber}</span> : null],
     ['joinedAt', day(driver.joinedAt)],
     ['lastSeen', when(driver.lastSeenAt)],
@@ -69,7 +83,16 @@ function InfoCard({ driver }) {
     ['lastDelivery', when(driver.lastDeliveryAt)],
   ]
   return (
-    <Card title={t('driver.info')}>
+    <Card
+      title={t('driver.info')}
+      actions={
+        driver.isDeleted ? null : (
+          <Button type="button" variant="secondary" onClick={() => setEditing(true)}>
+            {t('driver.editInfo')}
+          </Button>
+        )
+      }
+    >
       <Descriptions
         size="small"
         bordered
@@ -80,6 +103,40 @@ function InfoCard({ driver }) {
           children: value || t('shared.emDash'),
         }))}
       />
+      {editing ? <DriverInfoModal driver={driver} onClose={() => setEditing(false)} /> : null}
+    </Card>
+  )
+}
+
+/** «سرعة التوصيل» (owner, 2027-01-01), pickup to door: the average, and how many were that fast. */
+function SpeedCard({ driver }) {
+  const { t } = useTranslation('pages')
+  const { speed } = driver
+  const count = (key) => (speed ? speed[key].toLocaleString() : t('shared.emDash'))
+  return (
+    <Card title={t('driver.speedTitle')}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Kpi
+          label={t('driver.avgDeliveryMinutes')}
+          value={
+            driver.avgDeliveryMinutes == null
+              ? t('shared.emDash')
+              : t('driver.minutes', { count: driver.avgDeliveryMinutes })
+          }
+          tone="text-slate-900"
+        />
+        <Kpi label={t('driver.within2')} value={count('within2')} tone="text-green-600" />
+        <Kpi label={t('driver.within3')} value={count('within3')} tone="text-green-600" />
+        <Kpi label={t('driver.under15')} value={count('under15')} tone="text-green-600" />
+      </div>
+      {speed ? (
+        <p className="mt-3 text-xs text-slate-500">
+          {t('driver.speedHint', {
+            timed: speed.timed.toLocaleString(),
+            total: driver.deliveredCount.toLocaleString(),
+          })}
+        </p>
+      ) : null}
     </Card>
   )
 }
@@ -389,7 +446,9 @@ function DriverDetail({ id }) {
         />
       </div>
 
+      <SpeedCard driver={driver} />
       <InfoCard driver={driver} />
+      <DriverDocumentsCard driverId={driver.id} canUpload={!driver.isDeleted} />
       <RatingsCard ratings={driver.recentRatings} onOpen={setOpenOrder} />
       <DeliveriesCard orders={driver.orders} onOpen={setOpenOrder} />
 

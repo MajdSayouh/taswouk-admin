@@ -110,7 +110,8 @@
     "deliveryRuns": "Local order delivery runs",
     "externalInvoices": "Global store order prices",
     "contactChannels": "“Contact us” numbers",
-    "productRequests": "Product requests"
+    "productRequests": "Product requests",
+    "sellerDetails": "Merchant page"
   },
   "topbar": {
     "subtitle": "Taswouk Order Management",

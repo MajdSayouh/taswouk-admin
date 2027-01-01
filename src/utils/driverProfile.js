@@ -3,6 +3,7 @@
  */
 import { mapDeliveryRating } from './deliveryRating.js'
 import { parseInstant } from './deliveryTime.js'
+import { documentsStatus } from './driverDocuments.js'
 import { rowMatchesSearch } from './tableFilters.js'
 
 /**
@@ -19,11 +20,28 @@ export function mapDriverProfile(raw) {
   return {
     id: raw?.id,
     name: String(raw?.name ?? '').trim(),
+    firstName: raw?.first_name ?? '',
+    lastName: raw?.last_name ?? '',
+    residence: raw?.residence ?? '',
     phone: raw?.phone ?? '',
     email: raw?.email ?? '',
     governorate: raw?.governorate ?? '',
     vehicleType: raw?.vehicle_type ?? '',
     licenseNumber: raw?.license_number ?? '',
+    vehicleNumber: raw?.vehicle_number ?? '',
+    documentsStatus: documentsStatus(raw?.documents_status),
+    // Pickup to door, in minutes; null under five recent deliveries.
+    avgDeliveryMinutes: raw?.avg_delivery_minutes != null ? Number(raw.avg_delivery_minutes) : null,
+    // How many deliveries were that fast since the account was created, each count within the next.
+    // Null from a server that does not count them yet.
+    speed: raw?.speed
+      ? {
+          timed: Number(raw.speed.timed_count ?? 0),
+          within2: Number(raw.speed.within_2_minutes ?? 0),
+          within3: Number(raw.speed.within_3_minutes ?? 0),
+          under15: Number(raw.speed.under_15_minutes ?? 0),
+        }
+      : null,
     isActive: Boolean(raw?.is_active),
     isAvailable: Boolean(raw?.is_available),
     isVerified: Boolean(raw?.is_verified),

@@ -28,6 +28,7 @@ export function DashboardLayout() {
     const p = location.pathname
     if (p.match(/^\/sellers\/[^/]+\/edit$/)) return t('titles.editSeller')
     if (p.startsWith('/sellers/create')) return t('titles.createSeller')
+    if (p.match(/^\/sellers\/[^/]+$/)) return t('titles.sellerDetails')
     if (p.startsWith('/sellers')) return t('titles.sellers')
     if (p.startsWith('/stores/create')) return t('titles.createStore')
     if (p.match(/\/stores\/[^/]+\/edit$/)) return t('titles.editStore')

@@ -10,6 +10,11 @@ import { ColumnTextFilterDropdown } from '../../components/tables/ColumnTextFilt
 import { TriStateYesNoColumnFilter } from '../../components/tables/TriStateYesNoColumnFilter.jsx'
 import { buildDashboardPagination, DASHBOARD_TABLE_PROPS, DEFAULT_PAGE_SIZE } from '../../components/tables/tableDefaults.js'
 import { useDriversViewModel } from '../../viewmodels/useDriversViewModel.js'
+import {
+  compareDocumentsStatus,
+  DOCUMENT_STATUS_COLORS,
+  DOCUMENTS_STATUSES,
+} from '../../utils/driverDocuments.js'
 import { rowMatchesSearch } from '../../utils/tableFilters.js'
 
 function matchesTriBool(/** @type {string[] | null} */ col, /** @type {boolean} */ active) {
@@ -32,19 +37,22 @@ export function DriversListPage() {
   const [colVehicle, setColVehicle] = useState('')
   /** @type {string[] | null} */
   const [colActive, setColActive] = useState(null)
+  /** @type {string[] | null} */
+  const [colDocuments, setColDocuments] = useState(null)
 
   const displayData = useMemo(() => {
     return drivers.filter((row) => {
-      if (!rowMatchesSearch(search, row.name, row.phone, row.vehicle, row.id)) return false
+      if (!rowMatchesSearch(search, row.name, row.phone, row.vehicle, row.vehicleNumber, row.id)) return false
       if (colName && !String(row.name ?? '').toLowerCase().includes(colName.toLowerCase())) return false
       if (colPhone && !String(row.phone ?? '').toLowerCase().includes(colPhone.toLowerCase())) return false
       if (colVehicle && !String(row.vehicle ?? '').toLowerCase().includes(colVehicle.toLowerCase())) {
         return false
       }
       if (!matchesTriBool(colActive, row.active)) return false
+      if (colDocuments?.length && !colDocuments.includes(row.documents)) return false
       return true
     })
-  }, [drivers, search, colName, colPhone, colVehicle, colActive])
+  }, [drivers, search, colName, colPhone, colVehicle, colActive, colDocuments])
 
   const displayTotal = displayData.length
   const totalAll = drivers.length
@@ -52,7 +60,7 @@ export function DriversListPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- pagination reset on filter change
     setPage(1)
-  }, [search, colName, colPhone, colVehicle, colActive])
+  }, [search, colName, colPhone, colVehicle, colActive, colDocuments])
 
   useEffect(() => {
     const maxPage = Math.max(1, Math.ceil(displayTotal / pageSize) || 1)
@@ -119,6 +127,31 @@ export function DriversListPage() {
       ),
     },
     {
+      title: t('driver.vehicleNumber'),
+      dataIndex: 'vehicleNumber',
+      key: 'vehicleNumber',
+      align: 'left',
+      render: (v) => (v ? <bdi className="tabular-nums">{v}</bdi> : t('shared.emDash')),
+    },
+    {
+      title: t('driver.documents.title'),
+      dataIndex: 'documents',
+      key: 'documents',
+      align: 'left',
+      // The first click puts those awaiting review on top.
+      sorter: (a, b) => compareDocumentsStatus(a.documents, b.documents),
+      filters: DOCUMENTS_STATUSES.map((value) => ({
+        value,
+        text: t(`driver.documents.status.${value}`),
+      })),
+      filteredValue: colDocuments,
+      render: (status) => (
+        <Tag color={DOCUMENT_STATUS_COLORS[status]} style={{ marginInlineEnd: 0, borderRadius: 999 }}>
+          {t(`driver.documents.status.${status}`)}
+        </Tag>
+      ),
+    },
+    {
       title: t('drivers.colActive'),
       dataIndex: 'active',
       key: 'active',
@@ -172,6 +205,9 @@ export function DriversListPage() {
             rowKey="id"
             columns={columns}
             dataSource={displayData}
+            onChange={(_, filters) =>
+              setColDocuments(/** @type {string[] | null} */ (filters.documents ?? null))
+            }
             pagination={buildDashboardPagination({
               page,
               pageSize,
