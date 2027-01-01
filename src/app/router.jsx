@@ -107,6 +107,11 @@ const ModerationQueuePage = lazy(() =>
     default: m.ModerationQueuePage,
   })),
 )
+const ProductRequestsPage = lazy(() =>
+  import('../views/product-requests/ProductRequestsPage.jsx').then((m) => ({
+    default: m.ProductRequestsPage,
+  })),
+)
 const ModerationReviewPage = lazy(() =>
   import('../views/moderation/ModerationReviewPage.jsx').then((m) => ({
     default: m.ModerationReviewPage,
@@ -716,6 +721,14 @@ export function AppRoutes() {
                 }
               />
             </Route>
+            <Route
+              path="product-requests"
+              element={
+                <LazyPage>
+                  <ProductRequestsPage />
+                </LazyPage>
+              }
+            />
             <Route path="moderation" element={<Outlet />}>
               <Route
                 index

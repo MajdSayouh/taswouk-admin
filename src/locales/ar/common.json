@@ -52,7 +52,8 @@
       "open": "بحث عن صفحة",
       "empty": "لا توجد صفحة بهذا الاسم",
       "hint": "↑ ↓ للتنقل · Enter للفتح · Esc للإغلاق"
-    }
+    },
+    "productRequests": "مطالبات المنتجات"
   },
   "mobile": {
     "menu": "القائمة",
@@ -108,7 +109,8 @@
     "liveDrivers": "الخريطة الحية لعمال التوصيل",
     "deliveryRuns": "جداول تسليم الطلبات المحلية",
     "externalInvoices": "أسعار طلبات المتاجر العالمية",
-    "contactChannels": "أرقام «تواصل معنا»"
+    "contactChannels": "أرقام «تواصل معنا»",
+    "productRequests": "مطالبات المنتجات"
   },
   "topbar": {
     "subtitle": "Taswouk Order Management",

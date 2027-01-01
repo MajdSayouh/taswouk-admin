@@ -19,11 +19,13 @@ import { useDashboardNavGroups, useNavBadgeCounts, useNavLabels } from '../../ho
 import { ModerationNavBadge } from './ModerationNavBadge.jsx'
 import { ExternalInvoicesNavBadge } from './ExternalInvoicesNavBadge.jsx'
 import { OrdersNavBadge } from './OrdersNavBadge.jsx'
+import { ProductRequestsNavBadge } from './ProductRequestsNavBadge.jsx'
 
 const ITEM_BADGES = {
   orders: OrdersNavBadge,
   moderation: ModerationNavBadge,
   externalInvoices: ExternalInvoicesNavBadge,
+  productRequests: ProductRequestsNavBadge,
 }
 
 const navLinkClass = (active) =>

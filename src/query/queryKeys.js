@@ -39,6 +39,11 @@ export const queryKeys = {
   },
   signupCodes: (params) => ['signupCodes', params ?? {}],
   usageReport: (params) => ['usageReport', params ?? {}],
+  productRequests: {
+    root: ['productRequests'],
+    list: (filters) => ['productRequests', 'list', filters ?? {}],
+    newCount: () => ['productRequests', 'newCount'],
+  },
   orderChangeNotes: {
     root: ['orderChangeNotes'],
     order: (orderId) => ['orderChangeNotes', 'order', String(orderId ?? '')],

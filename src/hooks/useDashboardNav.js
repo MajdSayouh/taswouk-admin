@@ -6,6 +6,7 @@ import { getDashboardNavGroups } from '../navigation/dashboardNav.js'
 import { useFeatures } from './useFeatures.js'
 import { usePendingOrdersCount } from '../viewmodels/usePendingOrdersViewModel.js'
 import { useModerationPendingCount } from '../viewmodels/useProductModerationViewModel.js'
+import { useNewProductRequestsCount } from '../viewmodels/useProductRequestsViewModel.js'
 import { usePendingExternalInvoicesCount } from '../viewmodels/useExternalInvoicesViewModel.js'
 
 /** The menu groups for the signed-in user. */
@@ -34,5 +35,6 @@ export function useNavBadgeCounts(itemKeys) {
   const orders = usePendingOrdersCount()
   const moderation = useModerationPendingCount({ enabled: itemKeys.has('moderation') })
   const externalInvoices = usePendingExternalInvoicesCount({ enabled: itemKeys.has('externalInvoices') })
-  return { orders, moderation, externalInvoices }
+  const productRequests = useNewProductRequestsCount({ enabled: itemKeys.has('productRequests') })
+  return { orders, moderation, externalInvoices, productRequests }
 }

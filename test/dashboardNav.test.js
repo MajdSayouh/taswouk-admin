@@ -31,7 +31,7 @@ const BEFORE = {
     '/users/customers', '/users/active-customers', '/users/behavior', '/users/signup-codes', '/users/sellers', '/users/delivery',
     '/users/admins',
     '/notifications', '/malls', '/mall-categories', '/external-shops', '/external-invoices', '/finance',
-    '/sellers', '/profile',
+    '/sellers', '/profile', '/product-requests',
   ],
   // Not drivers and coupons (2026-12-23): the backend refuses both to sellers.
   seller: ['/home', '/orders', '/products', '/categories', '/stores', '/profile'],
@@ -86,7 +86,7 @@ test('admin groups follow the agreed order and contents', () => {
     [
       ['main', ['/home']],
       ['ordersDelivery', ['/orders', '/order-changes', '/external-invoices', '/drivers', '/drivers/live', '/delivery-runs']],
-      ['catalog', ['/products', '/moderation', '/categories', '/mall-categories']],
+      ['catalog', ['/products', '/moderation', '/product-requests', '/categories', '/mall-categories']],
       ['storesPartners', ['/stores', '/restaurants', '/pharmacies', '/malls', '/external-shops', '/merchants', '/sellers']],
       ['marketing', ['/coupons', '/progressive-coupons', '/banners', '/notifications', '/points', '/referrals']],
       ['users', ['/users/customers', '/users/active-customers', '/users/behavior', '/users/signup-codes', '/users/sellers', '/users/delivery', '/users/admins']],
@@ -99,7 +99,7 @@ test('admin groups follow the agreed order and contents', () => {
 
 test('mallCutover drops «فئات الماركت» from the catalog only', () => {
   const catalog = getDashboardNavGroups(ADMIN, { mallCutover: true }).find((g) => g.key === 'catalog')
-  assert.deepEqual(catalog.items.map((item) => item.key), ['products', 'moderation', 'categories'])
+  assert.deepEqual(catalog.items.map((item) => item.key), ['products', 'moderation', 'productRequests', 'categories'])
 })
 
 test('sellers keep their short menu: one group, no heading, same order as before', () => {
