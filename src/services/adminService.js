@@ -4,6 +4,7 @@
  */
 import { apiClient } from './apiClient.js'
 import { fetchAllSellers } from '../utils/sellersList.js'
+import { mapSellerProfile } from '../utils/sellerProfile.js'
 
 /** Override only if staging uses a different path (default matches OpenAPI). */
 export function getCreateSellerPath() {
@@ -83,6 +84,19 @@ function resolveSellerByIdPath(sellerId) {
 export async function updateSeller(sellerId, payload) {
   const { data } = await apiClient.put(resolveSellerByIdPath(sellerId), payload)
   return data
+}
+
+/**
+ * GET /api/accounts/admin/users/seller/{seller_id}/profile — a merchant's details, and the orders,
+ * products and sales of their stores.
+ * @param {number | string} sellerId
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+export async function getSellerProfile(sellerId, options = {}) {
+  const { data } = await apiClient.get(`${resolveSellerByIdPath(sellerId)}/profile`, {
+    signal: options.signal,
+  })
+  return mapSellerProfile(data)
 }
 
 /**

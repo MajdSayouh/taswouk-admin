@@ -1625,7 +1625,7 @@
     "documentsStatus": "Papers",
     "documents": {
       "title": "Vehicle papers",
-      "empty": "The driver has not uploaded any paper yet",
+      "empty": "No papers yet",
       "loadError": "Could not load the driver's papers",
       "openError": "Could not open the paper",
       "fileMissing": "The file is gone. The driver may have replaced it; refresh the page",
@@ -1651,7 +1651,12 @@
         "pending": "Awaiting review",
         "rejected": "Refused",
         "approved": "Accepted"
-      }
+      },
+      "kind": "Kind of paper",
+      "upload": "Upload paper",
+      "uploading": "Uploading…",
+      "uploaded": "Paper uploaded",
+      "tooBig": "The file is larger than 5 MB"
     },
     "ratingAverage": "Average delivery rating ({{count}} ratings)",
     "ratingsTitle": "Latest delivery ratings",
@@ -1684,7 +1689,17 @@
     "shown": "{{shown}} of {{total}} orders · {{amount}}",
     "address": "Address",
     "noOrders": "No orders delivered yet",
-    "noMatch": "No delivery matches the search"
+    "noMatch": "No delivery matches the search",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "residence": "Home area",
+    "editInfo": "Edit information",
+    "editInfoHint": "The phone is what the driver signs in with, so it is not changed here.",
+    "speedTitle": "Delivery speed (pickup to door)",
+    "within2": "Delivered within 2 minutes",
+    "within3": "Delivered within 3 minutes",
+    "under15": "Delivered in under 15 minutes",
+    "speedHint": "Counted since the account was created; each count includes the one before it. Based on {{timed}} of {{total}} deliveries with a known pickup time."
   },
   "customers": {
     "title": "Customers ({{count}})"
@@ -2425,7 +2440,8 @@
       "passwordSubmit": "Set new password",
       "passwordChanging": "Setting password…",
       "passwordChanged": "Password changed. The seller was signed out on every device.",
-      "passwordChangeErr": "Could not change the seller password"
+      "passwordChangeErr": "Could not change the seller password",
+      "residence": "Home area"
     }
   },
   "malls": {
@@ -3555,5 +3571,34 @@
       "title": "History",
       "empty": "No events yet"
     }
+  },
+  "seller": {
+    "info": "Merchant information",
+    "edit": "Edit information",
+    "id": "ID",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "phone": "Phone",
+    "email": "Email",
+    "governorate": "Governorate",
+    "residence": "Home area",
+    "joinedAt": "Account created",
+    "unnamed": "Merchant #{{id}}",
+    "openPage": "View the merchant's page",
+    "notFound": "Merchant not found",
+    "loadError": "Could not load the merchant's page",
+    "stores": "Stores ({{count}})",
+    "store": "Store",
+    "noStores": "This merchant has no store yet",
+    "ordersCount": "Orders",
+    "ordersHint": "{{delivered}} delivered · {{open}} open · {{cancelled}} cancelled",
+    "delivered": "Delivered",
+    "open": "Open",
+    "cancelled": "Cancelled",
+    "productsCount": "Products",
+    "productsHint": "{{active}} active",
+    "salesAmount": "Total sales",
+    "salesHint": "Delivered orders only, without delivery fees",
+    "lastOrder": "Last order"
   }
 }

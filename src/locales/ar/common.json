@@ -108,7 +108,8 @@
     "liveDrivers": "الخريطة الحية لعمال التوصيل",
     "deliveryRuns": "جداول تسليم الطلبات المحلية",
     "externalInvoices": "أسعار طلبات المتاجر العالمية",
-    "contactChannels": "أرقام «تواصل معنا»"
+    "contactChannels": "أرقام «تواصل معنا»",
+    "sellerDetails": "صفحة التاجر"
   },
   "topbar": {
     "subtitle": "Taswouk Order Management",

@@ -10,6 +10,7 @@ import { TableRowActions } from '../../components/tables/TableRowActions.jsx'
 import { DashboardAddLinkButton } from '../../components/tables/DashboardAddButton.jsx'
 import { buildDashboardPagination, DASHBOARD_TABLE_PROPS } from '../../components/tables/tableDefaults.js'
 import { rowMatchesSearch } from '../../utils/tableFilters.js'
+import { SellerLink } from '../../components/sellers/SellerLink.jsx'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 
@@ -177,9 +178,7 @@ export function SellersListPage() {
         />
       ),
       render: (_, row) => (
-        <span className="text-slate-700">
-          {[row.firstName, row.lastName].filter(Boolean).join(' ') || em}
-        </span>
+        <SellerLink id={row.id} name={[row.firstName, row.lastName].filter(Boolean).join(' ')} />
       ),
     },
     {

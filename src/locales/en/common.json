@@ -108,7 +108,8 @@
     "liveDrivers": "Live drivers map",
     "deliveryRuns": "Local order delivery runs",
     "externalInvoices": "Global store order prices",
-    "contactChannels": "“Contact us” numbers"
+    "contactChannels": "“Contact us” numbers",
+    "sellerDetails": "Merchant page"
   },
   "topbar": {
     "subtitle": "Taswouk Order Management",

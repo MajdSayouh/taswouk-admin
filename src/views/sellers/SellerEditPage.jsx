@@ -1,11 +1,11 @@
-// Admin: PUT /api/accounts/admin/users/seller/{id} — UpdateSellerSchema (no GET-by-id; resolve from list).
+// Admin: PUT /api/accounts/admin/users/seller/{id} — UpdateSellerSchema.
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { Alert, Spin, Switch, Popconfirm, message } from 'antd'
 import * as adminService from '../../services/adminService.js'
-import { mapSellerFromApi, buildSellerUpdatePayload } from '../../models/Seller.js'
+import { buildSellerUpdatePayload } from '../../models/Seller.js'
 import { queryKeys } from '../../query/queryKeys.js'
 import { useSellersViewModel } from '../../viewmodels/useSellersViewModel.js'
 import { Card } from '../../components/ui/Card'
@@ -23,6 +23,7 @@ export function SellerEditPage() {
     phone: '',
     first_name: '',
     last_name: '',
+    residence: '',
     is_active: true,
     is_verified: false,
   })
@@ -33,14 +34,9 @@ export function SellerEditPage() {
   const [passwordError, setPasswordError] = useState(null)
 
   const detailQuery = useQuery({
-    queryKey: queryKeys.sellers.detail(id),
-    queryFn: async () => {
-      const list = await adminService.listSellers()
-      const mapped = (Array.isArray(list) ? list : []).map(mapSellerFromApi)
-      const hit = mapped.find((s) => String(s.id) === String(id))
-      if (!hit) throw new Error('Seller not found')
-      return hit
-    },
+    // Not the sellers list: it leaves out the markets' owners, whose page links here too.
+    queryKey: queryKeys.sellers.profile(id),
+    queryFn: ({ signal }) => adminService.getSellerProfile(id, { signal }),
     enabled: id != null && id !== '',
   })
 
@@ -53,6 +49,7 @@ export function SellerEditPage() {
       phone: row.phone ?? '',
       first_name: row.firstName ?? '',
       last_name: row.lastName ?? '',
+      residence: row.residence ?? '',
       is_active: row.isActive,
       is_verified: row.isVerified,
     })
@@ -132,7 +129,7 @@ export function SellerEditPage() {
 
   const loadError = detailQuery.error?.message ?? null
   if (loadError || detailQuery.isError) {
-    const notFound = loadError === 'Seller not found'
+    const notFound = detailQuery.error?.status === 404
     return (
       <div className="space-y-4">
         <Alert
@@ -184,6 +181,14 @@ export function SellerEditPage() {
             name="last_name"
             value={form.last_name}
             onChange={handleChange}
+          />
+          <Input
+            label={t('sellers.edit.residence')}
+            name="residence"
+            value={form.residence}
+            onChange={handleChange}
+            maxLength={255}
+            className="md:col-span-2"
           />
 
           <label className="inline-flex items-center gap-2.5 cursor-pointer select-none md:col-span-2">

@@ -88,6 +88,9 @@ const SellersListPage = lazy(() =>
 const SellerCreatePage = lazy(() =>
   import('../views/sellers/SellerCreatePage.jsx').then((m) => ({ default: m.SellerCreatePage })),
 )
+const SellerDetailPage = lazy(() =>
+  import('../views/sellers/SellerDetailPage.jsx').then((m) => ({ default: m.SellerDetailPage })),
+)
 const SellerEditPage = lazy(() =>
   import('../views/sellers/SellerEditPage.jsx').then((m) => ({ default: m.SellerEditPage })),
 )
@@ -642,6 +645,14 @@ export function AppRoutes() {
                 element={
                   <LazyPage>
                     <SellerCreatePage />
+                  </LazyPage>
+                }
+              />
+              <Route
+                path=":id"
+                element={
+                  <LazyPage>
+                    <SellerDetailPage />
                   </LazyPage>
                 }
               />

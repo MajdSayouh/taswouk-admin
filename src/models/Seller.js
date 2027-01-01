@@ -9,6 +9,7 @@
  * @property {boolean} isActive
  * @property {boolean} isVerified
  * @property {string} [governorate]
+ * @property {string} [residence]
  */
 
 /**
@@ -27,6 +28,7 @@ export function mapSellerFromApi(raw) {
       isActive: false,
       isVerified: false,
       governorate: '',
+      residence: '',
     }
   }
   return {
@@ -39,6 +41,7 @@ export function mapSellerFromApi(raw) {
     isActive: Boolean(raw.is_active),
     isVerified: Boolean(raw.is_verified),
     governorate: raw.governorate ?? '',
+    residence: raw.residence ?? '',
   }
 }
 
@@ -58,6 +61,8 @@ export function buildSellerUpdatePayload(form) {
     phone,
     first_name: first.length ? first : null,
     last_name: last.length ? last : null,
+    // Empty takes it off; absent leaves it.
+    residence: form.residence != null ? String(form.residence).trim() : null,
     is_active: form.is_active != null ? Boolean(form.is_active) : null,
     is_verified: form.is_verified != null ? Boolean(form.is_verified) : null,
   }

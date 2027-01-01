@@ -14,6 +14,7 @@ import {
   matchesYesNoTriState,
   rowMatchesSearch,
 } from '../../utils/tableFilters.js'
+import { SellerLink } from '../../components/sellers/SellerLink.jsx'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { TruncatedTextCell } from '../../components/tables/TruncatedTextCell.jsx'
@@ -439,9 +440,7 @@ export function StoresListPage({ section: sectionType = null, mallMode = false }
           confirm={confirm}
         />
       ),
-      render: (v) => (
-        <span className="tabular-nums text-slate-700">{v || t('shared.emDash')}</span>
-      ),
+      render: (v) => <SellerLink id={v} name={v} />,
     },
     ...(!sectionMode
       ? [

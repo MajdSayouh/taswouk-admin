@@ -2,6 +2,7 @@
 import { Tag } from 'antd'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
 import { DriverLink } from '../../components/drivers/DriverLink.jsx'
+import { SellerLink } from '../../components/sellers/SellerLink.jsx'
 
 export function fullName(row) {
   const a = [row?.first_name, row?.last_name].filter(Boolean).join(' ').trim()
@@ -10,7 +11,7 @@ export function fullName(row) {
 
 /**
  * @param {(key: string, opts?: object) => string} t
- * @param {string} [role] a customer's or a driver's name opens their page
+ * @param {string} [role] a customer's, a driver's or a merchant's name opens their page
  */
 export function buildBaseColumns(t, role) {
   return [
@@ -29,6 +30,8 @@ export function buildBaseColumns(t, role) {
           <CustomerLink id={row?.id} name={fullName(row)} />
         ) : role === 'DELIVERY' ? (
           <DriverLink id={row?.id} name={fullName(row)} />
+        ) : role === 'SELLER' ? (
+          <SellerLink id={row?.id} name={fullName(row)} />
         ) : (
           <span className="text-slate-800">{fullName(row)}</span>
         ),
