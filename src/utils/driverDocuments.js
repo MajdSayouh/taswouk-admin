@@ -15,7 +15,7 @@ export const DOCUMENTS_STATUSES = /** @type {DocumentsStatus[]} */ ([
 
 export const DOCUMENT_STATUS_COLORS = { pending: 'orange', rejected: 'red', approved: 'green' }
 
-const DOCUMENT_TYPES = ['vehicle_registration', 'driving_license', 'insurance', 'other']
+export const DOCUMENT_TYPES = ['vehicle_registration', 'driving_license', 'insurance', 'other']
 
 /**
  * An older server sends no status: the driver reads as having uploaded nothing.

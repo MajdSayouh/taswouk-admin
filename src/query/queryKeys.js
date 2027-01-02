@@ -75,6 +75,7 @@ export const queryKeys = {
   sellers: {
     all: () => ['sellers'],
     detail: (id) => ['sellers', 'detail', String(id)],
+    profile: (id) => ['sellers', 'profile', String(id ?? '')],
   },
   coupons: {
     all: () => ['coupons'],

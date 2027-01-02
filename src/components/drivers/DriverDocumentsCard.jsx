@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Empty, Input, Modal, Popconfirm, Skeleton, Tag, message } from 'antd'
+import { Alert, Empty, Input, Modal, Popconfirm, Select, Skeleton, Tag, Upload, message } from 'antd'
 import { Card } from '../ui/Card'
 import { Button } from '../ui/Button'
 import { queryKeys } from '../../query/queryKeys.js'
@@ -10,11 +10,14 @@ import {
   getDriverDocumentFile,
   getDriverDocuments,
   reviewDriverDocument,
+  uploadDriverDocument,
 } from '../../services/deliveryTrackingService.js'
 import { parseInstant } from '../../utils/deliveryTime.js'
-import { DOCUMENT_STATUS_COLORS } from '../../utils/driverDocuments.js'
+import { DOCUMENT_STATUS_COLORS, DOCUMENT_TYPES } from '../../utils/driverDocuments.js'
 
 const REASON_MAX = 300
+const FILE_MAX_BYTES = 5 * 1024 * 1024
+const FILE_TYPES = '.jpg,.jpeg,.png,.webp,.pdf'
 const when = (value) => parseInstant(value)?.toLocaleString() ?? '—'
 
 /** Not a `blob:` address: the live site's Content-Security-Policy refuses pictures from one. */
@@ -36,7 +39,48 @@ function save(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function DriverDocumentsCard({ driverId }) {
+/** The admin uploads a paper the driver handed over; it replaces the one of its type. */
+function UploadPaper({ driverId }) {
+  const { t } = useTranslation('pages')
+  const queryClient = useQueryClient()
+  const [type, setType] = useState(DOCUMENT_TYPES[0])
+  const upload = useMutation({
+    mutationFn: (paper) => uploadDriverDocument(driverId, paper),
+    onSuccess: () => message.success(t('driver.documents.uploaded')),
+    onError: (error) => message.error(error?.message),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.drivers.all() }),
+  })
+
+  function pick(file) {
+    if (file.size > FILE_MAX_BYTES) message.error(t('driver.documents.tooBig'))
+    else upload.mutate({ type, file })
+    return false
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Select
+        className="!w-44"
+        value={type}
+        onChange={setType}
+        disabled={upload.isPending}
+        aria-label={t('driver.documents.kind')}
+        options={DOCUMENT_TYPES.map((value) => ({
+          value,
+          label: t(`driver.documents.type.${value}`),
+        }))}
+      />
+      <Upload accept={FILE_TYPES} showUploadList={false} beforeUpload={pick} disabled={upload.isPending}>
+        <Button type="button" variant="secondary" disabled={upload.isPending}>
+          {t(upload.isPending ? 'driver.documents.uploading' : 'driver.documents.upload')}
+        </Button>
+      </Upload>
+    </div>
+  )
+}
+
+/** @param {{ driverId: number | string, canUpload?: boolean }} props */
+export function DriverDocumentsCard({ driverId, canUpload = true }) {
   const { t } = useTranslation('pages')
   const queryClient = useQueryClient()
   const [picture, setPicture] = useState(/** @type {{ url: string, title: string } | null} */ (null))
@@ -158,7 +202,10 @@ export function DriverDocumentsCard({ driverId }) {
   }
 
   return (
-    <Card title={t('driver.documents.title')}>
+    <Card
+      title={t('driver.documents.title')}
+      actions={canUpload ? <UploadPaper driverId={driverId} /> : null}
+    >
       {body}
       <Modal
         open={Boolean(picture)}

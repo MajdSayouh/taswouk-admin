@@ -35,6 +35,46 @@ export async function getDriverProfile(driverId, options = {}) {
 }
 
 /**
+ * PUT /api/delivery/drivers/{driver_id}/info — what the admin writes for a driver. The phone is
+ * not among them: it is what they sign in with.
+ * @param {number | string} driverId
+ * @param {{ first_name: string, last_name: string, vehicle_type: string, vehicle_number: string, residence: string }} values
+ */
+export async function updateDriverInfo(driverId, values) {
+  const { data } = await apiClient.put(
+    `/api/delivery/drivers/${encodeURIComponent(driverId)}/info`,
+    values,
+  )
+  return mapDriverProfile(data)
+}
+
+/**
+ * POST /api/delivery/drivers/{driver_id}/documents — a paper the admin uploads for the driver; it
+ * is accepted at once and replaces the one of its type.
+ * @param {number | string} driverId
+ * @param {{ type: string, file: File }} paper
+ */
+export async function uploadDriverDocument(driverId, { type, file }) {
+  const fd = new FormData()
+  fd.append('type', type)
+  fd.append('file', file)
+  const { data } = await apiClient.post(
+    `/api/delivery/drivers/${encodeURIComponent(driverId)}/documents`,
+    fd,
+    {
+      // Let the browser set the multipart boundary.
+      transformRequest: [
+        (body, headers) => {
+          if (body instanceof FormData) delete headers['Content-Type']
+          return body
+        },
+      ],
+    },
+  )
+  return mapDriverDocument(data)
+}
+
+/**
  * GET /api/delivery/drivers/{driver_id}/documents — the vehicle's papers they uploaded.
  * @param {number | string} driverId
  * @param {{ signal?: AbortSignal }} [options]
