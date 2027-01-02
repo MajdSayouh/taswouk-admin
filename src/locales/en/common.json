@@ -52,7 +52,8 @@
       "open": "Search pages",
       "empty": "No page matches",
       "hint": "↑ ↓ to move · Enter to open · Esc to close"
-    }
+    },
+    "productRequests": "Product requests"
   },
   "mobile": {
     "menu": "Menu",
@@ -109,6 +110,7 @@
     "deliveryRuns": "Local order delivery runs",
     "externalInvoices": "Global store order prices",
     "contactChannels": "“Contact us” numbers",
+    "productRequests": "Product requests",
     "sellerDetails": "Merchant page"
   },
   "topbar": {

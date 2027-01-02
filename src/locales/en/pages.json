@@ -3572,6 +3572,31 @@
       "empty": "No events yet"
     }
   },
+  "productRequests": {
+    "title": "Product requests",
+    "intro": "Products customers searched for in the app, did not find and asked us to add. The text is the customer's own.",
+    "text": "Request",
+    "searched": "Searched for:",
+    "customer": "Customer",
+    "phone": "Phone",
+    "date": "Requested at",
+    "search": "Request, customer, phone…",
+    "loadError": "Could not load product requests",
+    "empty": "No requests here",
+    "total": "{{total}} requests",
+    "saved": "Change saved",
+    "statuses": {
+      "new": "New",
+      "added": "Product added",
+      "dismissed": "Will not add",
+      "all": "All"
+    },
+    "mark": {
+      "added": "Product added",
+      "dismissed": "Will not add",
+      "new": "Back to new"
+    }
+  },
   "seller": {
     "info": "Merchant information",
     "edit": "Edit information",

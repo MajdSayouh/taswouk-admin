@@ -22,6 +22,7 @@ import {
   RiseOutlined,
   RocketOutlined,
   SafetyCertificateOutlined,
+  SearchOutlined,
   ShopOutlined,
   ShoppingOutlined,
   SolutionOutlined,
@@ -66,6 +67,8 @@ const ITEMS = /** @type {Record<string, NavItemDef>} */ ({
   deliveryRuns: { key: 'deliveryRuns', to: '/delivery-runs', match: 'exact', labelKey: 'nav.deliveryRuns', Icon: CarryOutOutlined },
   products: { key: 'products', to: '/products', match: 'prefix', labelKey: 'nav.products', Icon: AppstoreOutlined },
   moderation: { key: 'moderation', to: '/moderation', match: 'prefix', labelKey: 'nav.moderation', Icon: SafetyCertificateOutlined },
+  /** Admin-only (the API is): products customers asked for after an empty search (owner, 2027-01-01). */
+  productRequests: { key: 'productRequests', to: '/product-requests', match: 'exact', labelKey: 'nav.productRequests', Icon: SearchOutlined },
   categories: { key: 'categories', to: '/categories', match: 'prefix', labelKey: 'nav.categories', Icon: FolderOutlined },
   mallCategories: { key: 'mallCategories', to: '/mall-categories', match: 'prefix', labelKey: 'nav.mallCategories', Icon: FolderOutlined },
   stores: { key: 'stores', to: '/stores', match: 'prefix', labelKey: 'nav.stores', Icon: ShopOutlined },
@@ -106,7 +109,7 @@ const ADMIN_GROUPS = [
     labelKey: 'nav.groups.ordersDelivery',
     items: ['orders', 'orderChanges', 'externalInvoices', 'drivers', 'liveDrivers', 'deliveryRuns'],
   },
-  { key: 'catalog', labelKey: 'nav.groups.catalog', items: ['products', 'moderation', 'categories', 'mallCategories'] },
+  { key: 'catalog', labelKey: 'nav.groups.catalog', items: ['products', 'moderation', 'productRequests', 'categories', 'mallCategories'] },
   {
     key: 'storesPartners',
     labelKey: 'nav.groups.storesPartners',

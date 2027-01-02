@@ -52,7 +52,8 @@
       "open": "بحث عن صفحة",
       "empty": "لا توجد صفحة بهذا الاسم",
       "hint": "↑ ↓ للتنقل · Enter للفتح · Esc للإغلاق"
-    }
+    },
+    "productRequests": "مطالبات المنتجات"
   },
   "mobile": {
     "menu": "القائمة",
@@ -109,6 +110,7 @@
     "deliveryRuns": "جداول تسليم الطلبات المحلية",
     "externalInvoices": "أسعار طلبات المتاجر العالمية",
     "contactChannels": "أرقام «تواصل معنا»",
+    "productRequests": "مطالبات المنتجات",
     "sellerDetails": "صفحة التاجر"
   },
   "topbar": {

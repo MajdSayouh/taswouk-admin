@@ -48,6 +48,7 @@ export function DashboardLayout() {
       const m = p.match(/^\/products\/([^/]+)$/)
       if (m && m[1] !== 'create') return t('titles.productDetails')
     }
+    if (p.startsWith('/product-requests')) return t('titles.productRequests')
     if (p.startsWith('/products')) return t('titles.products')
     if (p.startsWith('/categories')) return t('titles.categories')
     if (p.startsWith('/orders')) return t('titles.orders')
