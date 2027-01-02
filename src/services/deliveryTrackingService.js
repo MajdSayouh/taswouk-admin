@@ -3,6 +3,7 @@
  * Spec: docs/live-drivers-map.md
  */
 import { apiClient } from './apiClient.js'
+import { mapDriverDocument } from '../utils/driverDocuments.js'
 import { mapDriverProfile } from '../utils/driverProfile.js'
 
 /**
@@ -31,6 +32,44 @@ export async function getDriverProfile(driverId, options = {}) {
     { signal: options.signal },
   )
   return mapDriverProfile(data)
+}
+
+/**
+ * GET /api/delivery/drivers/{driver_id}/documents — the vehicle's papers they uploaded.
+ * @param {number | string} driverId
+ * @param {{ signal?: AbortSignal }} [options]
+ */
+export async function getDriverDocuments(driverId, options = {}) {
+  const { data } = await apiClient.get(
+    `/api/delivery/drivers/${encodeURIComponent(driverId)}/documents`,
+    { signal: options.signal },
+  )
+  return (Array.isArray(data) ? data : []).map(mapDriverDocument)
+}
+
+/**
+ * GET /api/delivery/documents/{id}/file — a picture or a PDF. Not a public link: it is read
+ * with the auth header.
+ * @param {number} id
+ * @returns {Promise<Blob>}
+ */
+export async function getDriverDocumentFile(id) {
+  const { data } = await apiClient.get(`/api/delivery/documents/${id}/file`, {
+    responseType: 'blob',
+  })
+  return data
+}
+
+/**
+ * POST /api/delivery/documents/{id}/review
+ * @param {{ id: number, status: 'approved' | 'rejected', reason?: string }} review
+ */
+export async function reviewDriverDocument({ id, status, reason }) {
+  const { data } = await apiClient.post(`/api/delivery/documents/${id}/review`, {
+    status,
+    rejection_reason: reason || null,
+  })
+  return mapDriverDocument(data)
 }
 
 /**

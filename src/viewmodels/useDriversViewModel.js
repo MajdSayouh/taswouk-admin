@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query'
 import * as adminService from '../services/adminService.js'
 import { queryKeys } from '../query/queryKeys.js'
+import { documentsStatus } from '../utils/driverDocuments.js'
 import { userListParams } from '../utils/userDirectory.js'
 
 /**
@@ -26,6 +27,8 @@ export function mapDeliveryUserToDriverRow(u) {
     name: deliveryUserDisplayName(u),
     phone: typeof u.phone === 'string' && u.phone.trim() ? u.phone : '—',
     vehicle: u.vehicle_type != null && String(u.vehicle_type).trim() ? String(u.vehicle_type) : '—',
+    vehicleNumber: String(u.vehicle_number ?? '').trim(),
+    documents: documentsStatus(u.documents_status),
     active: Boolean(u.is_active),
     // `is_active` (account enabled) and `is_available` (currently free to take a delivery) are
     // distinct — POST /api/delivery/assign(-mall) rejects an inactive-but-available driver

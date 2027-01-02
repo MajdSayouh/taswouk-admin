@@ -67,7 +67,11 @@ export function LiveDriversMapPage() {
           <PhoneOutlined /> {d.phone}
         </a>
       ) : null}
-      {d.vehicle_type ? <div className="text-slate-600">{d.vehicle_type}</div> : null}
+      {d.vehicle_type || d.vehicle_number ? (
+        <div className="text-slate-600">
+          {[d.vehicle_type, d.vehicle_number].filter(Boolean).join(' · ')}
+        </div>
+      ) : null}
       <div className="text-slate-500 text-xs">
         {t('liveDrivers.updatedAgo', { time: ago(d.location?.seconds_since_update) })}
       </div>

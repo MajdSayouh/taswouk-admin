@@ -3,6 +3,7 @@
  */
 import { mapDeliveryRating } from './deliveryRating.js'
 import { parseInstant } from './deliveryTime.js'
+import { documentsStatus } from './driverDocuments.js'
 import { rowMatchesSearch } from './tableFilters.js'
 
 /**
@@ -24,6 +25,10 @@ export function mapDriverProfile(raw) {
     governorate: raw?.governorate ?? '',
     vehicleType: raw?.vehicle_type ?? '',
     licenseNumber: raw?.license_number ?? '',
+    vehicleNumber: raw?.vehicle_number ?? '',
+    documentsStatus: documentsStatus(raw?.documents_status),
+    // Pickup to door, in minutes; null under five recent deliveries.
+    avgDeliveryMinutes: raw?.avg_delivery_minutes != null ? Number(raw.avg_delivery_minutes) : null,
     isActive: Boolean(raw?.is_active),
     isAvailable: Boolean(raw?.is_available),
     isVerified: Boolean(raw?.is_verified),

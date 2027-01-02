@@ -10,12 +10,14 @@ import dayjs from 'dayjs'
 import { Card } from '../../components/ui/Card'
 import { Button } from '../../components/ui/Button'
 import { CustomerLink } from '../../components/customers/CustomerLink.jsx'
+import { DriverDocumentsCard } from '../../components/drivers/DriverDocumentsCard.jsx'
 import { DeliveryTimeCell } from '../../components/orders/DeliveryTimeCell.jsx'
 import { DeliveryRatingStars } from '../../components/orders/DeliveryRatingStars.jsx'
 import { ExternalOrderTag } from '../../components/orders/ExternalOrderTag.jsx'
 import { OrderDetailDrawer } from '../../components/orders/OrderDetailDrawer.jsx'
 import { queryKeys } from '../../query/queryKeys.js'
 import { getDriverProfile } from '../../services/deliveryTrackingService.js'
+import { DOCUMENT_STATUS_COLORS } from '../../utils/driverDocuments.js'
 import { deliveredAtSortValue, parseInstant } from '../../utils/deliveryTime.js'
 import {
   deliveredThisMonth,
@@ -62,6 +64,13 @@ function InfoCard({ driver }) {
     ],
     ['governorate', driver.governorate],
     ['vehicle', driver.vehicleType],
+    ['vehicleNumber', driver.vehicleNumber ? <bdi>{driver.vehicleNumber}</bdi> : null],
+    [
+      'documentsStatus',
+      <Tag key="documents" color={DOCUMENT_STATUS_COLORS[driver.documentsStatus]} className="!m-0">
+        {t(`driver.documents.status.${driver.documentsStatus}`)}
+      </Tag>,
+    ],
     ['license', driver.licenseNumber ? <span dir="ltr">{driver.licenseNumber}</span> : null],
     ['joinedAt', day(driver.joinedAt)],
     ['lastSeen', when(driver.lastSeenAt)],
@@ -360,7 +369,7 @@ function DriverDetail({ id }) {
         {header}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Kpi
           label={t('driver.deliveredCount')}
           value={driver.deliveredCount.toLocaleString()}
@@ -377,6 +386,15 @@ function DriverDetail({ id }) {
           tone="text-slate-900"
         />
         <Kpi
+          label={t('driver.avgDeliveryMinutes')}
+          value={
+            driver.avgDeliveryMinutes == null
+              ? t('shared.emDash')
+              : t('driver.minutes', { count: driver.avgDeliveryMinutes })
+          }
+          tone="text-slate-900"
+        />
+        <Kpi
           label={t('driver.ratingAverage', { count: driver.ratingCount })}
           value={
             driver.ratingAverage == null ? (
@@ -390,6 +408,7 @@ function DriverDetail({ id }) {
       </div>
 
       <InfoCard driver={driver} />
+      <DriverDocumentsCard driverId={driver.id} />
       <RatingsCard ratings={driver.recentRatings} onOpen={setOpenOrder} />
       <DeliveriesCard orders={driver.orders} onOpen={setOpenOrder} />
 
